@@ -7,6 +7,32 @@ const BALANCES_KEY = "@mohaseb_balances";
 const ACCOUNTS_KEY = "@mohaseb_accounts";
 const COMMISSIONS_KEY = "@mohaseb_commissions";
 const INIT_KEY = "@mohaseb_initialized";
+const SETTINGS_KEY = "@mohaseb_settings";
+
+export interface AppSettings {
+  activeCurrencies: string[];
+  defaultCurrency: string;
+}
+
+const DEFAULT_SETTINGS: AppSettings = {
+  activeCurrencies: ["USD", "IQD", "EUR"],
+  defaultCurrency: "USD",
+};
+
+export async function getSettings(): Promise<AppSettings> {
+  try {
+    const data = await AsyncStorage.getItem(SETTINGS_KEY);
+    return data ? { ...DEFAULT_SETTINGS, ...JSON.parse(data) } : DEFAULT_SETTINGS;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export async function saveSettings(settings: Partial<AppSettings>): Promise<void> {
+  const current = await getSettings();
+  const updated = { ...current, ...settings };
+  await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(updated));
+}
 
 export async function initializeSystemAccounts(): Promise<void> {
   try {

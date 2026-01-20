@@ -1,10 +1,11 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Pressable, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { BalanceCard } from "@/components/BalanceCard";
@@ -12,10 +13,10 @@ import { StatCard } from "@/components/StatCard";
 import { TransactionCard } from "@/components/TransactionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { FAB } from "@/components/FAB";
-import { Transaction, AccountBalance, getExchangeRate, Commission } from "@/types/transaction";
-import { getTransactions, getBalances, getCommissions } from "@/lib/storage";
+import { Transaction, AccountBalance, getExchangeRate, Commission, CURRENCIES, getCurrencySymbol } from "@/types/transaction";
+import { getTransactions, getBalances, getCommissions, getSettings, AppSettings } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing } from "@/constants/theme";
+import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -30,18 +31,22 @@ export default function DashboardScreen() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [balances, setBalances] = useState<AccountBalance[]>([]);
   const [commissions, setCommissions] = useState<Commission[]>([]);
+  const [settings, setSettings] = useState<AppSettings>({ activeCurrencies: ["USD"], defaultCurrency: "USD" });
+  const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async () => {
-    const [txns, bals, comms] = await Promise.all([
+    const [txns, bals, comms, sett] = await Promise.all([
       getTransactions(),
       getBalances(),
       getCommissions(),
+      getSettings(),
     ]);
     setTransactions(txns);
     setBalances(bals);
     setCommissions(comms);
+    setSettings(sett);
     setLoading(false);
   }, []);
 
@@ -57,26 +62,40 @@ export default function DashboardScreen() {
     setRefreshing(false);
   };
 
-  const totalUSD = balances.reduce((sum, bal) => {
+  const activeCurrencies = settings.activeCurrencies || ["USD"];
+  
+  const filteredBalances = selectedCurrency
+    ? balances.filter((b) => b.currency === selectedCurrency)
+    : balances.filter((b) => activeCurrencies.includes(b.currency));
+
+  const totalUSD = filteredBalances.reduce((sum, bal) => {
     const rate = getExchangeRate(bal.currency, "USD");
     return sum + bal.amount * rate;
   }, 0);
 
   const recentTransactions = transactions.slice(0, 5);
 
-  const receiptsTotal = transactions
+  const filteredTransactions = selectedCurrency
+    ? transactions.filter((t) => t.currency === selectedCurrency)
+    : transactions;
+
+  const receiptsTotal = filteredTransactions
     .filter((t) => t.type === "receipt" && t.status === "completed")
     .reduce((sum, t) => sum + t.amount, 0);
 
-  const paymentsTotal = transactions
+  const paymentsTotal = filteredTransactions
     .filter((t) => t.type === "payment" && t.status === "completed")
     .reduce((sum, t) => sum + t.amount, 0);
 
-  const earnedCommissions = commissions
+  const filteredCommissions = selectedCurrency
+    ? commissions.filter((c) => c.currency === selectedCurrency)
+    : commissions;
+
+  const earnedCommissions = filteredCommissions
     .filter((c) => c.type === "earned" && c.status === "completed")
     .reduce((sum, c) => sum + c.amount, 0);
 
-  const paidCommissions = commissions
+  const paidCommissions = filteredCommissions
     .filter((c) => c.type === "paid" && c.status === "completed")
     .reduce((sum, c) => sum + c.amount, 0);
 
@@ -84,9 +103,67 @@ export default function DashboardScreen() {
     navigation.navigate("TransactionDetails", { transaction });
   };
 
+  const handleCurrencyFilter = (currency: string | null) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedCurrency(currency);
+  };
+
   const renderHeader = () => (
     <View>
-      <BalanceCard balances={balances} totalUSD={totalUSD} />
+      <View style={styles.filterSection}>
+        <ThemedText type="small" style={[styles.filterLabel, { color: theme.textSecondary }]}>
+          فلتر العملات
+        </ThemedText>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+        >
+          <Pressable
+            onPress={() => handleCurrencyFilter(null)}
+            style={[
+              styles.filterChip,
+              {
+                backgroundColor: selectedCurrency === null ? theme.primary : theme.backgroundSecondary,
+                borderColor: selectedCurrency === null ? theme.primary : theme.border,
+              },
+            ]}
+          >
+            <ThemedText
+              type="small"
+              style={{ color: selectedCurrency === null ? "#FFFFFF" : theme.text }}
+            >
+              الكل
+            </ThemedText>
+          </Pressable>
+          {activeCurrencies.map((code) => {
+            const currency = CURRENCIES.find((c) => c.code === code);
+            const isSelected = selectedCurrency === code;
+            return (
+              <Pressable
+                key={code}
+                onPress={() => handleCurrencyFilter(code)}
+                style={[
+                  styles.filterChip,
+                  {
+                    backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
+                    borderColor: isSelected ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <ThemedText
+                  type="small"
+                  style={{ color: isSelected ? "#FFFFFF" : theme.text }}
+                >
+                  {getCurrencySymbol(code)} {currency?.name || code}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      <BalanceCard balances={filteredBalances} totalUSD={totalUSD} />
 
       <View style={styles.statsRow}>
         <StatCard
@@ -192,6 +269,22 @@ const styles = StyleSheet.create({
   },
   list: {
     flex: 1,
+  },
+  filterSection: {
+    marginBottom: Spacing.lg,
+  },
+  filterLabel: {
+    marginBottom: Spacing.sm,
+  },
+  filterRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  filterChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
   },
   statsRow: {
     flexDirection: "row",

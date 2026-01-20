@@ -8,6 +8,7 @@ import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
 import TransfersStackNavigator from "@/navigation/TransfersStackNavigator";
 import BankDepositsStackNavigator from "@/navigation/BankDepositsStackNavigator";
 import JournalEntriesStackNavigator from "@/navigation/JournalEntriesStackNavigator";
+import SettingsStackNavigator from "@/navigation/SettingsStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
 
 export type MainTabParamList = {
@@ -16,6 +17,7 @@ export type MainTabParamList = {
   TransfersTab: undefined;
   BankDepositsTab: undefined;
   JournalEntriesTab: undefined;
+  SettingsTab: undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -99,6 +101,16 @@ export default function MainTabNavigator() {
           title: "القيود",
           tabBarIcon: ({ color, size }) => (
             <Feather name="book-open" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="SettingsTab"
+        component={SettingsStackNavigator}
+        options={{
+          title: "الإعدادات",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="settings" size={size} color={color} />
           ),
         }}
       />
