@@ -11,7 +11,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, getAccountTypeName } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountBalance } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, updateAccountBalance, getSystemAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -47,18 +47,27 @@ export default function NewCashTransactionScreen() {
       return;
     }
 
+    if (!selectedAccount) {
+      Alert.alert("خطأ", "الرجاء اختيار حساب");
+      return;
+    }
+
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
     const amountValue = parseFloat(amount);
+    
+    const cashBox = await getSystemAccount("cash_box");
     
     const transaction: Transaction = {
       id: generateId(),
       type,
       amount: amountValue,
       currency,
-      accountId: selectedAccount?.id,
-      accountName: selectedAccount?.name,
+      accountId: type === "receipt" ? selectedAccount.id : cashBox?.id,
+      accountName: type === "receipt" ? selectedAccount.name : "الخزنة",
+      toAccountId: type === "receipt" ? cashBox?.id : selectedAccount.id,
+      toAccountName: type === "receipt" ? "الخزنة" : selectedAccount.name,
       notes: notes.trim() || undefined,
       status: "completed",
       createdAt: new Date().toISOString(),
@@ -66,12 +75,12 @@ export default function NewCashTransactionScreen() {
 
     await saveTransaction(transaction);
     
-    if (selectedAccount) {
-      if (type === "receipt") {
-        await updateAccountBalance(selectedAccount.id, -amountValue);
-      } else {
-        await updateAccountBalance(selectedAccount.id, amountValue);
-      }
+    if (type === "receipt") {
+      await updateAccountBalance(selectedAccount.id, -amountValue);
+      if (cashBox) await updateAccountBalance(cashBox.id, amountValue);
+    } else {
+      await updateAccountBalance(selectedAccount.id, amountValue);
+      if (cashBox) await updateAccountBalance(cashBox.id, -amountValue);
     }
     
     setLoading(false);
@@ -174,7 +183,7 @@ export default function NewCashTransactionScreen() {
 
       <View style={styles.inputSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          الحساب (اختياري)
+          حساب الزبون
         </ThemedText>
         <Pressable
           onPress={() => setAccountModalVisible(true)}
