@@ -11,6 +11,8 @@ export interface Transaction {
   toAmount?: number;
   exchangeRate?: number;
   recipient?: string;
+  senderName?: string;
+  beneficiaryName?: string;
   accountId?: string;
   accountName?: string;
   toAccountId?: string;
