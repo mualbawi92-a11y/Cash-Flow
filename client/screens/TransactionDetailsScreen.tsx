@@ -46,7 +46,7 @@ export default function TransactionDetailsScreen() {
   const { transaction } = route.params;
   const [loading, setLoading] = useState(false);
 
-  const formattedDate = new Date(transaction.createdAt).toLocaleDateString("ar-SA", {
+  const formattedDate = new Date(transaction.createdAt).toLocaleDateString("en-GB", {
     weekday: "long",
     year: "numeric",
     month: "long",

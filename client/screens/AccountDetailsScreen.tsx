@@ -98,10 +98,10 @@ export default function AccountDetailsScreen() {
 
         return {
           id: t.id,
-          date: new Date(t.createdAt).toLocaleDateString("ar-SA", {
+          date: new Date(t.createdAt).toLocaleDateString("en-GB", {
             year: "numeric",
-            month: "short",
-            day: "numeric",
+            month: "2-digit",
+            day: "2-digit",
           }),
           description,
           debit,
@@ -130,10 +130,10 @@ export default function AccountDetailsScreen() {
 
         return {
           id: c.id,
-          date: new Date(c.createdAt).toLocaleDateString("ar-SA", {
+          date: new Date(c.createdAt).toLocaleDateString("en-GB", {
             year: "numeric",
-            month: "short",
-            day: "numeric",
+            month: "2-digit",
+            day: "2-digit",
           }),
           description,
           debit,
@@ -191,7 +191,7 @@ export default function AccountDetailsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     
     const dateRange = startDate || endDate
-      ? `${startDate ? startDate.toLocaleDateString("ar-SA") : "البداية"} - ${endDate ? endDate.toLocaleDateString("ar-SA") : "النهاية"}`
+      ? `${startDate ? startDate.toLocaleDateString("en-GB") : "البداية"} - ${endDate ? endDate.toLocaleDateString("en-GB") : "النهاية"}`
       : "جميع الفترات";
     
     const rows = filteredStatements.map((s) => `
@@ -366,14 +366,14 @@ export default function AccountDetailsScreen() {
           {startDate ? (
             <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
               <ThemedText type="small" style={{ color: theme.primary }}>
-                من {startDate.toLocaleDateString("ar-SA")}
+                من {startDate.toLocaleDateString("en-GB")}
               </ThemedText>
             </View>
           ) : null}
           {endDate ? (
             <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
               <ThemedText type="small" style={{ color: theme.primary }}>
-                إلى {endDate.toLocaleDateString("ar-SA")}
+                إلى {endDate.toLocaleDateString("en-GB")}
               </ThemedText>
             </View>
           ) : null}
@@ -511,7 +511,7 @@ export default function AccountDetailsScreen() {
             >
               <Feather name="calendar" size={18} color={theme.textSecondary} />
               <ThemedText type="body">
-                {startDate ? startDate.toLocaleDateString("ar-SA") : "اختر تاريخ..."}
+                {startDate ? startDate.toLocaleDateString("en-GB") : "اختر تاريخ..."}
               </ThemedText>
               {startDate ? (
                 <Pressable onPress={() => setStartDate(null)}>
@@ -540,7 +540,7 @@ export default function AccountDetailsScreen() {
             >
               <Feather name="calendar" size={18} color={theme.textSecondary} />
               <ThemedText type="body">
-                {endDate ? endDate.toLocaleDateString("ar-SA") : "اختر تاريخ..."}
+                {endDate ? endDate.toLocaleDateString("en-GB") : "اختر تاريخ..."}
               </ThemedText>
               {endDate ? (
                 <Pressable onPress={() => setEndDate(null)}>

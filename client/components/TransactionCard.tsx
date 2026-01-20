@@ -114,10 +114,10 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
 
   const { icon, color: iconColor } = getIconAndColor();
 
-  const formattedDate = new Date(transaction.createdAt).toLocaleDateString("ar-SA", {
+  const formattedDate = new Date(transaction.createdAt).toLocaleDateString("en-GB", {
     year: "numeric",
-    month: "short",
-    day: "numeric",
+    month: "2-digit",
+    day: "2-digit",
   });
 
   return (

@@ -41,10 +41,10 @@ function CommissionCard({ commission }: CommissionCardProps) {
 
   const isEarned = commission.type === "earned";
 
-  const formattedDate = new Date(commission.createdAt).toLocaleDateString("ar-SA", {
+  const formattedDate = new Date(commission.createdAt).toLocaleDateString("en-GB", {
     year: "numeric",
-    month: "short",
-    day: "numeric",
+    month: "2-digit",
+    day: "2-digit",
   });
 
   return (
