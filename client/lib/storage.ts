@@ -1,9 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Transaction, UserProfile, AccountBalance } from "@/types/transaction";
+import { Transaction, UserProfile, AccountBalance, Account, Commission } from "@/types/transaction";
 
 const TRANSACTIONS_KEY = "@mohaseb_transactions";
 const PROFILE_KEY = "@mohaseb_profile";
 const BALANCES_KEY = "@mohaseb_balances";
+const ACCOUNTS_KEY = "@mohaseb_accounts";
+const COMMISSIONS_KEY = "@mohaseb_commissions";
 
 export async function getTransactions(): Promise<Transaction[]> {
   try {
@@ -74,6 +76,66 @@ export async function updateBalance(currency: string, amount: number): Promise<v
     balances.push({ currency, amount });
   }
   await AsyncStorage.setItem(BALANCES_KEY, JSON.stringify(balances));
+}
+
+export async function getAccounts(): Promise<Account[]> {
+  try {
+    const data = await AsyncStorage.getItem(ACCOUNTS_KEY);
+    return data ? JSON.parse(data) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveAccount(account: Account): Promise<void> {
+  const accounts = await getAccounts();
+  accounts.unshift(account);
+  await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+}
+
+export async function updateAccount(id: string, updates: Partial<Account>): Promise<void> {
+  const accounts = await getAccounts();
+  const index = accounts.findIndex((a) => a.id === id);
+  if (index !== -1) {
+    accounts[index] = { ...accounts[index], ...updates };
+    await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  }
+}
+
+export async function deleteAccount(id: string): Promise<void> {
+  const accounts = await getAccounts();
+  const filtered = accounts.filter((a) => a.id !== id);
+  await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(filtered));
+}
+
+export async function getCommissions(): Promise<Commission[]> {
+  try {
+    const data = await AsyncStorage.getItem(COMMISSIONS_KEY);
+    return data ? JSON.parse(data) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveCommission(commission: Commission): Promise<void> {
+  const commissions = await getCommissions();
+  commissions.unshift(commission);
+  await AsyncStorage.setItem(COMMISSIONS_KEY, JSON.stringify(commissions));
+}
+
+export async function updateCommission(id: string, updates: Partial<Commission>): Promise<void> {
+  const commissions = await getCommissions();
+  const index = commissions.findIndex((c) => c.id === id);
+  if (index !== -1) {
+    commissions[index] = { ...commissions[index], ...updates };
+    await AsyncStorage.setItem(COMMISSIONS_KEY, JSON.stringify(commissions));
+  }
+}
+
+export async function deleteCommission(id: string): Promise<void> {
+  const commissions = await getCommissions();
+  const filtered = commissions.filter((c) => c.id !== id);
+  await AsyncStorage.setItem(COMMISSIONS_KEY, JSON.stringify(filtered));
 }
 
 export function generateId(): string {

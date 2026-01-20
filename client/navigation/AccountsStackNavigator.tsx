@@ -1,24 +1,24 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import ExchangeScreen from "@/screens/ExchangeScreen";
+import AccountsScreen from "@/screens/AccountsScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 
-export type ExchangeStackParamList = {
-  Exchange: undefined;
+export type AccountsStackParamList = {
+  Accounts: undefined;
 };
 
-const Stack = createNativeStackNavigator<ExchangeStackParamList>();
+const Stack = createNativeStackNavigator<AccountsStackParamList>();
 
-export default function ExchangeStackNavigator() {
+export default function AccountsStackNavigator() {
   const screenOptions = useScreenOptions();
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen
-        name="Exchange"
-        component={ExchangeScreen}
+        name="Accounts"
+        component={AccountsScreen}
         options={{
-          headerTitle: "الصيرفة",
+          headerTitle: "الحسابات",
         }}
       />
     </Stack.Navigator>

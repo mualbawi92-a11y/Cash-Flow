@@ -1,0 +1,202 @@
+import React, { useState } from "react";
+import { View, StyleSheet, TextInput, Pressable, Alert, Platform } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { ThemedText } from "@/components/ThemedText";
+import { Button } from "@/components/Button";
+import { CurrencyPicker } from "@/components/CurrencyPicker";
+import { Account, ACCOUNT_TYPES } from "@/types/transaction";
+import { saveAccount, generateId } from "@/lib/storage";
+import { useTheme } from "@/hooks/useTheme";
+import { Spacing, BorderRadius } from "@/constants/theme";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+export default function NewAccountScreen() {
+  const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+  const navigation = useNavigation<NavigationProp>();
+
+  const [name, setName] = useState("");
+  const [type, setType] = useState<Account["type"]>("client");
+  const [currency, setCurrency] = useState("USD");
+  const [balance, setBalance] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!name.trim()) {
+      Alert.alert("خطأ", "الرجاء إدخال اسم الحساب");
+      return;
+    }
+
+    setLoading(true);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+    const account: Account = {
+      id: generateId(),
+      name: name.trim(),
+      type,
+      currency,
+      balance: parseFloat(balance) || 0,
+      createdAt: new Date().toISOString(),
+    };
+
+    await saveAccount(account);
+    setLoading(false);
+    navigation.goBack();
+  };
+
+  return (
+    <KeyboardAwareScrollViewCompat
+      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
+      contentContainerStyle={{
+        paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl,
+        paddingBottom: insets.bottom + Spacing.xl,
+        paddingHorizontal: Spacing.lg,
+      }}
+    >
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          اسم الحساب
+        </ThemedText>
+        <TextInput
+          style={[
+            styles.textInput,
+            {
+              backgroundColor: theme.backgroundSecondary,
+              borderColor: theme.border,
+              color: theme.text,
+            },
+          ]}
+          placeholder="أدخل اسم الحساب"
+          placeholderTextColor={theme.textSecondary}
+          value={name}
+          onChangeText={setName}
+          textAlign="right"
+        />
+      </View>
+
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          نوع الحساب
+        </ThemedText>
+        <View style={styles.typeGrid}>
+          {ACCOUNT_TYPES.map((accountType) => {
+            const icons: Record<string, keyof typeof Feather.glyphMap> = {
+              client: "user",
+              supplier: "truck",
+              bank: "credit-card",
+              cash: "dollar-sign",
+            };
+            const isSelected = type === accountType.code;
+
+            return (
+              <Pressable
+                key={accountType.code}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setType(accountType.code as Account["type"]);
+                }}
+                style={[
+                  styles.typeButton,
+                  {
+                    backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
+                    borderColor: isSelected ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <Feather
+                  name={icons[accountType.code]}
+                  size={20}
+                  color={isSelected ? "#FFFFFF" : theme.textSecondary}
+                />
+                <ThemedText
+                  type="small"
+                  style={{ color: isSelected ? "#FFFFFF" : theme.text }}
+                >
+                  {accountType.name}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <CurrencyPicker
+        value={currency}
+        onChange={setCurrency}
+        label="العملة"
+      />
+
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          الرصيد الافتتاحي
+        </ThemedText>
+        <TextInput
+          style={[
+            styles.textInput,
+            {
+              backgroundColor: theme.backgroundSecondary,
+              borderColor: theme.border,
+              color: theme.text,
+            },
+          ]}
+          placeholder="0.00"
+          placeholderTextColor={theme.textSecondary}
+          value={balance}
+          onChangeText={setBalance}
+          keyboardType="decimal-pad"
+          textAlign="right"
+        />
+        <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.xs }}>
+          موجب = له، سالب = عليه
+        </ThemedText>
+      </View>
+
+      <Button onPress={handleSubmit} disabled={loading} style={styles.submitButton}>
+        {loading ? "جاري الإنشاء..." : "إنشاء الحساب"}
+      </Button>
+    </KeyboardAwareScrollViewCompat>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  inputSection: {
+    marginBottom: Spacing.lg,
+  },
+  label: {
+    marginBottom: Spacing.sm,
+  },
+  textInput: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    padding: Spacing.lg,
+    fontSize: 16,
+  },
+  typeGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  typeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+  },
+  submitButton: {
+    marginTop: Spacing.lg,
+  },
+});

@@ -3,13 +3,21 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
 import NewTransactionScreen from "@/screens/NewTransactionScreen";
 import TransactionDetailsScreen from "@/screens/TransactionDetailsScreen";
+import NewAccountScreen from "@/screens/NewAccountScreen";
+import AccountDetailsScreen from "@/screens/AccountDetailsScreen";
+import NewCashTransactionScreen from "@/screens/NewCashTransactionScreen";
+import NewCommissionScreen from "@/screens/NewCommissionScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
-import { Transaction, TransactionType } from "@/types/transaction";
+import { Transaction, TransactionType, Account } from "@/types/transaction";
 
 export type RootStackParamList = {
   Main: undefined;
   NewTransaction: { type?: TransactionType } | undefined;
   TransactionDetails: { transaction: Transaction };
+  NewAccount: undefined;
+  AccountDetails: { account: Account };
+  NewCashTransaction: undefined;
+  NewCommission: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -37,6 +45,37 @@ export default function RootStackNavigator() {
         component={TransactionDetailsScreen}
         options={{
           headerTitle: "تفاصيل المعاملة",
+        }}
+      />
+      <Stack.Screen
+        name="NewAccount"
+        component={NewAccountScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "حساب جديد",
+        }}
+      />
+      <Stack.Screen
+        name="AccountDetails"
+        component={AccountDetailsScreen}
+        options={{
+          headerTitle: "تفاصيل الحساب",
+        }}
+      />
+      <Stack.Screen
+        name="NewCashTransaction"
+        component={NewCashTransactionScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "قبض / صرف",
+        }}
+      />
+      <Stack.Screen
+        name="NewCommission"
+        component={NewCommissionScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "عمولة جديدة",
         }}
       />
     </Stack.Navigator>

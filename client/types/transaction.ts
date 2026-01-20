@@ -1,4 +1,4 @@
-export type TransactionType = "transfer" | "exchange";
+export type TransactionType = "transfer" | "exchange" | "receipt" | "payment";
 export type TransactionStatus = "pending" | "completed" | "failed";
 
 export interface Transaction {
@@ -10,8 +10,31 @@ export interface Transaction {
   toAmount?: number;
   exchangeRate?: number;
   recipient?: string;
+  accountId?: string;
+  accountName?: string;
   notes?: string;
   status: TransactionStatus;
+  createdAt: string;
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  type: "client" | "supplier" | "bank" | "cash";
+  currency: string;
+  balance: number;
+  createdAt: string;
+}
+
+export interface Commission {
+  id: string;
+  type: "earned" | "paid";
+  amount: number;
+  currency: string;
+  description: string;
+  accountId?: string;
+  accountName?: string;
+  status: "pending" | "completed";
   createdAt: string;
 }
 
@@ -37,6 +60,13 @@ export const CURRENCIES = [
   { code: "JOD", name: "دينار أردني", symbol: "د.أ" },
   { code: "EGP", name: "جنيه مصري", symbol: "ج.م" },
   { code: "TRY", name: "ليرة تركية", symbol: "₺" },
+];
+
+export const ACCOUNT_TYPES = [
+  { code: "client", name: "عميل" },
+  { code: "supplier", name: "مورد" },
+  { code: "bank", name: "بنك" },
+  { code: "cash", name: "صندوق" },
 ];
 
 export const EXCHANGE_RATES: Record<string, Record<string, number>> = {
@@ -65,4 +95,9 @@ export function formatCurrency(amount: number, currency: string): string {
 export function getExchangeRate(from: string, to: string): number {
   if (from === to) return 1;
   return EXCHANGE_RATES[from]?.[to] || 1;
+}
+
+export function getAccountTypeName(type: string): string {
+  const accountType = ACCOUNT_TYPES.find((t) => t.code === type);
+  return accountType?.name || type;
 }

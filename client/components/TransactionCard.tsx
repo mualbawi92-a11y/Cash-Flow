@@ -42,9 +42,37 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
     onPress?.();
   };
 
-  const isTransfer = transaction.type === "transfer";
-  const icon = isTransfer ? "send" : "repeat";
-  const iconColor = isTransfer ? theme.primary : theme.success;
+  const getIconAndColor = () => {
+    switch (transaction.type) {
+      case "transfer":
+        return { icon: "send" as const, color: theme.primary };
+      case "exchange":
+        return { icon: "repeat" as const, color: theme.success };
+      case "receipt":
+        return { icon: "arrow-down-left" as const, color: theme.success };
+      case "payment":
+        return { icon: "arrow-up-right" as const, color: theme.error };
+      default:
+        return { icon: "file" as const, color: theme.textSecondary };
+    }
+  };
+
+  const getTypeLabel = () => {
+    switch (transaction.type) {
+      case "transfer":
+        return transaction.recipient || "حوالة";
+      case "exchange":
+        return "صرف عملات";
+      case "receipt":
+        return transaction.accountName || "قبض";
+      case "payment":
+        return transaction.accountName || "صرف";
+      default:
+        return "معاملة";
+    }
+  };
+
+  const { icon, color: iconColor } = getIconAndColor();
 
   const formattedDate = new Date(transaction.createdAt).toLocaleDateString("ar-SA", {
     year: "numeric",
@@ -72,7 +100,14 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
 
       <View style={styles.content}>
         <View style={styles.topRow}>
-          <ThemedText type="h4" style={styles.amount}>
+          <ThemedText
+            type="h4"
+            style={[
+              styles.amount,
+              { color: transaction.type === "payment" ? theme.error : transaction.type === "receipt" ? theme.success : theme.text }
+            ]}
+          >
+            {transaction.type === "payment" ? "-" : transaction.type === "receipt" ? "+" : ""}
             {formatCurrency(transaction.amount, transaction.currency)}
           </ThemedText>
           <StatusBadge status={transaction.status} />
@@ -83,7 +118,7 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
             type="small"
             style={{ color: theme.textSecondary }}
           >
-            {isTransfer ? transaction.recipient || "حوالة" : "صرف عملات"}
+            {getTypeLabel()}
           </ThemedText>
           <ThemedText
             type="small"

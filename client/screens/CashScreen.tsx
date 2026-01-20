@@ -12,7 +12,8 @@ import { ThemedText } from "@/components/ThemedText";
 import { TransactionCard } from "@/components/TransactionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { FAB } from "@/components/FAB";
-import { Transaction, CURRENCIES, getExchangeRate, formatCurrency } from "@/types/transaction";
+import { StatCard } from "@/components/StatCard";
+import { Transaction, formatCurrency } from "@/types/transaction";
 import { getTransactions } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -20,7 +21,7 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-export default function ExchangeScreen() {
+export default function CashScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
@@ -30,13 +31,12 @@ export default function ExchangeScreen() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [fromCurrency, setFromCurrency] = useState("USD");
-  const [toCurrency, setToCurrency] = useState("SAR");
+  const [filter, setFilter] = useState<"all" | "receipt" | "payment">("all");
 
   const loadData = useCallback(async () => {
     const txns = await getTransactions();
-    const exchanges = txns.filter((t) => t.type === "exchange");
-    setTransactions(exchanges);
+    const cashTxns = txns.filter((t) => t.type === "receipt" || t.type === "payment");
+    setTransactions(cashTxns);
     setLoading(false);
   }, []);
 
@@ -52,13 +52,17 @@ export default function ExchangeScreen() {
     setRefreshing(false);
   };
 
-  const swapCurrencies = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setFromCurrency(toCurrency);
-    setToCurrency(fromCurrency);
-  };
+  const filteredTransactions = filter === "all"
+    ? transactions
+    : transactions.filter((t) => t.type === filter);
 
-  const rate = getExchangeRate(fromCurrency, toCurrency);
+  const receiptsTotal = transactions
+    .filter((t) => t.type === "receipt" && t.status === "completed")
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const paymentsTotal = transactions
+    .filter((t) => t.type === "payment" && t.status === "completed")
+    .reduce((sum, t) => sum + t.amount, 0);
 
   const handleTransactionPress = (transaction: Transaction) => {
     navigation.navigate("TransactionDetails", { transaction });
@@ -66,67 +70,74 @@ export default function ExchangeScreen() {
 
   const renderHeader = () => (
     <View>
+      <View style={styles.statsRow}>
+        <StatCard
+          icon="arrow-down-left"
+          label="إجمالي القبض"
+          value={formatCurrency(receiptsTotal, "USD")}
+          color={theme.success}
+        />
+        <View style={{ width: Spacing.sm }} />
+        <StatCard
+          icon="arrow-up-right"
+          label="إجمالي الصرف"
+          value={formatCurrency(paymentsTotal, "USD")}
+          color={theme.error}
+        />
+      </View>
+
       <View
         style={[
-          styles.rateCard,
+          styles.balanceCard,
           {
             backgroundColor: theme.backgroundDefault,
             borderColor: theme.cardBorder,
           },
         ]}
       >
-        <View style={styles.currencyRow}>
-          <Pressable
-            style={[styles.currencyBox, { backgroundColor: theme.backgroundSecondary }]}
-          >
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              من
-            </ThemedText>
-            <ThemedText type="h3">{fromCurrency}</ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              {CURRENCIES.find((c) => c.code === fromCurrency)?.name}
-            </ThemedText>
-          </Pressable>
-
-          <Pressable onPress={swapCurrencies} style={styles.swapButton}>
-            <View
-              style={[
-                styles.swapIcon,
-                { backgroundColor: theme.primary },
-              ]}
-            >
-              <Feather name="repeat" size={18} color="#FFFFFF" />
-            </View>
-          </Pressable>
-
-          <Pressable
-            style={[styles.currencyBox, { backgroundColor: theme.backgroundSecondary }]}
-          >
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              إلى
-            </ThemedText>
-            <ThemedText type="h3">{toCurrency}</ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              {CURRENCIES.find((c) => c.code === toCurrency)?.name}
-            </ThemedText>
-          </Pressable>
-        </View>
-
-        <View style={[styles.rateDivider, { backgroundColor: theme.border }]} />
-
-        <View style={styles.rateRow}>
-          <ThemedText type="body" style={{ color: theme.textSecondary }}>
-            سعر الصرف
-          </ThemedText>
-          <ThemedText type="h4" style={{ color: theme.success }}>
-            1 {fromCurrency} = {rate.toFixed(4)} {toCurrency}
-          </ThemedText>
-        </View>
+        <ThemedText type="body" style={{ color: theme.textSecondary }}>
+          صافي النقدية
+        </ThemedText>
+        <ThemedText
+          type="h2"
+          style={{ color: receiptsTotal - paymentsTotal >= 0 ? theme.success : theme.error }}
+        >
+          {formatCurrency(receiptsTotal - paymentsTotal, "USD")}
+        </ThemedText>
       </View>
 
-      {transactions.length > 0 ? (
+      <View style={styles.filterRow}>
+        {[
+          { key: "all", label: "الكل" },
+          { key: "receipt", label: "قبض" },
+          { key: "payment", label: "صرف" },
+        ].map((item) => (
+          <Pressable
+            key={item.key}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setFilter(item.key as typeof filter);
+            }}
+            style={[
+              styles.filterButton,
+              {
+                backgroundColor: filter === item.key ? theme.primary : theme.backgroundSecondary,
+              },
+            ]}
+          >
+            <ThemedText
+              type="small"
+              style={{ color: filter === item.key ? "#FFFFFF" : theme.textSecondary }}
+            >
+              {item.label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+
+      {filteredTransactions.length > 0 ? (
         <ThemedText type="h4" style={styles.sectionTitle}>
-          عمليات الصرف السابقة
+          سجل العمليات
         </ThemedText>
       ) : null}
     </View>
@@ -134,9 +145,9 @@ export default function ExchangeScreen() {
 
   const renderEmpty = () => (
     <EmptyState
-      image={require("../../assets/images/empty-exchanges.png")}
-      title="لا توجد عمليات صرف"
-      description="أضف عملية صرف جديدة لتظهر هنا"
+      image={require("../../assets/images/empty-transfers.png")}
+      title="لا توجد عمليات نقدية"
+      description="أضف عملية قبض أو صرف جديدة"
     />
   );
 
@@ -159,7 +170,7 @@ export default function ExchangeScreen() {
           flexGrow: 1,
         }}
         scrollIndicatorInsets={{ bottom: insets.bottom }}
-        data={transactions}
+        data={filteredTransactions}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={renderEmpty}
@@ -178,7 +189,7 @@ export default function ExchangeScreen() {
         }
       />
       <FAB
-        onPress={() => navigation.navigate("NewTransaction", { type: "exchange" })}
+        onPress={() => navigation.navigate("NewCashTransaction")}
         bottom={tabBarHeight + Spacing.lg}
       />
     </View>
@@ -197,41 +208,27 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
-  rateCard: {
+  statsRow: {
+    flexDirection: "row",
+    marginBottom: Spacing.lg,
+  },
+  balanceCard: {
+    padding: Spacing.xl,
     borderRadius: BorderRadius.xl,
     borderWidth: 1,
-    padding: Spacing.xl,
+    alignItems: "center",
     marginBottom: Spacing.xl,
-  },
-  currencyRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  currencyBox: {
-    flex: 1,
-    padding: Spacing.lg,
-    borderRadius: BorderRadius.lg,
-    alignItems: "center",
     gap: Spacing.xs,
   },
-  swapButton: {
-    paddingHorizontal: Spacing.md,
-  },
-  swapIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rateDivider: {
-    height: 1,
-    marginVertical: Spacing.lg,
-  },
-  rateRow: {
+  filterRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    gap: Spacing.sm,
+    marginBottom: Spacing.xl,
+  },
+  filterButton: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.lg,
     alignItems: "center",
   },
   sectionTitle: {

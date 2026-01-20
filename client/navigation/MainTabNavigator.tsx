@@ -4,16 +4,18 @@ import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 import { Platform, StyleSheet } from "react-native";
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
-import TransfersStackNavigator from "@/navigation/TransfersStackNavigator";
-import ExchangeStackNavigator from "@/navigation/ExchangeStackNavigator";
+import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
+import CashStackNavigator from "@/navigation/CashStackNavigator";
+import CommissionsStackNavigator from "@/navigation/CommissionsStackNavigator";
 import AccountStackNavigator from "@/navigation/AccountStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
 
 export type MainTabParamList = {
   DashboardTab: undefined;
-  TransfersTab: undefined;
-  ExchangeTab: undefined;
-  AccountTab: undefined;
+  AccountsTab: undefined;
+  CashTab: undefined;
+  CommissionsTab: undefined;
+  SettingsTab: undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -45,6 +47,9 @@ export default function MainTabNavigator() {
             />
           ) : null,
         headerShown: false,
+        tabBarLabelStyle: {
+          fontSize: 10,
+        },
       }}
     >
       <Tab.Screen
@@ -58,32 +63,42 @@ export default function MainTabNavigator() {
         }}
       />
       <Tab.Screen
-        name="TransfersTab"
-        component={TransfersStackNavigator}
+        name="AccountsTab"
+        component={AccountsStackNavigator}
         options={{
-          title: "الحوالات",
+          title: "الحسابات",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="send" size={size} color={color} />
+            <Feather name="users" size={size} color={color} />
           ),
         }}
       />
       <Tab.Screen
-        name="ExchangeTab"
-        component={ExchangeStackNavigator}
+        name="CashTab"
+        component={CashStackNavigator}
         options={{
-          title: "الصيرفة",
+          title: "النقدية",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="repeat" size={size} color={color} />
+            <Feather name="dollar-sign" size={size} color={color} />
           ),
         }}
       />
       <Tab.Screen
-        name="AccountTab"
+        name="CommissionsTab"
+        component={CommissionsStackNavigator}
+        options={{
+          title: "العمولات",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="percent" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="SettingsTab"
         component={AccountStackNavigator}
         options={{
-          title: "الحساب",
+          title: "الإعدادات",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="user" size={size} color={color} />
+            <Feather name="settings" size={size} color={color} />
           ),
         }}
       />

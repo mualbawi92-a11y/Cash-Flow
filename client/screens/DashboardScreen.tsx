@@ -12,8 +12,8 @@ import { StatCard } from "@/components/StatCard";
 import { TransactionCard } from "@/components/TransactionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { FAB } from "@/components/FAB";
-import { Transaction, AccountBalance, getExchangeRate } from "@/types/transaction";
-import { getTransactions, getBalances } from "@/lib/storage";
+import { Transaction, AccountBalance, getExchangeRate, Commission } from "@/types/transaction";
+import { getTransactions, getBalances, getCommissions } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -29,13 +29,19 @@ export default function DashboardScreen() {
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [balances, setBalances] = useState<AccountBalance[]>([]);
+  const [commissions, setCommissions] = useState<Commission[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async () => {
-    const [txns, bals] = await Promise.all([getTransactions(), getBalances()]);
+    const [txns, bals, comms] = await Promise.all([
+      getTransactions(),
+      getBalances(),
+      getCommissions(),
+    ]);
     setTransactions(txns);
     setBalances(bals);
+    setCommissions(comms);
     setLoading(false);
   }, []);
 
@@ -57,9 +63,22 @@ export default function DashboardScreen() {
   }, 0);
 
   const recentTransactions = transactions.slice(0, 5);
-  const transferCount = transactions.filter((t) => t.type === "transfer").length;
-  const exchangeCount = transactions.filter((t) => t.type === "exchange").length;
-  const pendingCount = transactions.filter((t) => t.status === "pending").length;
+
+  const receiptsTotal = transactions
+    .filter((t) => t.type === "receipt" && t.status === "completed")
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const paymentsTotal = transactions
+    .filter((t) => t.type === "payment" && t.status === "completed")
+    .reduce((sum, t) => sum + t.amount, 0);
+
+  const earnedCommissions = commissions
+    .filter((c) => c.type === "earned" && c.status === "completed")
+    .reduce((sum, c) => sum + c.amount, 0);
+
+  const paidCommissions = commissions
+    .filter((c) => c.type === "paid" && c.status === "completed")
+    .reduce((sum, c) => sum + c.amount, 0);
 
   const handleTransactionPress = (transaction: Transaction) => {
     navigation.navigate("TransactionDetails", { transaction });
@@ -71,23 +90,32 @@ export default function DashboardScreen() {
 
       <View style={styles.statsRow}>
         <StatCard
-          icon="send"
-          label="الحوالات"
-          value={transferCount}
-          color={theme.primary}
-        />
-        <View style={{ width: Spacing.sm }} />
-        <StatCard
-          icon="repeat"
-          label="الصرف"
-          value={exchangeCount}
+          icon="arrow-down-left"
+          label="القبض"
+          value={receiptsTotal.toLocaleString()}
           color={theme.success}
         />
         <View style={{ width: Spacing.sm }} />
         <StatCard
-          icon="clock"
-          label="قيد الانتظار"
-          value={pendingCount}
+          icon="arrow-up-right"
+          label="الصرف"
+          value={paymentsTotal.toLocaleString()}
+          color={theme.error}
+        />
+      </View>
+
+      <View style={styles.statsRow}>
+        <StatCard
+          icon="trending-up"
+          label="عمولات محققة"
+          value={earnedCommissions.toLocaleString()}
+          color={theme.success}
+        />
+        <View style={{ width: Spacing.sm }} />
+        <StatCard
+          icon="trending-down"
+          label="عمولات مدفوعة"
+          value={paidCommissions.toLocaleString()}
           color={theme.warning}
         />
       </View>
@@ -167,9 +195,10 @@ const styles = StyleSheet.create({
   },
   statsRow: {
     flexDirection: "row",
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.sm,
   },
   sectionTitle: {
+    marginTop: Spacing.md,
     marginBottom: Spacing.md,
   },
 });
