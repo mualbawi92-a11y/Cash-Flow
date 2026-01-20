@@ -1,7 +1,7 @@
 # محاسب - تطبيق محاسبي للموبايل
 
 ## Overview
-تطبيق محاسبي متكامل للموبايل يتضمن إدارة الحسابات، الحوالات، الصيرفة، القبض والصرف، والعمولات.
+تطبيق محاسبي متكامل للموبايل يتضمن إدارة الحسابات، الحوالات الواردة والصادرة، الإيداعات البنكية، القيود المزدوجة، والعمولات.
 
 ## Features
 
@@ -16,23 +16,30 @@
 - عرض كشف حساب لكل حساب
 - تتبع الأرصدة (له / عليه)
 
-### النقدية (Cash)
-- تسجيل عمليات القبض
-- تسجيل عمليات الصرف
-- عرض صافي النقدية
-- ربط العمليات بالحسابات
+### الحوالات (Transfers)
+- **حوالات واردة**: تسجيل الحوالات المستلمة
+- **حوالات صادرة**: تسجيل الحوالات المرسلة
+- ربط الحوالات بالحسابات
+- تصفية حسب النوع (الكل، واردة، صادرة)
+- **العمولات**: محصلة (لنا) / علينا / بدون
 
-### العمولات (Commissions)
-- تسجيل عمولات محققة
-- تسجيل عمولات مدفوعة
-- عرض صافي العمولات
-- تتبع العمولات قيد الانتظار
+### الإيداعات البنكية (Bank Deposits)
+- تسجيل الإيداعات في البنوك
+- تتبع اسم البنك والمبلغ
+- **العمولات**: محصلة (لنا) / علينا / بدون
+- إحصائيات الإيداعات والعمولات
 
-### الإعدادات (Settings)
-- معلومات الحساب
-- الإشعارات
-- اللغة
-- الخصوصية والأمان
+### القيود المزدوجة (Journal Entries)
+- نقل المبالغ بين حسابين
+- تحديد الحساب المدين والدائن
+- تحديث أرصدة الحسابات تلقائياً
+- عرض القيود مع تفاصيل الحسابات
+
+## Commission System (نظام العمولات)
+- **محصلة (لنا)**: عمولات نحصل عليها من العميل - تُضاف للعمولات المحققة
+- **علينا**: عمولات ندفعها - تُضاف للعمولات المدفوعة
+- **بدون عمولة**: معاملة بدون عمولة
+- العمولات تُنشأ تلقائياً عند تسجيل الحوالات والإيداعات
 
 ## Tech Stack
 - **Frontend**: React Native with Expo
@@ -50,7 +57,19 @@ client/
 ├── hooks/          # Custom React hooks
 ├── lib/            # Utilities and storage
 ├── navigation/     # Navigation configuration
+│   ├── RootStackNavigator.tsx
+│   ├── MainTabNavigator.tsx
+│   ├── TransfersStackNavigator.tsx
+│   ├── BankDepositsStackNavigator.tsx
+│   └── JournalEntriesStackNavigator.tsx
 ├── screens/        # Screen components
+│   ├── DashboardScreen.tsx
+│   ├── TransfersScreen.tsx
+│   ├── BankDepositsScreen.tsx
+│   ├── JournalEntriesScreen.tsx
+│   ├── NewTransferScreen.tsx
+│   ├── NewBankDepositScreen.tsx
+│   └── NewJournalEntryScreen.tsx
 └── types/          # TypeScript types
 
 server/
@@ -58,6 +77,15 @@ server/
 ├── routes.ts       # API routes
 └── storage.ts      # Server-side storage
 ```
+
+## Transaction Types
+- `transfer`: حوالة واردة
+- `outgoing_transfer`: حوالة صادرة
+- `bank_deposit`: إيداع بنكي
+- `journal_entry`: قيد مزدوج
+- `receipt`: قبض
+- `payment`: صرف
+- `exchange`: صرف عملات
 
 ## Currencies Supported
 USD, EUR, GBP, SAR, AED, KWD, IQD, JOD, EGP, TRY

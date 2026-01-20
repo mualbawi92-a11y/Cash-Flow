@@ -1,5 +1,6 @@
-export type TransactionType = "transfer" | "exchange" | "receipt" | "payment";
+export type TransactionType = "transfer" | "exchange" | "receipt" | "payment" | "outgoing_transfer" | "bank_deposit" | "journal_entry";
 export type TransactionStatus = "pending" | "completed" | "failed";
+export type CommissionType = "earned" | "paid" | "none";
 
 export interface Transaction {
   id: string;
@@ -12,6 +13,11 @@ export interface Transaction {
   recipient?: string;
   accountId?: string;
   accountName?: string;
+  toAccountId?: string;
+  toAccountName?: string;
+  bankName?: string;
+  commissionType?: CommissionType;
+  commissionAmount?: number;
   notes?: string;
   status: TransactionStatus;
   createdAt: string;
@@ -34,6 +40,7 @@ export interface Commission {
   description: string;
   accountId?: string;
   accountName?: string;
+  transactionId?: string;
   status: "pending" | "completed";
   createdAt: string;
 }
@@ -69,6 +76,12 @@ export const ACCOUNT_TYPES = [
   { code: "cash", name: "صندوق" },
 ];
 
+export const COMMISSION_TYPES = [
+  { code: "earned", name: "محصلة (لنا)" },
+  { code: "paid", name: "علينا" },
+  { code: "none", name: "بدون عمولة" },
+];
+
 export const EXCHANGE_RATES: Record<string, Record<string, number>> = {
   USD: { EUR: 0.92, GBP: 0.79, SAR: 3.75, AED: 3.67, KWD: 0.31, IQD: 1310, JOD: 0.71, EGP: 30.9, TRY: 32.5 },
   EUR: { USD: 1.09, GBP: 0.86, SAR: 4.08, AED: 4.0, KWD: 0.34, IQD: 1428, JOD: 0.77, EGP: 33.7, TRY: 35.4 },
@@ -100,4 +113,17 @@ export function getExchangeRate(from: string, to: string): number {
 export function getAccountTypeName(type: string): string {
   const accountType = ACCOUNT_TYPES.find((t) => t.code === type);
   return accountType?.name || type;
+}
+
+export function getTransactionTypeName(type: TransactionType): string {
+  switch (type) {
+    case "transfer": return "حوالة واردة";
+    case "outgoing_transfer": return "حوالة صادرة";
+    case "bank_deposit": return "إيداع بنكي";
+    case "journal_entry": return "قيد مزدوج";
+    case "receipt": return "قبض";
+    case "payment": return "صرف";
+    case "exchange": return "صرف عملات";
+    default: return "معاملة";
+  }
 }

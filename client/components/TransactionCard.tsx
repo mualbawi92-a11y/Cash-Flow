@@ -10,7 +10,7 @@ import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Transaction, formatCurrency } from "@/types/transaction";
+import { Transaction, formatCurrency, getTransactionTypeName } from "@/types/transaction";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
@@ -45,9 +45,15 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
   const getIconAndColor = () => {
     switch (transaction.type) {
       case "transfer":
-        return { icon: "send" as const, color: theme.primary };
+        return { icon: "arrow-down-left" as const, color: theme.success };
+      case "outgoing_transfer":
+        return { icon: "arrow-up-right" as const, color: theme.error };
+      case "bank_deposit":
+        return { icon: "credit-card" as const, color: theme.primary };
+      case "journal_entry":
+        return { icon: "repeat" as const, color: theme.primary };
       case "exchange":
-        return { icon: "repeat" as const, color: theme.success };
+        return { icon: "refresh-cw" as const, color: theme.warning };
       case "receipt":
         return { icon: "arrow-down-left" as const, color: theme.success };
       case "payment":
@@ -60,7 +66,13 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
   const getTypeLabel = () => {
     switch (transaction.type) {
       case "transfer":
-        return transaction.recipient || "حوالة";
+        return transaction.recipient || "حوالة واردة";
+      case "outgoing_transfer":
+        return transaction.recipient || "حوالة صادرة";
+      case "bank_deposit":
+        return transaction.bankName || "إيداع بنكي";
+      case "journal_entry":
+        return `${transaction.accountName} → ${transaction.toAccountName}`;
       case "exchange":
         return "صرف عملات";
       case "receipt":
@@ -69,6 +81,34 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
         return transaction.accountName || "صرف";
       default:
         return "معاملة";
+    }
+  };
+
+  const getAmountColor = () => {
+    switch (transaction.type) {
+      case "outgoing_transfer":
+      case "payment":
+      case "bank_deposit":
+        return theme.error;
+      case "transfer":
+      case "receipt":
+        return theme.success;
+      default:
+        return theme.text;
+    }
+  };
+
+  const getAmountPrefix = () => {
+    switch (transaction.type) {
+      case "outgoing_transfer":
+      case "payment":
+      case "bank_deposit":
+        return "-";
+      case "transfer":
+      case "receipt":
+        return "+";
+      default:
+        return "";
     }
   };
 
@@ -102,31 +142,31 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
         <View style={styles.topRow}>
           <ThemedText
             type="h4"
-            style={[
-              styles.amount,
-              { color: transaction.type === "payment" ? theme.error : transaction.type === "receipt" ? theme.success : theme.text }
-            ]}
+            style={[styles.amount, { color: getAmountColor() }]}
           >
-            {transaction.type === "payment" ? "-" : transaction.type === "receipt" ? "+" : ""}
-            {formatCurrency(transaction.amount, transaction.currency)}
+            {getAmountPrefix()}{formatCurrency(transaction.amount, transaction.currency)}
           </ThemedText>
           <StatusBadge status={transaction.status} />
         </View>
 
         <View style={styles.bottomRow}>
-          <ThemedText
-            type="small"
-            style={{ color: theme.textSecondary }}
-          >
+          <ThemedText type="small" style={{ color: theme.textSecondary }}>
             {getTypeLabel()}
           </ThemedText>
-          <ThemedText
-            type="small"
-            style={{ color: theme.textSecondary }}
-          >
+          <ThemedText type="small" style={{ color: theme.textSecondary }}>
             {formattedDate}
           </ThemedText>
         </View>
+
+        {transaction.commissionAmount && transaction.commissionAmount > 0 ? (
+          <View style={styles.commissionRow}>
+            <Feather name="percent" size={12} color={theme.warning} />
+            <ThemedText type="small" style={{ color: theme.warning, marginLeft: Spacing.xs }}>
+              عمولة: {formatCurrency(transaction.commissionAmount, transaction.currency)}
+              {transaction.commissionType === "earned" ? " (محصلة)" : " (علينا)"}
+            </ThemedText>
+          </View>
+        ) : null}
 
         {transaction.type === "exchange" && transaction.toAmount ? (
           <View style={styles.exchangeRow}>
@@ -173,6 +213,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+  },
+  commissionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: Spacing.xs,
   },
   exchangeRow: {
     flexDirection: "row",

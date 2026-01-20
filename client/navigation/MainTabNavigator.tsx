@@ -5,17 +5,17 @@ import { BlurView } from "expo-blur";
 import { Platform, StyleSheet } from "react-native";
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
 import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
-import CashStackNavigator from "@/navigation/CashStackNavigator";
-import CommissionsStackNavigator from "@/navigation/CommissionsStackNavigator";
-import AccountStackNavigator from "@/navigation/AccountStackNavigator";
+import TransfersStackNavigator from "@/navigation/TransfersStackNavigator";
+import BankDepositsStackNavigator from "@/navigation/BankDepositsStackNavigator";
+import JournalEntriesStackNavigator from "@/navigation/JournalEntriesStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
 
 export type MainTabParamList = {
   DashboardTab: undefined;
   AccountsTab: undefined;
-  CashTab: undefined;
-  CommissionsTab: undefined;
-  SettingsTab: undefined;
+  TransfersTab: undefined;
+  BankDepositsTab: undefined;
+  JournalEntriesTab: undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -73,32 +73,32 @@ export default function MainTabNavigator() {
         }}
       />
       <Tab.Screen
-        name="CashTab"
-        component={CashStackNavigator}
+        name="TransfersTab"
+        component={TransfersStackNavigator}
         options={{
-          title: "النقدية",
+          title: "الحوالات",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="dollar-sign" size={size} color={color} />
+            <Feather name="send" size={size} color={color} />
           ),
         }}
       />
       <Tab.Screen
-        name="CommissionsTab"
-        component={CommissionsStackNavigator}
+        name="BankDepositsTab"
+        component={BankDepositsStackNavigator}
         options={{
-          title: "العمولات",
+          title: "الإيداعات",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="percent" size={size} color={color} />
+            <Feather name="credit-card" size={size} color={color} />
           ),
         }}
       />
       <Tab.Screen
-        name="SettingsTab"
-        component={AccountStackNavigator}
+        name="JournalEntriesTab"
+        component={JournalEntriesStackNavigator}
         options={{
-          title: "الإعدادات",
+          title: "القيود",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="settings" size={size} color={color} />
+            <Feather name="book-open" size={size} color={color} />
           ),
         }}
       />

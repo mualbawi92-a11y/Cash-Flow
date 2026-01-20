@@ -7,6 +7,9 @@ import NewAccountScreen from "@/screens/NewAccountScreen";
 import AccountDetailsScreen from "@/screens/AccountDetailsScreen";
 import NewCashTransactionScreen from "@/screens/NewCashTransactionScreen";
 import NewCommissionScreen from "@/screens/NewCommissionScreen";
+import NewTransferScreen from "@/screens/NewTransferScreen";
+import NewBankDepositScreen from "@/screens/NewBankDepositScreen";
+import NewJournalEntryScreen from "@/screens/NewJournalEntryScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Transaction, TransactionType, Account } from "@/types/transaction";
 
@@ -18,6 +21,9 @@ export type RootStackParamList = {
   AccountDetails: { account: Account };
   NewCashTransaction: undefined;
   NewCommission: undefined;
+  NewTransfer: undefined;
+  NewBankDeposit: undefined;
+  NewJournalEntry: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -76,6 +82,30 @@ export default function RootStackNavigator() {
         options={{
           presentation: "modal",
           headerTitle: "عمولة جديدة",
+        }}
+      />
+      <Stack.Screen
+        name="NewTransfer"
+        component={NewTransferScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "حوالة جديدة",
+        }}
+      />
+      <Stack.Screen
+        name="NewBankDeposit"
+        component={NewBankDepositScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "إيداع بنكي",
+        }}
+      />
+      <Stack.Screen
+        name="NewJournalEntry"
+        component={NewJournalEntryScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "قيد مزدوج",
         }}
       />
     </Stack.Navigator>

@@ -102,6 +102,15 @@ export async function updateAccount(id: string, updates: Partial<Account>): Prom
   }
 }
 
+export async function updateAccountBalance(id: string, amountChange: number): Promise<void> {
+  const accounts = await getAccounts();
+  const index = accounts.findIndex((a) => a.id === id);
+  if (index !== -1) {
+    accounts[index].balance += amountChange;
+    await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  }
+}
+
 export async function deleteAccount(id: string): Promise<void> {
   const accounts = await getAccounts();
   const filtered = accounts.filter((a) => a.id !== id);
@@ -136,6 +145,30 @@ export async function deleteCommission(id: string): Promise<void> {
   const commissions = await getCommissions();
   const filtered = commissions.filter((c) => c.id !== id);
   await AsyncStorage.setItem(COMMISSIONS_KEY, JSON.stringify(filtered));
+}
+
+export async function createCommissionFromTransaction(
+  transactionId: string,
+  commissionType: "earned" | "paid",
+  amount: number,
+  currency: string,
+  description: string,
+  accountId?: string,
+  accountName?: string
+): Promise<void> {
+  const commission: Commission = {
+    id: generateId(),
+    type: commissionType,
+    amount,
+    currency,
+    description,
+    accountId,
+    accountName,
+    transactionId,
+    status: "completed",
+    createdAt: new Date().toISOString(),
+  };
+  await saveCommission(commission);
 }
 
 export function generateId(): string {
