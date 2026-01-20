@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   StyleSheet,
@@ -15,6 +15,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { CURRENCIES } from "@/types/transaction";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
+import { getSettings } from "@/lib/storage";
 
 interface CurrencyPickerProps {
   value: string;
@@ -26,7 +27,15 @@ export function CurrencyPicker({ value, onChange, label }: CurrencyPickerProps) 
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
+  const [activeCurrencies, setActiveCurrencies] = useState<string[]>(["USD", "IQD", "EUR"]);
 
+  useEffect(() => {
+    getSettings().then((settings) => {
+      setActiveCurrencies(settings.activeCurrencies);
+    });
+  }, []);
+
+  const filteredCurrencies = CURRENCIES.filter((c) => activeCurrencies.includes(c.code));
   const selectedCurrency = CURRENCIES.find((c) => c.code === value);
 
   const handleSelect = (code: string) => {
@@ -82,7 +91,7 @@ export function CurrencyPicker({ value, onChange, label }: CurrencyPickerProps) 
           </View>
 
           <FlatList
-            data={CURRENCIES}
+            data={filteredCurrencies}
             keyExtractor={(item) => item.code}
             contentContainerStyle={{
               paddingHorizontal: Spacing.lg,
