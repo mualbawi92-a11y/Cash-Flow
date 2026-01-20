@@ -27,6 +27,8 @@ export default function NewAccountScreen() {
   const [type, setType] = useState<Account["type"]>("client");
   const [currency, setCurrency] = useState("USD");
   const [balance, setBalance] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async () => {
@@ -44,6 +46,8 @@ export default function NewAccountScreen() {
       type,
       currency,
       balance: parseFloat(balance) || 0,
+      address: address.trim() || undefined,
+      phone: phone.trim() || undefined,
       createdAt: new Date().toISOString(),
     };
 
@@ -157,6 +161,49 @@ export default function NewAccountScreen() {
         <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.xs }}>
           موجب = له، سالب = عليه
         </ThemedText>
+      </View>
+
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          العنوان (اختياري)
+        </ThemedText>
+        <TextInput
+          style={[
+            styles.textInput,
+            {
+              backgroundColor: theme.backgroundSecondary,
+              borderColor: theme.border,
+              color: theme.text,
+            },
+          ]}
+          placeholder="عنوان العميل أو الشركة"
+          placeholderTextColor={theme.textSecondary}
+          value={address}
+          onChangeText={setAddress}
+          textAlign="right"
+        />
+      </View>
+
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          رقم الهاتف (اختياري)
+        </ThemedText>
+        <TextInput
+          style={[
+            styles.textInput,
+            {
+              backgroundColor: theme.backgroundSecondary,
+              borderColor: theme.border,
+              color: theme.text,
+            },
+          ]}
+          placeholder="رقم الهاتف"
+          placeholderTextColor={theme.textSecondary}
+          value={phone}
+          onChangeText={setPhone}
+          keyboardType="phone-pad"
+          textAlign="right"
+        />
       </View>
 
       <Button onPress={handleSubmit} disabled={loading} style={styles.submitButton}>

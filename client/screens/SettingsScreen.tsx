@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, ScrollView, Pressable, Switch } from "react-native";
+import { View, StyleSheet, ScrollView, Pressable, Switch, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -9,7 +9,7 @@ import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { CURRENCIES } from "@/types/transaction";
-import { getSettings, saveSettings, AppSettings } from "@/lib/storage";
+import { getSettings, saveSettings, AppSettings, CompanyInfo } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
@@ -22,6 +22,7 @@ export default function SettingsScreen() {
   const [settings, setSettings] = useState<AppSettings>({
     activeCurrencies: ["USD", "IQD", "EUR"],
     defaultCurrency: "USD",
+    company: { name: "", address: "", phone: "" },
   });
 
   const loadSettings = useCallback(async () => {
@@ -53,6 +54,7 @@ export default function SettingsScreen() {
       }
       
       const newSettings = {
+        ...settings,
         activeCurrencies: newCurrencies,
         defaultCurrency: newDefault,
       };
@@ -71,7 +73,7 @@ export default function SettingsScreen() {
     
     if (!settings.activeCurrencies.includes(code)) {
       const newCurrencies = [...settings.activeCurrencies, code];
-      const newSettings = { activeCurrencies: newCurrencies, defaultCurrency: code };
+      const newSettings = { ...settings, activeCurrencies: newCurrencies, defaultCurrency: code };
       setSettings(newSettings);
       await saveSettings(newSettings);
     } else {
@@ -167,6 +169,71 @@ export default function SettingsScreen() {
           يجب تفعيل عملة واحدة على الأقل. العملة الافتراضية تُستخدم عند إنشاء معاملات جديدة.
         </ThemedText>
       </View>
+
+      <View style={[styles.section, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
+        <View style={styles.sectionHeader}>
+          <Feather name="briefcase" size={20} color={theme.primary} />
+          <ThemedText type="h4">بيانات الشركة</ThemedText>
+        </View>
+        <ThemedText type="small" style={[styles.sectionDesc, { color: theme.textSecondary }]}>
+          هذه البيانات ستظهر في كشف الحساب عند الطباعة أو التصدير.
+        </ThemedText>
+
+        <View style={styles.inputGroup}>
+          <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+            اسم الشركة
+          </ThemedText>
+          <TextInput
+            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+            placeholder="اسم شركتك"
+            placeholderTextColor={theme.textSecondary}
+            value={settings.company?.name || ""}
+            onChangeText={(text) => {
+              const newSettings = { ...settings, company: { ...settings.company, name: text } };
+              setSettings(newSettings);
+              saveSettings(newSettings);
+            }}
+            textAlign="right"
+          />
+        </View>
+
+        <View style={styles.inputGroup}>
+          <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+            عنوان الشركة
+          </ThemedText>
+          <TextInput
+            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+            placeholder="عنوان الشركة"
+            placeholderTextColor={theme.textSecondary}
+            value={settings.company?.address || ""}
+            onChangeText={(text) => {
+              const newSettings = { ...settings, company: { ...settings.company, address: text } };
+              setSettings(newSettings);
+              saveSettings(newSettings);
+            }}
+            textAlign="right"
+          />
+        </View>
+
+        <View style={styles.inputGroup}>
+          <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+            رقم هاتف الشركة
+          </ThemedText>
+          <TextInput
+            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+            placeholder="رقم الهاتف"
+            placeholderTextColor={theme.textSecondary}
+            value={settings.company?.phone || ""}
+            onChangeText={(text) => {
+              const newSettings = { ...settings, company: { ...settings.company, phone: text } };
+              setSettings(newSettings);
+              saveSettings(newSettings);
+            }}
+            keyboardType="phone-pad"
+            textAlign="right"
+          />
+        </View>
+      </View>
     </ScrollView>
   );
 }
@@ -228,5 +295,18 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
+    marginBottom: Spacing.lg,
+  },
+  inputGroup: {
+    marginBottom: Spacing.md,
+  },
+  inputLabel: {
+    marginBottom: Spacing.xs,
+  },
+  textInput: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    padding: Spacing.md,
+    fontSize: 16,
   },
 });
