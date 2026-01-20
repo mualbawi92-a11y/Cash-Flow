@@ -13,8 +13,8 @@ import { StatCard } from "@/components/StatCard";
 import { TransactionCard } from "@/components/TransactionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { FAB } from "@/components/FAB";
-import { Transaction, AccountBalance, getExchangeRate, Commission, CURRENCIES, getCurrencySymbol } from "@/types/transaction";
-import { getTransactions, getBalances, getCommissions, getSettings, AppSettings } from "@/lib/storage";
+import { Transaction, AccountBalance, getExchangeRate, Commission, CURRENCIES, getCurrencySymbol, Account } from "@/types/transaction";
+import { getTransactions, getAccounts, getCommissions, getSettings, AppSettings } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -29,7 +29,7 @@ export default function DashboardScreen() {
   const navigation = useNavigation<NavigationProp>();
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [balances, setBalances] = useState<AccountBalance[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [settings, setSettings] = useState<AppSettings>({ activeCurrencies: ["USD"], defaultCurrency: "USD" });
   const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
@@ -37,14 +37,14 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async () => {
-    const [txns, bals, comms, sett] = await Promise.all([
+    const [txns, accts, comms, sett] = await Promise.all([
       getTransactions(),
-      getBalances(),
+      getAccounts(),
       getCommissions(),
       getSettings(),
     ]);
     setTransactions(txns);
-    setBalances(bals);
+    setAccounts(accts);
     setCommissions(comms);
     setSettings(sett);
     setLoading(false);
@@ -64,9 +64,15 @@ export default function DashboardScreen() {
 
   const activeCurrencies = settings.activeCurrencies || ["USD"];
   
+  const accountBalances: AccountBalance[] = activeCurrencies.map((currency) => {
+    const currencyAccounts = accounts.filter((a) => a.currency === currency && a.type !== "system");
+    const total = currencyAccounts.reduce((sum, acc) => sum + acc.balance, 0);
+    return { currency, amount: total };
+  });
+  
   const filteredBalances = selectedCurrency
-    ? balances.filter((b) => b.currency === selectedCurrency)
-    : balances.filter((b) => activeCurrencies.includes(b.currency));
+    ? accountBalances.filter((b) => b.currency === selectedCurrency)
+    : accountBalances;
 
   const totalUSD = filteredBalances.reduce((sum, bal) => {
     const rate = getExchangeRate(bal.currency, "USD");
