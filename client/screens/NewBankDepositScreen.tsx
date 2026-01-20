@@ -17,22 +17,26 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type PaymentMode = "cash" | "deferred";
 
 export default function NewBankDepositScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
 
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
-  const [bankName, setBankName] = useState("");
-  const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
+  const [bankAccount, setBankAccount] = useState<Account | null>(null);
+  const [fromAccount, setFromAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [bankAccounts, setBankAccounts] = useState<Account[]>([]);
   const [commissionType, setCommissionType] = useState<CommissionType>("none");
   const [commissionAmount, setCommissionAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
-  const [accountModalVisible, setAccountModalVisible] = useState(false);
+  const [bankModalVisible, setBankModalVisible] = useState(false);
+  const [fromAccountModalVisible, setFromAccountModalVisible] = useState(false);
 
   useEffect(() => {
     loadAccounts();
@@ -41,6 +45,7 @@ export default function NewBankDepositScreen() {
   const loadAccounts = async () => {
     const accts = await getAccounts();
     setAccounts(accts);
+    setBankAccounts(accts.filter((a) => a.type === "bank"));
   };
 
   const handleSubmit = async () => {
@@ -49,8 +54,13 @@ export default function NewBankDepositScreen() {
       return;
     }
 
-    if (!bankName.trim()) {
-      Alert.alert("خطأ", "الرجاء إدخال اسم البنك");
+    if (!bankAccount) {
+      Alert.alert("خطأ", "الرجاء اختيار البنك");
+      return;
+    }
+
+    if (paymentMode === "deferred" && !fromAccount) {
+      Alert.alert("خطأ", "الرجاء اختيار الحساب المدين");
       return;
     }
 
@@ -70,9 +80,11 @@ export default function NewBankDepositScreen() {
       type: "bank_deposit",
       amount: parseFloat(amount),
       currency,
-      bankName: bankName.trim(),
-      accountId: selectedAccount?.id,
-      accountName: selectedAccount?.name,
+      bankName: bankAccount.name,
+      accountId: paymentMode === "deferred" ? fromAccount?.id : undefined,
+      accountName: paymentMode === "deferred" ? fromAccount?.name : undefined,
+      toAccountId: bankAccount.id,
+      toAccountName: bankAccount.name,
       commissionType: commissionType !== "none" ? commissionType : undefined,
       commissionAmount: commissionType !== "none" ? commAmount : undefined,
       notes: notes.trim() || undefined,
@@ -82,13 +94,15 @@ export default function NewBankDepositScreen() {
 
     await saveTransaction(transaction);
 
-    if (selectedAccount) {
-      await updateAccountBalance(selectedAccount.id, -parseFloat(amount));
+    await updateAccountBalance(bankAccount.id, parseFloat(amount));
+
+    if (paymentMode === "deferred" && fromAccount) {
+      await updateAccountBalance(fromAccount.id, -parseFloat(amount));
     }
 
     if (commissionType !== "none" && commAmount > 0) {
       const commType = commissionType === "earned" ? "earned" : "paid";
-      const description = `عمولة إيداع بنكي - ${bankName}`;
+      const description = `عمولة إيداع بنكي - ${bankAccount.name}`;
 
       await createCommissionFromTransaction(
         transactionId,
@@ -96,14 +110,55 @@ export default function NewBankDepositScreen() {
         commAmount,
         currency,
         description,
-        selectedAccount?.id,
-        selectedAccount?.name
+        bankAccount.id,
+        bankAccount.name
       );
     }
 
     setLoading(false);
     navigation.goBack();
   };
+
+  const renderAccountModal = (
+    visible: boolean,
+    onClose: () => void,
+    onSelect: (account: Account) => void,
+    selectedAccount: Account | null,
+    title: string,
+    accountsList: Account[]
+  ) => (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
+        <View style={styles.modalHeader}>
+          <ThemedText type="h3">{title}</ThemedText>
+          <Pressable onPress={onClose}>
+            <Feather name="x" size={24} color={theme.text} />
+          </Pressable>
+        </View>
+        <FlatList
+          data={accountsList}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
+          ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد حسابات</ThemedText></View>}
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onSelect(item);
+                onClose();
+              }}
+              style={[styles.accountItem, { backgroundColor: selectedAccount?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: selectedAccount?.id === item.id ? theme.primary : theme.border }]}
+            >
+              <View>
+                <ThemedText type="h4">{item.name}</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(item.type)}</ThemedText>
+              </View>
+            </Pressable>
+          )}
+        />
+      </View>
+    </Modal>
+  );
 
   return (
     <KeyboardAwareScrollViewCompat
@@ -117,6 +172,41 @@ export default function NewBankDepositScreen() {
       <View style={[styles.headerCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
         <Feather name="credit-card" size={24} color={theme.primary} />
         <ThemedText type="h4" style={{ color: theme.primary }}>إيداع بنكي جديد</ThemedText>
+      </View>
+
+      <View style={styles.modeSelector}>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setPaymentMode("cash");
+            setFromAccount(null);
+          }}
+          style={[
+            styles.modeButton,
+            { backgroundColor: paymentMode === "cash" ? theme.success : theme.backgroundSecondary },
+          ]}
+        >
+          <Feather name="dollar-sign" size={20} color={paymentMode === "cash" ? "#FFFFFF" : theme.textSecondary} />
+          <ThemedText type="body" style={{ color: paymentMode === "cash" ? "#FFFFFF" : theme.textSecondary }}>
+            نقدي
+          </ThemedText>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setPaymentMode("deferred");
+          }}
+          style={[
+            styles.modeButton,
+            { backgroundColor: paymentMode === "deferred" ? theme.warning : theme.backgroundSecondary },
+          ]}
+        >
+          <Feather name="clock" size={20} color={paymentMode === "deferred" ? "#FFFFFF" : theme.textSecondary} />
+          <ThemedText type="body" style={{ color: paymentMode === "deferred" ? "#FFFFFF" : theme.textSecondary }}>
+            آجل
+          </ThemedText>
+        </Pressable>
       </View>
 
       <View style={styles.amountSection}>
@@ -138,36 +228,50 @@ export default function NewBankDepositScreen() {
 
       <CurrencyPicker value={currency} onChange={setCurrency} label="العملة" />
 
-      <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          اسم البنك
-        </ThemedText>
-        <TextInput
-          style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-          placeholder="أدخل اسم البنك"
-          placeholderTextColor={theme.textSecondary}
-          value={bankName}
-          onChangeText={setBankName}
-          textAlign="right"
-        />
-      </View>
+      {paymentMode === "deferred" ? (
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            من حساب (مدين) *
+          </ThemedText>
+          <Pressable
+            onPress={() => setFromAccountModalVisible(true)}
+            style={[styles.accountSelector, { backgroundColor: theme.error + "10", borderColor: theme.error }]}
+          >
+            <View style={styles.accountSelectorContent}>
+              <Feather name="arrow-up-right" size={20} color={theme.error} />
+              {fromAccount ? (
+                <View>
+                  <ThemedText type="body">{fromAccount.name}</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(fromAccount.type)}</ThemedText>
+                </View>
+              ) : (
+                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب المدين...</ThemedText>
+              )}
+            </View>
+            <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+          </Pressable>
+        </View>
+      ) : null}
 
       <View style={styles.inputSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          الحساب (اختياري)
+          إلى بنك (دائن) *
         </ThemedText>
         <Pressable
-          onPress={() => setAccountModalVisible(true)}
-          style={[styles.accountSelector, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+          onPress={() => setBankModalVisible(true)}
+          style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}
         >
-          {selectedAccount ? (
-            <View>
-              <ThemedText type="body">{selectedAccount.name}</ThemedText>
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(selectedAccount.type)}</ThemedText>
-            </View>
-          ) : (
-            <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر حساب...</ThemedText>
-          )}
+          <View style={styles.accountSelectorContent}>
+            <Feather name="arrow-down-left" size={20} color={theme.success} />
+            {bankAccount ? (
+              <View>
+                <ThemedText type="body">{bankAccount.name}</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(bankAccount.type)}</ThemedText>
+              </View>
+            ) : (
+              <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر البنك...</ThemedText>
+            )}
+          </View>
           <Feather name="chevron-down" size={20} color={theme.textSecondary} />
         </Pressable>
       </View>
@@ -242,37 +346,8 @@ export default function NewBankDepositScreen() {
         {loading ? "جاري الإنشاء..." : "تسجيل الإيداع"}
       </Button>
 
-      <Modal visible={accountModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAccountModalVisible(false)}>
-        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
-          <View style={styles.modalHeader}>
-            <ThemedText type="h3">اختر حساب</ThemedText>
-            <Pressable onPress={() => setAccountModalVisible(false)}>
-              <Feather name="x" size={24} color={theme.text} />
-            </Pressable>
-          </View>
-          <FlatList
-            data={accounts}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
-            ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد حسابات</ThemedText></View>}
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setSelectedAccount(item);
-                  setAccountModalVisible(false);
-                }}
-                style={[styles.accountItem, { backgroundColor: selectedAccount?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: selectedAccount?.id === item.id ? theme.primary : theme.border }]}
-              >
-                <View>
-                  <ThemedText type="h4">{item.name}</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(item.type)}</ThemedText>
-                </View>
-              </Pressable>
-            )}
-          />
-        </View>
-      </Modal>
+      {renderAccountModal(bankModalVisible, () => setBankModalVisible(false), setBankAccount, bankAccount, "اختر البنك", bankAccounts)}
+      {renderAccountModal(fromAccountModalVisible, () => setFromAccountModalVisible(false), setFromAccount, fromAccount, "اختر الحساب المدين", accounts)}
     </KeyboardAwareScrollViewCompat>
   );
 }
@@ -280,6 +355,8 @@ export default function NewBankDepositScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   headerCard: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.xl },
+  modeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.xl },
+  modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
   amountSection: { marginBottom: Spacing.lg },
   label: { marginBottom: Spacing.sm },
   amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg },
@@ -288,6 +365,7 @@ const styles = StyleSheet.create({
   textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg, fontSize: 16 },
   notesInput: { minHeight: 100 },
   accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   commissionTypeRow: { flexDirection: "row", gap: Spacing.sm },
   commissionTypeButton: { flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center" },
   submitButton: { marginTop: Spacing.lg },

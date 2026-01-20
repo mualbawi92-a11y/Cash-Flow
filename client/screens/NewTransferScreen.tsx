@@ -10,13 +10,14 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName } from "@/types/transaction";
+import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type PaymentMode = "cash" | "deferred";
 
 export default function NewTransferScreen() {
   const insets = useSafeAreaInsets();
@@ -24,16 +25,18 @@ export default function NewTransferScreen() {
   const navigation = useNavigation<NavigationProp>();
 
   const [type, setType] = useState<"transfer" | "outgoing_transfer">("transfer");
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
-  const [recipient, setRecipient] = useState("");
-  const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
+  const [debitAccount, setDebitAccount] = useState<Account | null>(null);
+  const [creditAccount, setCreditAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [commissionType, setCommissionType] = useState<CommissionType>("none");
   const [commissionAmount, setCommissionAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
-  const [accountModalVisible, setAccountModalVisible] = useState(false);
+  const [debitModalVisible, setDebitModalVisible] = useState(false);
+  const [creditModalVisible, setCreditModalVisible] = useState(false);
 
   const isIncoming = type === "transfer";
 
@@ -52,8 +55,18 @@ export default function NewTransferScreen() {
       return;
     }
 
-    if (!recipient.trim()) {
-      Alert.alert("خطأ", "الرجاء إدخال اسم المستلم/المرسل");
+    if (!debitAccount) {
+      Alert.alert("خطأ", "الرجاء اختيار الحساب المدين");
+      return;
+    }
+
+    if (!creditAccount) {
+      Alert.alert("خطأ", "الرجاء اختيار الحساب الدائن");
+      return;
+    }
+
+    if (debitAccount.id === creditAccount.id) {
+      Alert.alert("خطأ", "لا يمكن اختيار نفس الحساب للمدين والدائن");
       return;
     }
 
@@ -73,9 +86,10 @@ export default function NewTransferScreen() {
       type,
       amount: parseFloat(amount),
       currency,
-      recipient: recipient.trim(),
-      accountId: selectedAccount?.id,
-      accountName: selectedAccount?.name,
+      accountId: debitAccount.id,
+      accountName: debitAccount.name,
+      toAccountId: creditAccount.id,
+      toAccountName: creditAccount.name,
       commissionType: commissionType !== "none" ? commissionType : undefined,
       commissionAmount: commissionType !== "none" ? commAmount : undefined,
       notes: notes.trim() || undefined,
@@ -85,16 +99,14 @@ export default function NewTransferScreen() {
 
     await saveTransaction(transaction);
 
-    if (selectedAccount) {
-      const balanceChange = isIncoming ? parseFloat(amount) : -parseFloat(amount);
-      await updateAccountBalance(selectedAccount.id, balanceChange);
-    }
+    await updateAccountBalance(debitAccount.id, -parseFloat(amount));
+    await updateAccountBalance(creditAccount.id, parseFloat(amount));
 
     if (commissionType !== "none" && commAmount > 0) {
       const commType = commissionType === "earned" ? "earned" : "paid";
       const description = isIncoming
-        ? `عمولة حوالة واردة - ${recipient}`
-        : `عمولة حوالة صادرة - ${recipient}`;
+        ? `عمولة حوالة واردة - ${debitAccount.name} → ${creditAccount.name}`
+        : `عمولة حوالة صادرة - ${debitAccount.name} → ${creditAccount.name}`;
 
       await createCommissionFromTransaction(
         transactionId,
@@ -102,14 +114,60 @@ export default function NewTransferScreen() {
         commAmount,
         currency,
         description,
-        selectedAccount?.id,
-        selectedAccount?.name
+        debitAccount.id,
+        debitAccount.name
       );
     }
 
     setLoading(false);
     navigation.goBack();
   };
+
+  const renderAccountModal = (
+    visible: boolean,
+    onClose: () => void,
+    onSelect: (account: Account) => void,
+    selectedAccount: Account | null,
+    title: string,
+    excludeAccountId?: string
+  ) => (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
+        <View style={styles.modalHeader}>
+          <ThemedText type="h3">{title}</ThemedText>
+          <Pressable onPress={onClose}>
+            <Feather name="x" size={24} color={theme.text} />
+          </Pressable>
+        </View>
+        <FlatList
+          data={accounts.filter((a) => a.id !== excludeAccountId)}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
+          ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد حسابات</ThemedText></View>}
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                onSelect(item);
+                onClose();
+              }}
+              style={[styles.accountItem, { backgroundColor: selectedAccount?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: selectedAccount?.id === item.id ? theme.primary : theme.border }]}
+            >
+              <View style={styles.accountItemContent}>
+                <View>
+                  <ThemedText type="h4">{item.name}</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(item.type)}</ThemedText>
+                </View>
+                <ThemedText type="body" style={{ color: item.balance >= 0 ? theme.success : theme.error }}>
+                  {formatCurrency(Math.abs(item.balance), item.currency)}
+                </ThemedText>
+              </View>
+            </Pressable>
+          )}
+        />
+      </View>
+    </Modal>
+  );
 
   return (
     <KeyboardAwareScrollViewCompat
@@ -154,6 +212,40 @@ export default function NewTransferScreen() {
         </Pressable>
       </View>
 
+      <View style={styles.modeSelector}>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setPaymentMode("cash");
+          }}
+          style={[
+            styles.modeButton,
+            { backgroundColor: paymentMode === "cash" ? theme.primary : theme.backgroundSecondary },
+          ]}
+        >
+          <Feather name="dollar-sign" size={18} color={paymentMode === "cash" ? "#FFFFFF" : theme.textSecondary} />
+          <ThemedText type="small" style={{ color: paymentMode === "cash" ? "#FFFFFF" : theme.textSecondary }}>
+            نقدي
+          </ThemedText>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setPaymentMode("deferred");
+          }}
+          style={[
+            styles.modeButton,
+            { backgroundColor: paymentMode === "deferred" ? theme.warning : theme.backgroundSecondary },
+          ]}
+        >
+          <Feather name="clock" size={18} color={paymentMode === "deferred" ? "#FFFFFF" : theme.textSecondary} />
+          <ThemedText type="small" style={{ color: paymentMode === "deferred" ? "#FFFFFF" : theme.textSecondary }}>
+            آجل
+          </ThemedText>
+        </Pressable>
+      </View>
+
       <View style={styles.amountSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
           المبلغ
@@ -175,34 +267,54 @@ export default function NewTransferScreen() {
 
       <View style={styles.inputSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          {isIncoming ? "اسم المرسل" : "اسم المستلم"}
+          الحساب المدين (من) *
         </ThemedText>
-        <TextInput
-          style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-          placeholder={isIncoming ? "من أرسل الحوالة" : "إلى من ترسل"}
-          placeholderTextColor={theme.textSecondary}
-          value={recipient}
-          onChangeText={setRecipient}
-          textAlign="right"
-        />
+        <Pressable
+          onPress={() => setDebitModalVisible(true)}
+          style={[styles.accountSelector, { backgroundColor: theme.error + "10", borderColor: theme.error }]}
+        >
+          <View style={styles.accountSelectorContent}>
+            <Feather name="arrow-up-right" size={20} color={theme.error} />
+            {debitAccount ? (
+              <View>
+                <ThemedText type="body">{debitAccount.name}</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(debitAccount.type)}</ThemedText>
+              </View>
+            ) : (
+              <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب المدين...</ThemedText>
+            )}
+          </View>
+          <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+        </Pressable>
+      </View>
+
+      <View style={styles.arrowContainer}>
+        <View style={[styles.arrowLine, { backgroundColor: theme.border }]} />
+        <View style={[styles.arrowIcon, { backgroundColor: theme.backgroundDefault }]}>
+          <Feather name="arrow-down" size={24} color={theme.primary} />
+        </View>
+        <View style={[styles.arrowLine, { backgroundColor: theme.border }]} />
       </View>
 
       <View style={styles.inputSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          الحساب (اختياري)
+          الحساب الدائن (إلى) *
         </ThemedText>
         <Pressable
-          onPress={() => setAccountModalVisible(true)}
-          style={[styles.accountSelector, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+          onPress={() => setCreditModalVisible(true)}
+          style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}
         >
-          {selectedAccount ? (
-            <View>
-              <ThemedText type="body">{selectedAccount.name}</ThemedText>
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(selectedAccount.type)}</ThemedText>
-            </View>
-          ) : (
-            <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر حساب...</ThemedText>
-          )}
+          <View style={styles.accountSelectorContent}>
+            <Feather name="arrow-down-left" size={20} color={theme.success} />
+            {creditAccount ? (
+              <View>
+                <ThemedText type="body">{creditAccount.name}</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(creditAccount.type)}</ThemedText>
+              </View>
+            ) : (
+              <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب الدائن...</ThemedText>
+            )}
+          </View>
           <Feather name="chevron-down" size={20} color={theme.textSecondary} />
         </Pressable>
       </View>
@@ -277,45 +389,18 @@ export default function NewTransferScreen() {
         {loading ? "جاري الإنشاء..." : isIncoming ? "تسجيل الحوالة الواردة" : "تسجيل الحوالة الصادرة"}
       </Button>
 
-      <Modal visible={accountModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAccountModalVisible(false)}>
-        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
-          <View style={styles.modalHeader}>
-            <ThemedText type="h3">اختر حساب</ThemedText>
-            <Pressable onPress={() => setAccountModalVisible(false)}>
-              <Feather name="x" size={24} color={theme.text} />
-            </Pressable>
-          </View>
-          <FlatList
-            data={accounts}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
-            ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد حسابات</ThemedText></View>}
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setSelectedAccount(item);
-                  setAccountModalVisible(false);
-                }}
-                style={[styles.accountItem, { backgroundColor: selectedAccount?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: selectedAccount?.id === item.id ? theme.primary : theme.border }]}
-              >
-                <View>
-                  <ThemedText type="h4">{item.name}</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(item.type)}</ThemedText>
-                </View>
-              </Pressable>
-            )}
-          />
-        </View>
-      </Modal>
+      {renderAccountModal(debitModalVisible, () => setDebitModalVisible(false), setDebitAccount, debitAccount, "اختر الحساب المدين", creditAccount?.id)}
+      {renderAccountModal(creditModalVisible, () => setCreditModalVisible(false), setCreditAccount, creditAccount, "اختر الحساب الدائن", debitAccount?.id)}
     </KeyboardAwareScrollViewCompat>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  typeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.xl },
+  typeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
   typeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
+  modeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.xl },
+  modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.xs, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg },
   amountSection: { marginBottom: Spacing.lg },
   label: { marginBottom: Spacing.sm },
   amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg },
@@ -324,11 +409,16 @@ const styles = StyleSheet.create({
   textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg, fontSize: 16 },
   notesInput: { minHeight: 100 },
   accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
+  arrowContainer: { alignItems: "center", marginVertical: Spacing.sm },
+  arrowLine: { width: 2, height: 16 },
+  arrowIcon: { padding: Spacing.sm, borderRadius: BorderRadius.full },
   commissionTypeRow: { flexDirection: "row", gap: Spacing.sm },
   commissionTypeButton: { flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center" },
   submitButton: { marginTop: Spacing.lg },
   modalContainer: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
   accountItem: { padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.sm },
+  accountItemContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   emptyAccounts: { padding: Spacing.xl, alignItems: "center" },
 });
