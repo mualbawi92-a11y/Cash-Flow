@@ -1,18 +1,21 @@
-import React from "react";
-import { View, StyleSheet, ScrollView, Share, Pressable } from "react-native";
+import React, { useState } from "react";
+import { View, StyleSheet, ScrollView, Share, Pressable, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRoute, RouteProp } from "@react-navigation/native";
+import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Transaction, formatCurrency, getCurrencySymbol } from "@/types/transaction";
+import { Transaction, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
+import { deleteTransaction, updateAccountBalance, reverseCommission, cancelTransaction } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type TransactionDetailsRouteProp = RouteProp<RootStackParamList, "TransactionDetails">;
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 interface DetailRowProps {
   label: string;
@@ -38,10 +41,10 @@ function DetailRow({ label, value, valueColor }: DetailRowProps) {
 export default function TransactionDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+  const navigation = useNavigation<NavigationProp>();
   const route = useRoute<TransactionDetailsRouteProp>();
   const { transaction } = route.params;
-
-  const isTransfer = transaction.type === "transfer";
+  const [loading, setLoading] = useState(false);
 
   const formattedDate = new Date(transaction.createdAt).toLocaleDateString("ar-SA", {
     weekday: "long",
@@ -52,17 +55,117 @@ export default function TransactionDetailsScreen() {
     minute: "2-digit",
   });
 
+  const getIcon = () => {
+    switch (transaction.type) {
+      case "transfer": return "arrow-down-left";
+      case "outgoing_transfer": return "arrow-up-right";
+      case "bank_deposit": return "credit-card";
+      case "journal_entry": return "book";
+      case "currency_exchange": return "repeat";
+      default: return "file-text";
+    }
+  };
+
+  const getColor = () => {
+    switch (transaction.type) {
+      case "transfer": return theme.success;
+      case "outgoing_transfer": return theme.error;
+      case "bank_deposit": return theme.primary;
+      case "journal_entry": return theme.warning;
+      case "currency_exchange": return "#9C27B0";
+      default: return theme.textSecondary;
+    }
+  };
+
   const handleShare = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
-    const message = isTransfer
-      ? `حوالة بمبلغ ${formatCurrency(transaction.amount, transaction.currency)} إلى ${transaction.recipient}`
-      : `صرف ${formatCurrency(transaction.amount, transaction.currency)} إلى ${formatCurrency(transaction.toAmount || 0, transaction.toCurrency || "")}`;
+    const message = `${getTransactionTypeName(transaction.type)} بمبلغ ${formatCurrency(transaction.amount, transaction.currency)}`;
 
     await Share.share({
       message: `${message}\nالتاريخ: ${formattedDate}\nرقم المعاملة: ${transaction.id}`,
     });
   };
+
+  const handleEdit = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (transaction.type === "transfer" || transaction.type === "outgoing_transfer") {
+      navigation.navigate("NewTransfer", { transaction });
+    } else if (transaction.type === "bank_deposit") {
+      navigation.navigate("NewBankDeposit", { transaction });
+    } else if (transaction.type === "journal_entry") {
+      navigation.navigate("NewJournalEntry", { transaction });
+    } else if (transaction.type === "currency_exchange") {
+      navigation.navigate("CurrencyExchange", { transaction });
+    }
+  };
+
+  const handleCancel = () => {
+    Alert.alert(
+      "إلغاء المعاملة",
+      "هل أنت متأكد من إلغاء هذه المعاملة؟ سيتم عكس جميع الأرصدة.",
+      [
+        { text: "لا", style: "cancel" },
+        {
+          text: "نعم، إلغاء",
+          style: "destructive",
+          onPress: async () => {
+            setLoading(true);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+
+            if (transaction.accountId) {
+              await updateAccountBalance(transaction.accountId, transaction.amount);
+            }
+            if (transaction.toAccountId) {
+              await updateAccountBalance(transaction.toAccountId, -transaction.amount);
+            }
+
+            await reverseCommission(transaction.id);
+            await cancelTransaction(transaction.id);
+
+            setLoading(false);
+            navigation.goBack();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDelete = () => {
+    Alert.alert(
+      "حذف المعاملة",
+      "هل أنت متأكد من حذف هذه المعاملة نهائياً؟ لا يمكن التراجع عن هذا الإجراء.",
+      [
+        { text: "لا", style: "cancel" },
+        {
+          text: "نعم، حذف",
+          style: "destructive",
+          onPress: async () => {
+            setLoading(true);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+
+            if (transaction.status !== "cancelled") {
+              if (transaction.accountId) {
+                await updateAccountBalance(transaction.accountId, transaction.amount);
+              }
+              if (transaction.toAccountId) {
+                await updateAccountBalance(transaction.toAccountId, -transaction.amount);
+              }
+              await reverseCommission(transaction.id);
+            }
+
+            await deleteTransaction(transaction.id);
+
+            setLoading(false);
+            navigation.goBack();
+          },
+        },
+      ]
+    );
+  };
+
+  const isCancelled = transaction.status === "cancelled";
 
   return (
     <ScrollView
@@ -77,30 +180,15 @@ export default function TransactionDetailsScreen() {
         <View
           style={[
             styles.iconContainer,
-            {
-              backgroundColor: isTransfer ? theme.primary + "15" : theme.success + "15",
-            },
+            { backgroundColor: getColor() + "15" },
           ]}
         >
-          <Feather
-            name={isTransfer ? "send" : "repeat"}
-            size={32}
-            color={isTransfer ? theme.primary : theme.success}
-          />
+          <Feather name={getIcon()} size={32} color={getColor()} />
         </View>
 
-        <ThemedText type="h1" style={styles.amount}>
+        <ThemedText type="h1" style={[styles.amount, isCancelled && styles.cancelledText]}>
           {formatCurrency(transaction.amount, transaction.currency)}
         </ThemedText>
-
-        {!isTransfer && transaction.toAmount ? (
-          <View style={styles.exchangeInfo}>
-            <Feather name="arrow-down" size={20} color={theme.success} />
-            <ThemedText type="h3" style={{ color: theme.success }}>
-              {formatCurrency(transaction.toAmount, transaction.toCurrency || "")}
-            </ThemedText>
-          </View>
-        ) : null}
 
         <StatusBadge status={transaction.status} />
       </View>
@@ -108,33 +196,37 @@ export default function TransactionDetailsScreen() {
       <View
         style={[
           styles.detailsCard,
-          {
-            backgroundColor: theme.backgroundDefault,
-            borderColor: theme.cardBorder,
-          },
+          { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder },
         ]}
       >
         <ThemedText type="h4" style={styles.detailsTitle}>
           تفاصيل المعاملة
         </ThemedText>
 
-        <DetailRow label="نوع المعاملة" value={isTransfer ? "حوالة" : "صرف عملات"} />
+        <DetailRow label="نوع المعاملة" value={getTransactionTypeName(transaction.type)} />
+        <DetailRow label="الحالة" value={getTransactionStatusName(transaction.status)} />
         <DetailRow label="رقم المعاملة" value={transaction.id} />
         <DetailRow label="التاريخ" value={formattedDate} />
 
-        {isTransfer ? (
-          <DetailRow label="المستلم" value={transaction.recipient || "-"} />
-        ) : (
-          <>
-            <DetailRow label="من" value={transaction.currency} />
-            <DetailRow label="إلى" value={transaction.toCurrency || "-"} />
-            <DetailRow
-              label="سعر الصرف"
-              value={`1 ${transaction.currency} = ${transaction.exchangeRate?.toFixed(4)} ${transaction.toCurrency}`}
-              valueColor={theme.success}
-            />
-          </>
-        )}
+        {transaction.accountName ? (
+          <DetailRow label="الحساب المدين" value={transaction.accountName} valueColor={theme.error} />
+        ) : null}
+
+        {transaction.toAccountName ? (
+          <DetailRow label="الحساب الدائن" value={transaction.toAccountName} valueColor={theme.success} />
+        ) : null}
+
+        {transaction.bankName ? (
+          <DetailRow label="البنك" value={transaction.bankName} />
+        ) : null}
+
+        {transaction.commissionType && transaction.commissionAmount ? (
+          <DetailRow
+            label={transaction.commissionType === "earned" ? "عمولة محصلة" : "عمولة علينا"}
+            value={formatCurrency(transaction.commissionAmount, transaction.currency)}
+            valueColor={transaction.commissionType === "earned" ? theme.success : theme.error}
+          />
+        ) : null}
 
         {transaction.notes ? (
           <DetailRow label="ملاحظات" value={transaction.notes} />
@@ -144,97 +236,59 @@ export default function TransactionDetailsScreen() {
       <View style={styles.actionsRow}>
         <Pressable
           onPress={handleShare}
-          style={[
-            styles.actionButton,
-            {
-              backgroundColor: theme.backgroundDefault,
-              borderColor: theme.cardBorder,
-            },
-          ]}
+          style={[styles.actionButton, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
         >
           <Feather name="share-2" size={20} color={theme.primary} />
-          <ThemedText type="body" style={{ color: theme.primary }}>
-            مشاركة
-          </ThemedText>
+          <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
         </Pressable>
 
-        <Pressable
-          style={[
-            styles.actionButton,
-            {
-              backgroundColor: theme.backgroundDefault,
-              borderColor: theme.cardBorder,
-            },
-          ]}
-        >
-          <Feather name="download" size={20} color={theme.primary} />
-          <ThemedText type="body" style={{ color: theme.primary }}>
-            تحميل الإيصال
-          </ThemedText>
-        </Pressable>
+        {!isCancelled ? (
+          <Pressable
+            onPress={handleEdit}
+            disabled={loading}
+            style={[styles.actionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
+          >
+            <Feather name="edit-2" size={20} color={theme.primary} />
+            <ThemedText type="small" style={{ color: theme.primary }}>تعديل</ThemedText>
+          </Pressable>
+        ) : null}
       </View>
+
+      {!isCancelled ? (
+        <Pressable
+          onPress={handleCancel}
+          disabled={loading}
+          style={[styles.cancelButton, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}
+        >
+          <Feather name="x-circle" size={20} color={theme.warning} />
+          <ThemedText type="body" style={{ color: theme.warning }}>إلغاء المعاملة</ThemedText>
+        </Pressable>
+      ) : null}
+
+      <Pressable
+        onPress={handleDelete}
+        disabled={loading}
+        style={[styles.deleteButton, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
+      >
+        <Feather name="trash-2" size={20} color={theme.error} />
+        <ThemedText type="body" style={{ color: theme.error }}>حذف نهائي</ThemedText>
+      </Pressable>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    alignItems: "center",
-    marginBottom: Spacing["3xl"],
-  },
-  iconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: BorderRadius.xl,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.lg,
-  },
-  amount: {
-    marginBottom: Spacing.sm,
-  },
-  exchangeInfo: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  detailsCard: {
-    borderRadius: BorderRadius.xl,
-    borderWidth: 1,
-    padding: Spacing.xl,
-    marginBottom: Spacing.xl,
-  },
-  detailsTitle: {
-    marginBottom: Spacing.lg,
-  },
-  detailRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: Spacing.md,
-  },
-  detailValue: {
-    fontWeight: "500",
-    textAlign: "left",
-    flex: 1,
-    marginLeft: Spacing.md,
-  },
-  actionsRow: {
-    flexDirection: "row",
-    gap: Spacing.md,
-  },
-  actionButton: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    padding: Spacing.lg,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-  },
+  container: { flex: 1 },
+  header: { alignItems: "center", marginBottom: Spacing["3xl"] },
+  iconContainer: { width: 80, height: 80, borderRadius: BorderRadius.xl, alignItems: "center", justifyContent: "center", marginBottom: Spacing.lg },
+  amount: { marginBottom: Spacing.sm },
+  cancelledText: { textDecorationLine: "line-through", opacity: 0.6 },
+  detailsCard: { borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl, marginBottom: Spacing.xl },
+  detailsTitle: { marginBottom: Spacing.lg },
+  detailRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: Spacing.md },
+  detailValue: { fontWeight: "500", textAlign: "left", flex: 1, marginLeft: Spacing.md },
+  actionsRow: { flexDirection: "row", gap: Spacing.md, marginBottom: Spacing.lg },
+  actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  cancelButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
+  deleteButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
 });

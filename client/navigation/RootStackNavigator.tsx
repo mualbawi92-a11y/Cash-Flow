@@ -10,6 +10,7 @@ import NewCommissionScreen from "@/screens/NewCommissionScreen";
 import NewTransferScreen from "@/screens/NewTransferScreen";
 import NewBankDepositScreen from "@/screens/NewBankDepositScreen";
 import NewJournalEntryScreen from "@/screens/NewJournalEntryScreen";
+import CurrencyExchangeScreen from "@/screens/CurrencyExchangeScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Transaction, TransactionType, Account } from "@/types/transaction";
 
@@ -21,9 +22,10 @@ export type RootStackParamList = {
   AccountDetails: { account: Account };
   NewCashTransaction: undefined;
   NewCommission: undefined;
-  NewTransfer: undefined;
-  NewBankDeposit: undefined;
-  NewJournalEntry: undefined;
+  NewTransfer: { transaction?: Transaction } | undefined;
+  NewBankDeposit: { transaction?: Transaction } | undefined;
+  NewJournalEntry: { transaction?: Transaction } | undefined;
+  CurrencyExchange: { transaction?: Transaction } | undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -106,6 +108,14 @@ export default function RootStackNavigator() {
         options={{
           presentation: "modal",
           headerTitle: "قيد مزدوج",
+        }}
+      />
+      <Stack.Screen
+        name="CurrencyExchange"
+        component={CurrencyExchangeScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "بيع وشراء العملات",
         }}
       />
     </Stack.Navigator>

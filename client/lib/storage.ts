@@ -1,11 +1,45 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Transaction, UserProfile, AccountBalance, Account, Commission } from "@/types/transaction";
+import { Transaction, UserProfile, AccountBalance, Account, Commission, SYSTEM_ACCOUNTS } from "@/types/transaction";
 
 const TRANSACTIONS_KEY = "@mohaseb_transactions";
 const PROFILE_KEY = "@mohaseb_profile";
 const BALANCES_KEY = "@mohaseb_balances";
 const ACCOUNTS_KEY = "@mohaseb_accounts";
 const COMMISSIONS_KEY = "@mohaseb_commissions";
+const INIT_KEY = "@mohaseb_initialized";
+
+export async function initializeSystemAccounts(): Promise<void> {
+  try {
+    const initialized = await AsyncStorage.getItem(INIT_KEY);
+    if (initialized) return;
+
+    const accounts = await getAccounts();
+    const systemAccountIds = SYSTEM_ACCOUNTS.map((sa) => sa.id);
+    const existingSystemAccounts = accounts.filter((a) => systemAccountIds.includes(a.id));
+
+    if (existingSystemAccounts.length < SYSTEM_ACCOUNTS.length) {
+      for (const sysAccount of SYSTEM_ACCOUNTS) {
+        if (!accounts.find((a) => a.id === sysAccount.id)) {
+          const newAccount: Account = {
+            id: sysAccount.id,
+            name: sysAccount.name,
+            type: "system" as any,
+            systemType: sysAccount.systemType as any,
+            currency: "USD",
+            balance: 0,
+            createdAt: new Date().toISOString(),
+          };
+          accounts.push(newAccount);
+        }
+      }
+      await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+    }
+
+    await AsyncStorage.setItem(INIT_KEY, "true");
+  } catch (error) {
+    console.error("Error initializing system accounts:", error);
+  }
+}
 
 export async function getTransactions(): Promise<Transaction[]> {
   try {
@@ -26,7 +60,7 @@ export async function updateTransaction(id: string, updates: Partial<Transaction
   const transactions = await getTransactions();
   const index = transactions.findIndex((t) => t.id === id);
   if (index !== -1) {
-    transactions[index] = { ...transactions[index], ...updates };
+    transactions[index] = { ...transactions[index], ...updates, updatedAt: new Date().toISOString() };
     await AsyncStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(transactions));
   }
 }
@@ -35,6 +69,17 @@ export async function deleteTransaction(id: string): Promise<void> {
   const transactions = await getTransactions();
   const filtered = transactions.filter((t) => t.id !== id);
   await AsyncStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(filtered));
+}
+
+export async function cancelTransaction(id: string): Promise<void> {
+  await updateTransaction(id, { status: "cancelled" });
+}
+
+export async function getTransactionsForAccount(accountId: string): Promise<Transaction[]> {
+  const transactions = await getTransactions();
+  return transactions.filter(
+    (t) => t.accountId === accountId || t.toAccountId === accountId
+  );
 }
 
 export async function getProfile(): Promise<UserProfile | null> {
@@ -54,16 +99,10 @@ export async function getBalances(): Promise<AccountBalance[]> {
   try {
     const data = await AsyncStorage.getItem(BALANCES_KEY);
     return data ? JSON.parse(data) : [
-      { currency: "USD", amount: 10000 },
-      { currency: "EUR", amount: 5000 },
-      { currency: "SAR", amount: 25000 },
+      { currency: "USD", amount: 0 },
     ];
   } catch {
-    return [
-      { currency: "USD", amount: 10000 },
-      { currency: "EUR", amount: 5000 },
-      { currency: "SAR", amount: 25000 },
-    ];
+    return [{ currency: "USD", amount: 0 }];
   }
 }
 
@@ -85,6 +124,16 @@ export async function getAccounts(): Promise<Account[]> {
   } catch {
     return [];
   }
+}
+
+export async function getAccountById(id: string): Promise<Account | null> {
+  const accounts = await getAccounts();
+  return accounts.find((a) => a.id === id) || null;
+}
+
+export async function getSystemAccount(systemType: string): Promise<Account | null> {
+  const accounts = await getAccounts();
+  return accounts.find((a) => a.type === "system" && a.systemType === systemType) || null;
 }
 
 export async function saveAccount(account: Account): Promise<void> {
@@ -147,28 +196,72 @@ export async function deleteCommission(id: string): Promise<void> {
   await AsyncStorage.setItem(COMMISSIONS_KEY, JSON.stringify(filtered));
 }
 
+export async function deleteCommissionByTransactionId(transactionId: string): Promise<void> {
+  const commissions = await getCommissions();
+  const filtered = commissions.filter((c) => c.transactionId !== transactionId);
+  await AsyncStorage.setItem(COMMISSIONS_KEY, JSON.stringify(filtered));
+}
+
 export async function createCommissionFromTransaction(
   transactionId: string,
   commissionType: "earned" | "paid",
   amount: number,
   currency: string,
   description: string,
-  accountId?: string,
-  accountName?: string
+  clientAccountId?: string,
+  clientAccountName?: string
 ): Promise<void> {
+  const systemType = commissionType === "earned" ? "commission_earned" : "commission_paid";
+  const commissionAccount = await getSystemAccount(systemType);
+
   const commission: Commission = {
     id: generateId(),
     type: commissionType,
     amount,
     currency,
     description,
-    accountId,
-    accountName,
+    accountId: clientAccountId,
+    accountName: clientAccountName,
+    commissionAccountId: commissionAccount?.id,
     transactionId,
     status: "completed",
     createdAt: new Date().toISOString(),
   };
+
   await saveCommission(commission);
+
+  if (commissionAccount) {
+    await updateAccountBalance(commissionAccount.id, amount);
+  }
+
+  if (clientAccountId) {
+    if (commissionType === "earned") {
+      await updateAccountBalance(clientAccountId, -amount);
+    } else {
+      await updateAccountBalance(clientAccountId, amount);
+    }
+  }
+}
+
+export async function reverseCommission(transactionId: string): Promise<void> {
+  const commissions = await getCommissions();
+  const commission = commissions.find((c) => c.transactionId === transactionId);
+
+  if (commission) {
+    if (commission.commissionAccountId) {
+      await updateAccountBalance(commission.commissionAccountId, -commission.amount);
+    }
+
+    if (commission.accountId) {
+      if (commission.type === "earned") {
+        await updateAccountBalance(commission.accountId, commission.amount);
+      } else {
+        await updateAccountBalance(commission.accountId, -commission.amount);
+      }
+    }
+
+    await deleteCommission(commission.id);
+  }
 }
 
 export function generateId(): string {

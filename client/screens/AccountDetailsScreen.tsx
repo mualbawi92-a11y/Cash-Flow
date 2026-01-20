@@ -6,10 +6,9 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 
 import { ThemedText } from "@/components/ThemedText";
-import { TransactionCard } from "@/components/TransactionCard";
 import { EmptyState } from "@/components/EmptyState";
-import { Account, Transaction, formatCurrency, getAccountTypeName } from "@/types/transaction";
-import { getTransactions } from "@/lib/storage";
+import { Account, Transaction, formatCurrency, getAccountTypeName, getTransactionTypeName } from "@/types/transaction";
+import { getTransactionsForAccount, getAccountById } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -17,31 +16,79 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 type AccountDetailsRouteProp = RouteProp<RootStackParamList, "AccountDetails">;
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
+interface StatementEntry {
+  id: string;
+  date: string;
+  description: string;
+  debit: number;
+  credit: number;
+  balance: number;
+  transaction: Transaction;
+}
+
 export default function AccountDetailsScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const route = useRoute<AccountDetailsRouteProp>();
   const navigation = useNavigation<NavigationProp>();
-  const { account } = route.params;
+  const { account: initialAccount } = route.params;
 
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [account, setAccount] = useState<Account>(initialAccount);
+  const [statements, setStatements] = useState<StatementEntry[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
-  const loadTransactions = useCallback(async () => {
-    const allTxns = await getTransactions();
-    const accountTxns = allTxns.filter((t) => t.accountId === account.id);
-    setTransactions(accountTxns);
-  }, [account.id]);
+  const loadData = useCallback(async () => {
+    const updatedAccount = await getAccountById(initialAccount.id);
+    if (updatedAccount) setAccount(updatedAccount);
+
+    const txns = await getTransactionsForAccount(initialAccount.id);
+    const sortedTxns = txns
+      .filter((t) => t.status !== "cancelled")
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+    let runningBalance = 0;
+    const entries: StatementEntry[] = sortedTxns.map((t) => {
+      let debit = 0;
+      let credit = 0;
+      let description = getTransactionTypeName(t.type);
+
+      if (t.accountId === initialAccount.id) {
+        debit = t.amount;
+        if (t.toAccountName) description += ` → ${t.toAccountName}`;
+      } else if (t.toAccountId === initialAccount.id) {
+        credit = t.amount;
+        if (t.accountName) description += ` ← ${t.accountName}`;
+      }
+
+      runningBalance = runningBalance - debit + credit;
+
+      return {
+        id: t.id,
+        date: new Date(t.createdAt).toLocaleDateString("ar-SA", {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        }),
+        description,
+        debit,
+        credit,
+        balance: runningBalance,
+        transaction: t,
+      };
+    });
+
+    setStatements(entries.reverse());
+  }, [initialAccount.id]);
 
   useFocusEffect(
     useCallback(() => {
-      loadTransactions();
-    }, [loadTransactions])
+      loadData();
+    }, [loadData])
   );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadTransactions();
+    await loadData();
     setRefreshing(false);
   };
 
@@ -51,6 +98,7 @@ export default function AccountDetailsScreen() {
       case "supplier": return "truck";
       case "bank": return "credit-card";
       case "cash": return "dollar-sign";
+      case "system": return "settings";
       default: return "folder";
     }
   };
@@ -61,6 +109,7 @@ export default function AccountDetailsScreen() {
       case "supplier": return theme.warning;
       case "bank": return theme.success;
       case "cash": return "#9C27B0";
+      case "system": return theme.textSecondary;
       default: return theme.textSecondary;
     }
   };
@@ -72,33 +121,20 @@ export default function AccountDetailsScreen() {
   const renderHeader = () => (
     <View>
       <View
-        style={[
-          styles.accountCard,
-          {
-            backgroundColor: theme.backgroundDefault,
-            borderColor: theme.cardBorder,
-          },
-        ]}
+        style={[styles.accountCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
       >
         <View style={[styles.accountIcon, { backgroundColor: getTypeColor() + "15" }]}>
           <Feather name={getTypeIcon()} size={32} color={getTypeColor()} />
         </View>
 
-        <ThemedText type="h2" style={styles.accountName}>
-          {account.name}
-        </ThemedText>
+        <ThemedText type="h2" style={styles.accountName}>{account.name}</ThemedText>
         <ThemedText type="body" style={{ color: theme.textSecondary }}>
-          {getAccountTypeName(account.type)}
+          {getAccountTypeName(account.type, account.systemType)}
         </ThemedText>
 
         <View style={styles.balanceSection}>
-          <ThemedText type="body" style={{ color: theme.textSecondary }}>
-            الرصيد الحالي
-          </ThemedText>
-          <ThemedText
-            type="h1"
-            style={{ color: account.balance >= 0 ? theme.success : theme.error }}
-          >
+          <ThemedText type="body" style={{ color: theme.textSecondary }}>الرصيد الحالي</ThemedText>
+          <ThemedText type="h1" style={{ color: account.balance >= 0 ? theme.success : theme.error }}>
             {formatCurrency(Math.abs(account.balance), account.currency)}
           </ThemedText>
           <ThemedText type="body" style={{ color: theme.textSecondary }}>
@@ -107,10 +143,18 @@ export default function AccountDetailsScreen() {
         </View>
       </View>
 
-      {transactions.length > 0 ? (
-        <ThemedText type="h4" style={styles.sectionTitle}>
-          كشف الحساب
-        </ThemedText>
+      {statements.length > 0 ? (
+        <>
+          <ThemedText type="h4" style={styles.sectionTitle}>كشف العمليات</ThemedText>
+
+          <View style={[styles.tableHeader, { backgroundColor: theme.backgroundSecondary }]}>
+            <ThemedText type="small" style={[styles.colDate, { color: theme.textSecondary }]}>التاريخ</ThemedText>
+            <ThemedText type="small" style={[styles.colDesc, { color: theme.textSecondary }]}>البيان</ThemedText>
+            <ThemedText type="small" style={[styles.colAmount, { color: theme.error }]}>مدين</ThemedText>
+            <ThemedText type="small" style={[styles.colAmount, { color: theme.success }]}>دائن</ThemedText>
+            <ThemedText type="small" style={[styles.colBalance, { color: theme.textSecondary }]}>الرصيد</ThemedText>
+          </View>
+        </>
       ) : null}
     </View>
   );
@@ -123,6 +167,27 @@ export default function AccountDetailsScreen() {
     />
   );
 
+  const renderItem = ({ item }: { item: StatementEntry }) => (
+    <View
+      style={[styles.tableRow, { borderBottomColor: theme.border }]}
+    >
+      <ThemedText type="small" style={[styles.colDate, { color: theme.textSecondary }]}>{item.date}</ThemedText>
+      <ThemedText type="small" style={[styles.colDesc]} numberOfLines={1}>{item.description}</ThemedText>
+      <ThemedText type="small" style={[styles.colAmount, { color: item.debit > 0 ? theme.error : "transparent" }]}>
+        {item.debit > 0 ? formatCurrency(item.debit, account.currency) : "-"}
+      </ThemedText>
+      <ThemedText type="small" style={[styles.colAmount, { color: item.credit > 0 ? theme.success : "transparent" }]}>
+        {item.credit > 0 ? formatCurrency(item.credit, account.currency) : "-"}
+      </ThemedText>
+      <ThemedText
+        type="small"
+        style={[styles.colBalance, { color: item.balance >= 0 ? theme.success : theme.error }]}
+      >
+        {formatCurrency(Math.abs(item.balance), account.currency)}
+      </ThemedText>
+    </View>
+  );
+
   return (
     <FlatList
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
@@ -133,59 +198,29 @@ export default function AccountDetailsScreen() {
         flexGrow: 1,
       }}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
-      data={transactions}
+      data={statements}
       keyExtractor={(item) => item.id}
       ListHeaderComponent={renderHeader}
       ListEmptyComponent={renderEmpty}
-      renderItem={({ item }) => (
-        <TransactionCard
-          transaction={item}
-          onPress={() => handleTransactionPress(item)}
-        />
-      )}
+      renderItem={renderItem}
       refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={theme.primary}
-        />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
       }
     />
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  accountCard: {
-    borderRadius: BorderRadius.xl,
-    borderWidth: 1,
-    padding: Spacing.xl,
-    alignItems: "center",
-    marginBottom: Spacing.xl,
-  },
-  accountIcon: {
-    width: 80,
-    height: 80,
-    borderRadius: BorderRadius.xl,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: Spacing.lg,
-  },
-  accountName: {
-    marginBottom: Spacing.xs,
-  },
-  balanceSection: {
-    alignItems: "center",
-    marginTop: Spacing.xl,
-    paddingTop: Spacing.xl,
-    borderTopWidth: 1,
-    borderTopColor: "#E0E0E0",
-    width: "100%",
-    gap: Spacing.xs,
-  },
-  sectionTitle: {
-    marginBottom: Spacing.md,
-  },
+  container: { flex: 1 },
+  accountCard: { borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl, alignItems: "center", marginBottom: Spacing.xl },
+  accountIcon: { width: 80, height: 80, borderRadius: BorderRadius.xl, alignItems: "center", justifyContent: "center", marginBottom: Spacing.lg },
+  accountName: { marginBottom: Spacing.xs },
+  balanceSection: { alignItems: "center", marginTop: Spacing.xl, paddingTop: Spacing.xl, borderTopWidth: 1, borderTopColor: "#E0E0E0", width: "100%", gap: Spacing.xs },
+  sectionTitle: { marginBottom: Spacing.md },
+  tableHeader: { flexDirection: "row", padding: Spacing.md, borderRadius: BorderRadius.md, marginBottom: Spacing.xs },
+  tableRow: { flexDirection: "row", paddingVertical: Spacing.md, borderBottomWidth: 1 },
+  colDate: { width: 60 },
+  colDesc: { flex: 1, marginHorizontal: Spacing.xs },
+  colAmount: { width: 65, textAlign: "right" },
+  colBalance: { width: 70, textAlign: "right" },
 });

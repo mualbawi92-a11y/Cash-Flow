@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { View, StyleSheet, TextInput, Pressable, Alert, Platform, FlatList, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -11,40 +11,54 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance, updateTransaction, reverseCommission } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type ScreenRouteProp = RouteProp<RootStackParamList, "NewBankDeposit">;
 type PaymentMode = "cash" | "deferred";
 
 export default function NewBankDepositScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<ScreenRouteProp>();
+  const editTransaction = route.params?.transaction;
 
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("USD");
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>(editTransaction?.accountId ? "deferred" : "cash");
+  const [amount, setAmount] = useState(editTransaction?.amount?.toString() || "");
+  const [currency, setCurrency] = useState(editTransaction?.currency || "USD");
   const [bankAccount, setBankAccount] = useState<Account | null>(null);
   const [fromAccount, setFromAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [bankAccounts, setBankAccounts] = useState<Account[]>([]);
-  const [commissionType, setCommissionType] = useState<CommissionType>("none");
-  const [commissionAmount, setCommissionAmount] = useState("");
-  const [notes, setNotes] = useState("");
+  const [commissionType, setCommissionType] = useState<CommissionType>(editTransaction?.commissionType || "none");
+  const [commissionAmount, setCommissionAmount] = useState(editTransaction?.commissionAmount?.toString() || "");
+  const [notes, setNotes] = useState(editTransaction?.notes || "");
   const [loading, setLoading] = useState(false);
   const [bankModalVisible, setBankModalVisible] = useState(false);
   const [fromAccountModalVisible, setFromAccountModalVisible] = useState(false);
+
+  const isEditing = !!editTransaction;
 
   useEffect(() => {
     loadAccounts();
   }, []);
 
+  useEffect(() => {
+    if (editTransaction && accounts.length > 0) {
+      const bank = accounts.find((a) => a.id === editTransaction.toAccountId);
+      const from = accounts.find((a) => a.id === editTransaction.accountId);
+      if (bank) setBankAccount(bank);
+      if (from) setFromAccount(from);
+    }
+  }, [editTransaction, accounts]);
+
   const loadAccounts = async () => {
     const accts = await getAccounts();
-    setAccounts(accts);
+    setAccounts(accts.filter((a) => a.type !== "system"));
     setBankAccounts(accts.filter((a) => a.type === "bank"));
   };
 
@@ -72,47 +86,90 @@ export default function NewBankDepositScreen() {
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-    const transactionId = generateId();
+    const amountValue = parseFloat(amount);
     const commAmount = parseFloat(commissionAmount) || 0;
+    const clientAccount = paymentMode === "deferred" ? fromAccount : null;
 
-    const transaction: Transaction = {
-      id: transactionId,
-      type: "bank_deposit",
-      amount: parseFloat(amount),
-      currency,
-      bankName: bankAccount.name,
-      accountId: paymentMode === "deferred" ? fromAccount?.id : undefined,
-      accountName: paymentMode === "deferred" ? fromAccount?.name : undefined,
-      toAccountId: bankAccount.id,
-      toAccountName: bankAccount.name,
-      commissionType: commissionType !== "none" ? commissionType : undefined,
-      commissionAmount: commissionType !== "none" ? commAmount : undefined,
-      notes: notes.trim() || undefined,
-      status: "completed",
-      createdAt: new Date().toISOString(),
-    };
+    if (isEditing && editTransaction) {
+      await updateAccountBalance(editTransaction.toAccountId!, -editTransaction.amount);
+      if (editTransaction.accountId) {
+        await updateAccountBalance(editTransaction.accountId, editTransaction.amount);
+      }
+      await reverseCommission(editTransaction.id);
 
-    await saveTransaction(transaction);
-
-    await updateAccountBalance(bankAccount.id, parseFloat(amount));
-
-    if (paymentMode === "deferred" && fromAccount) {
-      await updateAccountBalance(fromAccount.id, -parseFloat(amount));
-    }
-
-    if (commissionType !== "none" && commAmount > 0) {
-      const commType = commissionType === "earned" ? "earned" : "paid";
-      const description = `عمولة إيداع بنكي - ${bankAccount.name}`;
-
-      await createCommissionFromTransaction(
-        transactionId,
-        commType,
-        commAmount,
+      await updateTransaction(editTransaction.id, {
+        amount: amountValue,
         currency,
-        description,
-        bankAccount.id,
-        bankAccount.name
-      );
+        bankName: bankAccount.name,
+        accountId: clientAccount?.id,
+        accountName: clientAccount?.name,
+        toAccountId: bankAccount.id,
+        toAccountName: bankAccount.name,
+        commissionType: commissionType !== "none" ? commissionType : undefined,
+        commissionAmount: commissionType !== "none" ? commAmount : undefined,
+        notes: notes.trim() || undefined,
+      });
+
+      await updateAccountBalance(bankAccount.id, amountValue);
+      if (clientAccount) {
+        await updateAccountBalance(clientAccount.id, -amountValue);
+      }
+
+      if (commissionType !== "none" && commAmount > 0 && clientAccount) {
+        const commType = commissionType === "earned" ? "earned" : "paid";
+        const description = `عمولة إيداع بنكي - ${clientAccount.name} → ${bankAccount.name}`;
+
+        await createCommissionFromTransaction(
+          editTransaction.id,
+          commType,
+          commAmount,
+          currency,
+          description,
+          clientAccount.id,
+          clientAccount.name
+        );
+      }
+    } else {
+      const transactionId = generateId();
+
+      const transaction: Transaction = {
+        id: transactionId,
+        type: "bank_deposit",
+        amount: amountValue,
+        currency,
+        bankName: bankAccount.name,
+        accountId: clientAccount?.id,
+        accountName: clientAccount?.name,
+        toAccountId: bankAccount.id,
+        toAccountName: bankAccount.name,
+        commissionType: commissionType !== "none" ? commissionType : undefined,
+        commissionAmount: commissionType !== "none" ? commAmount : undefined,
+        notes: notes.trim() || undefined,
+        status: "completed",
+        createdAt: new Date().toISOString(),
+      };
+
+      await saveTransaction(transaction);
+
+      await updateAccountBalance(bankAccount.id, amountValue);
+      if (clientAccount) {
+        await updateAccountBalance(clientAccount.id, -amountValue);
+      }
+
+      if (commissionType !== "none" && commAmount > 0 && clientAccount) {
+        const commType = commissionType === "earned" ? "earned" : "paid";
+        const description = `عمولة إيداع بنكي - ${clientAccount.name} → ${bankAccount.name}`;
+
+        await createCommissionFromTransaction(
+          transactionId,
+          commType,
+          commAmount,
+          currency,
+          description,
+          clientAccount.id,
+          clientAccount.name
+        );
+      }
     }
 
     setLoading(false);
@@ -171,7 +228,7 @@ export default function NewBankDepositScreen() {
     >
       <View style={[styles.headerCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
         <Feather name="credit-card" size={24} color={theme.primary} />
-        <ThemedText type="h4" style={{ color: theme.primary }}>إيداع بنكي جديد</ThemedText>
+        <ThemedText type="h4" style={{ color: theme.primary }}>{isEditing ? "تعديل الإيداع" : "إيداع بنكي جديد"}</ThemedText>
       </View>
 
       <View style={styles.modeSelector}>
@@ -276,53 +333,57 @@ export default function NewBankDepositScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          العمولة
-        </ThemedText>
-        <View style={styles.commissionTypeRow}>
-          {COMMISSION_TYPES.map((ct) => (
-            <Pressable
-              key={ct.code}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setCommissionType(ct.code as CommissionType);
-              }}
-              style={[
-                styles.commissionTypeButton,
-                {
-                  backgroundColor: commissionType === ct.code
-                    ? (ct.code === "earned" ? theme.success : ct.code === "paid" ? theme.error : theme.primary)
-                    : theme.backgroundSecondary,
-                },
-              ]}
-            >
-              <ThemedText
-                type="small"
-                style={{ color: commissionType === ct.code ? "#FFFFFF" : theme.textSecondary }}
-              >
-                {ct.name}
-              </ThemedText>
-            </Pressable>
-          ))}
-        </View>
-      </View>
+      {paymentMode === "deferred" ? (
+        <>
+          <View style={styles.inputSection}>
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+              العمولة
+            </ThemedText>
+            <View style={styles.commissionTypeRow}>
+              {COMMISSION_TYPES.map((ct) => (
+                <Pressable
+                  key={ct.code}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setCommissionType(ct.code as CommissionType);
+                  }}
+                  style={[
+                    styles.commissionTypeButton,
+                    {
+                      backgroundColor: commissionType === ct.code
+                        ? (ct.code === "earned" ? theme.success : ct.code === "paid" ? theme.error : theme.primary)
+                        : theme.backgroundSecondary,
+                    },
+                  ]}
+                >
+                  <ThemedText
+                    type="small"
+                    style={{ color: commissionType === ct.code ? "#FFFFFF" : theme.textSecondary }}
+                  >
+                    {ct.name}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
+          </View>
 
-      {commissionType !== "none" ? (
-        <View style={styles.inputSection}>
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-            مبلغ العمولة
-          </ThemedText>
-          <TextInput
-            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-            placeholder="0.00"
-            placeholderTextColor={theme.textSecondary}
-            value={commissionAmount}
-            onChangeText={setCommissionAmount}
-            keyboardType="decimal-pad"
-            textAlign="right"
-          />
-        </View>
+          {commissionType !== "none" ? (
+            <View style={styles.inputSection}>
+              <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+                مبلغ العمولة
+              </ThemedText>
+              <TextInput
+                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                placeholder="0.00"
+                placeholderTextColor={theme.textSecondary}
+                value={commissionAmount}
+                onChangeText={setCommissionAmount}
+                keyboardType="decimal-pad"
+                textAlign="right"
+              />
+            </View>
+          ) : null}
+        </>
       ) : null}
 
       <View style={styles.inputSection}>
@@ -343,7 +404,7 @@ export default function NewBankDepositScreen() {
       </View>
 
       <Button onPress={handleSubmit} disabled={loading} style={styles.submitButton}>
-        {loading ? "جاري الإنشاء..." : "تسجيل الإيداع"}
+        {loading ? "جاري الحفظ..." : isEditing ? "حفظ التعديلات" : "تسجيل الإيداع"}
       </Button>
 
       {renderAccountModal(bankModalVisible, () => setBankModalVisible(false), setBankAccount, bankAccount, "اختر البنك", bankAccounts)}

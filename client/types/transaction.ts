@@ -1,5 +1,5 @@
-export type TransactionType = "transfer" | "exchange" | "receipt" | "payment" | "outgoing_transfer" | "bank_deposit" | "journal_entry";
-export type TransactionStatus = "pending" | "completed" | "failed";
+export type TransactionType = "transfer" | "exchange" | "receipt" | "payment" | "outgoing_transfer" | "bank_deposit" | "journal_entry" | "currency_exchange";
+export type TransactionStatus = "pending" | "completed" | "cancelled";
 export type CommissionType = "earned" | "paid" | "none";
 
 export interface Transaction {
@@ -18,15 +18,18 @@ export interface Transaction {
   bankName?: string;
   commissionType?: CommissionType;
   commissionAmount?: number;
+  commissionAccountId?: string;
   notes?: string;
   status: TransactionStatus;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface Account {
   id: string;
   name: string;
-  type: "client" | "supplier" | "bank" | "cash";
+  type: "client" | "supplier" | "bank" | "cash" | "system";
+  systemType?: "commission_earned" | "commission_paid" | "exchange_diff";
   currency: string;
   balance: number;
   createdAt: string;
@@ -40,6 +43,7 @@ export interface Commission {
   description: string;
   accountId?: string;
   accountName?: string;
+  commissionAccountId?: string;
   transactionId?: string;
   status: "pending" | "completed";
   createdAt: string;
@@ -76,6 +80,12 @@ export const ACCOUNT_TYPES = [
   { code: "cash", name: "صندوق" },
 ];
 
+export const SYSTEM_ACCOUNTS = [
+  { id: "sys_commission_earned", name: "عمولات محققة", type: "system", systemType: "commission_earned" },
+  { id: "sys_commission_paid", name: "عمولات مدفوعة", type: "system", systemType: "commission_paid" },
+  { id: "sys_exchange_diff", name: "فروقات صرف العملات", type: "system", systemType: "exchange_diff" },
+];
+
 export const COMMISSION_TYPES = [
   { code: "earned", name: "محصلة (لنا)" },
   { code: "paid", name: "علينا" },
@@ -110,7 +120,15 @@ export function getExchangeRate(from: string, to: string): number {
   return EXCHANGE_RATES[from]?.[to] || 1;
 }
 
-export function getAccountTypeName(type: string): string {
+export function getAccountTypeName(type: string, systemType?: string): string {
+  if (type === "system") {
+    switch (systemType) {
+      case "commission_earned": return "عمولات محققة";
+      case "commission_paid": return "عمولات مدفوعة";
+      case "exchange_diff": return "فروقات صرف";
+      default: return "حساب نظام";
+    }
+  }
   const accountType = ACCOUNT_TYPES.find((t) => t.code === type);
   return accountType?.name || type;
 }
@@ -124,6 +142,16 @@ export function getTransactionTypeName(type: TransactionType): string {
     case "receipt": return "قبض";
     case "payment": return "صرف";
     case "exchange": return "صرف عملات";
+    case "currency_exchange": return "بيع/شراء عملات";
     default: return "معاملة";
+  }
+}
+
+export function getTransactionStatusName(status: TransactionStatus): string {
+  switch (status) {
+    case "pending": return "معلق";
+    case "completed": return "مكتمل";
+    case "cancelled": return "ملغي";
+    default: return status;
   }
 }

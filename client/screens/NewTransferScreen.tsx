@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { View, StyleSheet, TextInput, Pressable, Alert, Platform, FlatList, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -11,42 +11,55 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance, updateTransaction, reverseCommission } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type ScreenRouteProp = RouteProp<RootStackParamList, "NewTransfer">;
 type PaymentMode = "cash" | "deferred";
 
 export default function NewTransferScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<ScreenRouteProp>();
+  const editTransaction = route.params?.transaction;
 
-  const [type, setType] = useState<"transfer" | "outgoing_transfer">("transfer");
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
-  const [amount, setAmount] = useState("");
-  const [currency, setCurrency] = useState("USD");
+  const [type, setType] = useState<"transfer" | "outgoing_transfer">(editTransaction?.type === "outgoing_transfer" ? "outgoing_transfer" : "transfer");
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>("deferred");
+  const [amount, setAmount] = useState(editTransaction?.amount?.toString() || "");
+  const [currency, setCurrency] = useState(editTransaction?.currency || "USD");
   const [debitAccount, setDebitAccount] = useState<Account | null>(null);
   const [creditAccount, setCreditAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [commissionType, setCommissionType] = useState<CommissionType>("none");
-  const [commissionAmount, setCommissionAmount] = useState("");
-  const [notes, setNotes] = useState("");
+  const [commissionType, setCommissionType] = useState<CommissionType>(editTransaction?.commissionType || "none");
+  const [commissionAmount, setCommissionAmount] = useState(editTransaction?.commissionAmount?.toString() || "");
+  const [notes, setNotes] = useState(editTransaction?.notes || "");
   const [loading, setLoading] = useState(false);
   const [debitModalVisible, setDebitModalVisible] = useState(false);
   const [creditModalVisible, setCreditModalVisible] = useState(false);
 
   const isIncoming = type === "transfer";
+  const isEditing = !!editTransaction;
 
   useEffect(() => {
     loadAccounts();
   }, []);
 
+  useEffect(() => {
+    if (editTransaction && accounts.length > 0) {
+      const debit = accounts.find((a) => a.id === editTransaction.accountId);
+      const credit = accounts.find((a) => a.id === editTransaction.toAccountId);
+      if (debit) setDebitAccount(debit);
+      if (credit) setCreditAccount(credit);
+    }
+  }, [editTransaction, accounts]);
+
   const loadAccounts = async () => {
     const accts = await getAccounts();
-    setAccounts(accts);
+    setAccounts(accts.filter((a) => a.type !== "system"));
   };
 
   const handleSubmit = async () => {
@@ -78,45 +91,86 @@ export default function NewTransferScreen() {
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-    const transactionId = generateId();
+    const amountValue = parseFloat(amount);
     const commAmount = parseFloat(commissionAmount) || 0;
 
-    const transaction: Transaction = {
-      id: transactionId,
-      type,
-      amount: parseFloat(amount),
-      currency,
-      accountId: debitAccount.id,
-      accountName: debitAccount.name,
-      toAccountId: creditAccount.id,
-      toAccountName: creditAccount.name,
-      commissionType: commissionType !== "none" ? commissionType : undefined,
-      commissionAmount: commissionType !== "none" ? commAmount : undefined,
-      notes: notes.trim() || undefined,
-      status: "completed",
-      createdAt: new Date().toISOString(),
-    };
+    if (isEditing && editTransaction) {
+      await updateAccountBalance(editTransaction.accountId!, editTransaction.amount);
+      await updateAccountBalance(editTransaction.toAccountId!, -editTransaction.amount);
+      await reverseCommission(editTransaction.id);
 
-    await saveTransaction(transaction);
-
-    await updateAccountBalance(debitAccount.id, -parseFloat(amount));
-    await updateAccountBalance(creditAccount.id, parseFloat(amount));
-
-    if (commissionType !== "none" && commAmount > 0) {
-      const commType = commissionType === "earned" ? "earned" : "paid";
-      const description = isIncoming
-        ? `عمولة حوالة واردة - ${debitAccount.name} → ${creditAccount.name}`
-        : `عمولة حوالة صادرة - ${debitAccount.name} → ${creditAccount.name}`;
-
-      await createCommissionFromTransaction(
-        transactionId,
-        commType,
-        commAmount,
+      await updateTransaction(editTransaction.id, {
+        type,
+        amount: amountValue,
         currency,
-        description,
-        debitAccount.id,
-        debitAccount.name
-      );
+        accountId: debitAccount.id,
+        accountName: debitAccount.name,
+        toAccountId: creditAccount.id,
+        toAccountName: creditAccount.name,
+        commissionType: commissionType !== "none" ? commissionType : undefined,
+        commissionAmount: commissionType !== "none" ? commAmount : undefined,
+        notes: notes.trim() || undefined,
+      });
+
+      await updateAccountBalance(debitAccount.id, -amountValue);
+      await updateAccountBalance(creditAccount.id, amountValue);
+
+      if (commissionType !== "none" && commAmount > 0) {
+        const commType = commissionType === "earned" ? "earned" : "paid";
+        const description = isIncoming
+          ? `عمولة حوالة واردة - ${debitAccount.name} → ${creditAccount.name}`
+          : `عمولة حوالة صادرة - ${debitAccount.name} → ${creditAccount.name}`;
+
+        await createCommissionFromTransaction(
+          editTransaction.id,
+          commType,
+          commAmount,
+          currency,
+          description,
+          debitAccount.id,
+          debitAccount.name
+        );
+      }
+    } else {
+      const transactionId = generateId();
+
+      const transaction: Transaction = {
+        id: transactionId,
+        type,
+        amount: amountValue,
+        currency,
+        accountId: debitAccount.id,
+        accountName: debitAccount.name,
+        toAccountId: creditAccount.id,
+        toAccountName: creditAccount.name,
+        commissionType: commissionType !== "none" ? commissionType : undefined,
+        commissionAmount: commissionType !== "none" ? commAmount : undefined,
+        notes: notes.trim() || undefined,
+        status: "completed",
+        createdAt: new Date().toISOString(),
+      };
+
+      await saveTransaction(transaction);
+
+      await updateAccountBalance(debitAccount.id, -amountValue);
+      await updateAccountBalance(creditAccount.id, amountValue);
+
+      if (commissionType !== "none" && commAmount > 0) {
+        const commType = commissionType === "earned" ? "earned" : "paid";
+        const description = isIncoming
+          ? `عمولة حوالة واردة - ${debitAccount.name} → ${creditAccount.name}`
+          : `عمولة حوالة صادرة - ${debitAccount.name} → ${creditAccount.name}`;
+
+        await createCommissionFromTransaction(
+          transactionId,
+          commType,
+          commAmount,
+          currency,
+          description,
+          debitAccount.id,
+          debitAccount.name
+        );
+      }
     }
 
     setLoading(false);
@@ -208,40 +262,6 @@ export default function NewTransferScreen() {
           <Feather name="arrow-up-right" size={20} color={!isIncoming ? "#FFFFFF" : theme.textSecondary} />
           <ThemedText type="body" style={{ color: !isIncoming ? "#FFFFFF" : theme.textSecondary }}>
             حوالة صادرة
-          </ThemedText>
-        </Pressable>
-      </View>
-
-      <View style={styles.modeSelector}>
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setPaymentMode("cash");
-          }}
-          style={[
-            styles.modeButton,
-            { backgroundColor: paymentMode === "cash" ? theme.primary : theme.backgroundSecondary },
-          ]}
-        >
-          <Feather name="dollar-sign" size={18} color={paymentMode === "cash" ? "#FFFFFF" : theme.textSecondary} />
-          <ThemedText type="small" style={{ color: paymentMode === "cash" ? "#FFFFFF" : theme.textSecondary }}>
-            نقدي
-          </ThemedText>
-        </Pressable>
-
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setPaymentMode("deferred");
-          }}
-          style={[
-            styles.modeButton,
-            { backgroundColor: paymentMode === "deferred" ? theme.warning : theme.backgroundSecondary },
-          ]}
-        >
-          <Feather name="clock" size={18} color={paymentMode === "deferred" ? "#FFFFFF" : theme.textSecondary} />
-          <ThemedText type="small" style={{ color: paymentMode === "deferred" ? "#FFFFFF" : theme.textSecondary }}>
-            آجل
           </ThemedText>
         </Pressable>
       </View>
@@ -386,7 +406,7 @@ export default function NewTransferScreen() {
       </View>
 
       <Button onPress={handleSubmit} disabled={loading} style={styles.submitButton}>
-        {loading ? "جاري الإنشاء..." : isIncoming ? "تسجيل الحوالة الواردة" : "تسجيل الحوالة الصادرة"}
+        {loading ? "جاري الحفظ..." : isEditing ? "حفظ التعديلات" : isIncoming ? "تسجيل الحوالة الواردة" : "تسجيل الحوالة الصادرة"}
       </Button>
 
       {renderAccountModal(debitModalVisible, () => setDebitModalVisible(false), setDebitAccount, debitAccount, "اختر الحساب المدين", creditAccount?.id)}
@@ -397,10 +417,8 @@ export default function NewTransferScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  typeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
+  typeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.xl },
   typeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
-  modeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.xl },
-  modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.xs, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg },
   amountSection: { marginBottom: Spacing.lg },
   label: { marginBottom: Spacing.sm },
   amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg },
