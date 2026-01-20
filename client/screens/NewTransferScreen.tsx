@@ -11,7 +11,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance, updateTransaction, reverseCommission, getSystemAccount } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance, updateTransaction, reverseCommission } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -35,7 +35,6 @@ export default function NewTransferScreen() {
   const [beneficiaryName, setBeneficiaryName] = useState(editTransaction?.beneficiaryName || "");
   const [debitAccount, setDebitAccount] = useState<Account | null>(null);
   const [creditAccount, setCreditAccount] = useState<Account | null>(null);
-  const [cashAccount, setCashAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [cashAccounts, setCashAccounts] = useState<Account[]>([]);
   const [commissionType, setCommissionType] = useState<CommissionType>(editTransaction?.commissionType || "none");
@@ -44,7 +43,6 @@ export default function NewTransferScreen() {
   const [loading, setLoading] = useState(false);
   const [debitModalVisible, setDebitModalVisible] = useState(false);
   const [creditModalVisible, setCreditModalVisible] = useState(false);
-  const [cashModalVisible, setCashModalVisible] = useState(false);
 
   const isIncoming = type === "transfer";
   const isEditing = !!editTransaction;
@@ -58,15 +56,13 @@ export default function NewTransferScreen() {
     if (editTransaction && accounts.length > 0) {
       if (editTransaction.senderName) {
         setPaymentMode("cash");
-        const cash = accounts.find((a) => a.id === editTransaction.toAccountId);
-        if (cash) setCashAccount(cash);
       } else {
         setPaymentMode("deferred");
-        const debit = accounts.find((a) => a.id === editTransaction.accountId);
-        const credit = accounts.find((a) => a.id === editTransaction.toAccountId);
-        if (debit) setDebitAccount(debit);
-        if (credit) setCreditAccount(credit);
       }
+      const debit = accounts.find((a) => a.id === editTransaction.accountId);
+      const credit = accounts.find((a) => a.id === editTransaction.toAccountId);
+      if (debit) setDebitAccount(debit);
+      if (credit) setCreditAccount(credit);
     }
   }, [editTransaction, accounts]);
 
@@ -82,13 +78,14 @@ export default function NewTransferScreen() {
       return;
     }
 
+    if (!beneficiaryName.trim()) {
+      Alert.alert("خطأ", "الرجاء إدخال اسم المستفيد");
+      return;
+    }
+
     if (isCash) {
       if (!senderName.trim()) {
         Alert.alert("خطأ", "الرجاء إدخال اسم المرسل");
-        return;
-      }
-      if (!beneficiaryName.trim()) {
-        Alert.alert("خطأ", "الرجاء إدخال اسم المستفيد");
         return;
       }
       if (!creditAccount) {
@@ -96,12 +93,16 @@ export default function NewTransferScreen() {
         return;
       }
     } else {
-      if (!beneficiaryName.trim()) {
-        Alert.alert("خطأ", "الرجاء إدخال اسم المستفيد");
-        return;
-      }
       if (!debitAccount) {
         Alert.alert("خطأ", "الرجاء اختيار الحساب المدين (المرسل)");
+        return;
+      }
+      if (!creditAccount) {
+        Alert.alert("خطأ", "الرجاء اختيار الحساب الدائن (مسؤول التسليم)");
+        return;
+      }
+      if (debitAccount.id === creditAccount.id) {
+        Alert.alert("خطأ", "لا يمكن اختيار نفس الحساب للمدين والدائن");
         return;
       }
     }
@@ -170,20 +171,21 @@ export default function NewTransferScreen() {
           beneficiaryName: beneficiaryName.trim(),
           accountId: debitAccount!.id,
           accountName: debitAccount!.name,
-          toAccountId: undefined,
-          toAccountName: undefined,
+          toAccountId: creditAccount!.id,
+          toAccountName: creditAccount!.name,
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
         });
 
         await updateAccountBalance(debitAccount!.id, -amountValue);
+        await updateAccountBalance(creditAccount!.id, amountValue);
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";
           const description = isIncoming
-            ? `عمولة حوالة واردة آجل - ${debitAccount!.name} → ${beneficiaryName}`
-            : `عمولة حوالة صادرة آجل - ${debitAccount!.name} → ${beneficiaryName}`;
+            ? `عمولة حوالة واردة آجل - ${debitAccount!.name} → ${creditAccount!.name}`
+            : `عمولة حوالة صادرة آجل - ${debitAccount!.name} → ${creditAccount!.name}`;
 
           await createCommissionFromTransaction(
             editTransaction.id,
@@ -245,6 +247,8 @@ export default function NewTransferScreen() {
           beneficiaryName: beneficiaryName.trim(),
           accountId: debitAccount!.id,
           accountName: debitAccount!.name,
+          toAccountId: creditAccount!.id,
+          toAccountName: creditAccount!.name,
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
@@ -254,12 +258,13 @@ export default function NewTransferScreen() {
 
         await saveTransaction(transaction);
         await updateAccountBalance(debitAccount!.id, -amountValue);
+        await updateAccountBalance(creditAccount!.id, amountValue);
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";
           const description = isIncoming
-            ? `عمولة حوالة واردة آجل - ${debitAccount!.name} → ${beneficiaryName}`
-            : `عمولة حوالة صادرة آجل - ${debitAccount!.name} → ${beneficiaryName}`;
+            ? `عمولة حوالة واردة آجل - ${debitAccount!.name} → ${creditAccount!.name}`
+            : `عمولة حوالة صادرة آجل - ${debitAccount!.name} → ${creditAccount!.name}`;
 
           await createCommissionFromTransaction(
             transactionId,
@@ -284,7 +289,8 @@ export default function NewTransferScreen() {
     onSelect: (account: Account) => void,
     selectedAccount: Account | null,
     title: string,
-    accountsList: Account[]
+    accountsList: Account[],
+    excludeAccountId?: string
   ) => (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
@@ -295,7 +301,7 @@ export default function NewTransferScreen() {
           </Pressable>
         </View>
         <FlatList
-          data={accountsList}
+          data={accountsList.filter((a) => a.id !== excludeAccountId)}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
           ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد حسابات</ThemedText></View>}
@@ -390,7 +396,6 @@ export default function NewTransferScreen() {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             setPaymentMode("deferred");
             setSenderName("");
-            setCreditAccount(null);
           }}
           style={[
             styles.modeButton,
@@ -514,6 +519,29 @@ export default function NewTransferScreen() {
               textAlign="right"
             />
           </View>
+
+          <View style={styles.inputSection}>
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+              الحساب الدائن (مسؤول التسليم) *
+            </ThemedText>
+            <Pressable
+              onPress={() => setCreditModalVisible(true)}
+              style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}
+            >
+              <View style={styles.accountSelectorContent}>
+                <Feather name="arrow-down-left" size={20} color={theme.success} />
+                {creditAccount ? (
+                  <View>
+                    <ThemedText type="body">{creditAccount.name}</ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(creditAccount.type)}</ThemedText>
+                  </View>
+                ) : (
+                  <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب الدائن...</ThemedText>
+                )}
+              </View>
+              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+            </Pressable>
+          </View>
         </>
       )}
 
@@ -587,8 +615,8 @@ export default function NewTransferScreen() {
         {loading ? "جاري الحفظ..." : isEditing ? "حفظ التعديلات" : isIncoming ? "تسجيل الحوالة الواردة" : "تسجيل الحوالة الصادرة"}
       </Button>
 
-      {renderAccountModal(debitModalVisible, () => setDebitModalVisible(false), setDebitAccount, debitAccount, "اختر الحساب المدين", accounts)}
-      {renderAccountModal(creditModalVisible, () => setCreditModalVisible(false), setCreditAccount, creditAccount, "اختر الحساب الدائن", accounts)}
+      {renderAccountModal(debitModalVisible, () => setDebitModalVisible(false), setDebitAccount, debitAccount, "اختر الحساب المدين", accounts, creditAccount?.id)}
+      {renderAccountModal(creditModalVisible, () => setCreditModalVisible(false), setCreditAccount, creditAccount, "اختر الحساب الدائن", accounts, debitAccount?.id)}
     </KeyboardAwareScrollViewCompat>
   );
 }

@@ -175,6 +175,13 @@ export async function getCommissions(): Promise<Commission[]> {
   }
 }
 
+export async function getCommissionsForAccount(accountId: string): Promise<Commission[]> {
+  const commissions = await getCommissions();
+  return commissions.filter(
+    (c) => c.accountId === accountId || c.commissionAccountId === accountId
+  );
+}
+
 export async function saveCommission(commission: Commission): Promise<void> {
   const commissions = await getCommissions();
   commissions.unshift(commission);

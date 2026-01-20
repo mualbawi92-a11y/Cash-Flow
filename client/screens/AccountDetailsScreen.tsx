@@ -7,8 +7,8 @@ import { Feather } from "@expo/vector-icons";
 
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
-import { Account, Transaction, formatCurrency, getAccountTypeName, getTransactionTypeName } from "@/types/transaction";
-import { getTransactionsForAccount, getAccountById } from "@/lib/storage";
+import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getTransactionTypeName } from "@/types/transaction";
+import { getTransactionsForAccount, getAccountById, getCommissionsForAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -23,7 +23,8 @@ interface StatementEntry {
   debit: number;
   credit: number;
   balance: number;
-  transaction: Transaction;
+  transaction?: Transaction;
+  commission?: Commission;
 }
 
 export default function AccountDetailsScreen() {
@@ -42,39 +43,88 @@ export default function AccountDetailsScreen() {
     if (updatedAccount) setAccount(updatedAccount);
 
     const txns = await getTransactionsForAccount(initialAccount.id);
-    const sortedTxns = txns
-      .filter((t) => t.status !== "cancelled")
-      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    const comms = await getCommissionsForAccount(initialAccount.id);
+    
+    const allEntries: { type: 'transaction' | 'commission'; data: Transaction | Commission; date: Date }[] = [];
+    
+    txns.filter((t) => t.status !== "cancelled").forEach((t) => {
+      allEntries.push({ type: 'transaction', data: t, date: new Date(t.createdAt) });
+    });
+    
+    comms.filter((c) => c.status === "completed").forEach((c) => {
+      allEntries.push({ type: 'commission', data: c, date: new Date(c.createdAt) });
+    });
+    
+    allEntries.sort((a, b) => a.date.getTime() - b.date.getTime());
 
     let runningBalance = 0;
-    const entries: StatementEntry[] = sortedTxns.map((t) => {
+    const entries: StatementEntry[] = allEntries.map((entry) => {
       let debit = 0;
       let credit = 0;
-      let description = getTransactionTypeName(t.type);
+      let description = "";
 
-      if (t.accountId === initialAccount.id) {
-        debit = t.amount;
-        if (t.toAccountName) description += ` → ${t.toAccountName}`;
-      } else if (t.toAccountId === initialAccount.id) {
-        credit = t.amount;
-        if (t.accountName) description += ` ← ${t.accountName}`;
+      if (entry.type === 'transaction') {
+        const t = entry.data as Transaction;
+        description = getTransactionTypeName(t.type);
+
+        if (t.accountId === initialAccount.id) {
+          debit = t.amount;
+          if (t.toAccountName) description += ` → ${t.toAccountName}`;
+          if (t.beneficiaryName) description += ` (${t.beneficiaryName})`;
+        } else if (t.toAccountId === initialAccount.id) {
+          credit = t.amount;
+          if (t.accountName) description += ` ← ${t.accountName}`;
+          else if (t.senderName) description += ` ← ${t.senderName}`;
+        }
+
+        runningBalance = runningBalance - debit + credit;
+
+        return {
+          id: t.id,
+          date: new Date(t.createdAt).toLocaleDateString("ar-SA", {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          }),
+          description,
+          debit,
+          credit,
+          balance: runningBalance,
+          transaction: t,
+        };
+      } else {
+        const c = entry.data as Commission;
+        
+        if (c.accountId === initialAccount.id) {
+          if (c.type === "earned") {
+            debit = c.amount;
+            description = `عمولة محصلة - ${c.description}`;
+          } else {
+            credit = c.amount;
+            description = `عمولة مدفوعة - ${c.description}`;
+          }
+        } else if (c.commissionAccountId === initialAccount.id) {
+          credit = c.amount;
+          description = c.type === "earned" ? "عمولة محققة" : "عمولة مدفوعة";
+          if (c.accountName) description += ` - ${c.accountName}`;
+        }
+
+        runningBalance = runningBalance - debit + credit;
+
+        return {
+          id: c.id,
+          date: new Date(c.createdAt).toLocaleDateString("ar-SA", {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          }),
+          description,
+          debit,
+          credit,
+          balance: runningBalance,
+          commission: c,
+        };
       }
-
-      runningBalance = runningBalance - debit + credit;
-
-      return {
-        id: t.id,
-        date: new Date(t.createdAt).toLocaleDateString("ar-SA", {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-        }),
-        description,
-        debit,
-        credit,
-        balance: runningBalance,
-        transaction: t,
-      };
     });
 
     setStatements(entries.reverse());
@@ -172,7 +222,7 @@ export default function AccountDetailsScreen() {
       style={[styles.tableRow, { borderBottomColor: theme.border }]}
     >
       <ThemedText type="small" style={[styles.colDate, { color: theme.textSecondary }]}>{item.date}</ThemedText>
-      <ThemedText type="small" style={[styles.colDesc]} numberOfLines={1}>{item.description}</ThemedText>
+      <ThemedText type="small" style={[styles.colDesc]} numberOfLines={2}>{item.description}</ThemedText>
       <ThemedText type="small" style={[styles.colAmount, { color: item.debit > 0 ? theme.error : "transparent" }]}>
         {item.debit > 0 ? formatCurrency(item.debit, account.currency) : "-"}
       </ThemedText>
