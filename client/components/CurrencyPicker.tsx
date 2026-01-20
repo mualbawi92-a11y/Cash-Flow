@@ -33,7 +33,7 @@ export function CurrencyPicker({ value, onChange, label }: CurrencyPickerProps) 
     getSettings().then((settings) => {
       setActiveCurrencies(settings.activeCurrencies);
     });
-  }, []);
+  }, [modalVisible]);
 
   const filteredCurrencies = CURRENCIES.filter((c) => activeCurrencies.includes(c.code));
   const selectedCurrency = CURRENCIES.find((c) => c.code === value);
