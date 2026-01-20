@@ -1,18 +1,20 @@
 import React from "react";
-import { View, StyleSheet } from "react-native";
+import { View, StyleSheet, ScrollView } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Feather } from "@expo/vector-icons";
 
 import { ThemedText } from "@/components/ThemedText";
-import { AccountBalance, formatCurrency } from "@/types/transaction";
+import { AccountBalance, formatCurrency, getCurrencySymbol } from "@/types/transaction";
 import { Spacing, BorderRadius, Typography } from "@/constants/theme";
 
 interface BalanceCardProps {
   balances: AccountBalance[];
-  totalUSD: number;
+  totalUSD?: number;
 }
 
-export function BalanceCard({ balances, totalUSD }: BalanceCardProps) {
+export function BalanceCard({ balances }: BalanceCardProps) {
+  const nonZeroBalances = balances.filter((b) => b.amount !== 0);
+  
   return (
     <LinearGradient
       colors={["#0066FF", "#0052CC"]}
@@ -24,25 +26,31 @@ export function BalanceCard({ balances, totalUSD }: BalanceCardProps) {
         <View style={styles.iconContainer}>
           <Feather name="credit-card" size={20} color="#FFFFFF" />
         </View>
-        <ThemedText style={styles.label}>إجمالي الرصيد</ThemedText>
+        <ThemedText style={styles.label}>الأرصدة</ThemedText>
       </View>
 
-      <ThemedText style={styles.totalAmount}>
-        {formatCurrency(totalUSD, "USD")}
-      </ThemedText>
-
-      <View style={styles.divider} />
-
-      <View style={styles.balancesRow}>
-        {balances.slice(0, 3).map((balance, index) => (
-          <View key={balance.currency} style={styles.balanceItem}>
-            <ThemedText style={styles.currencyCode}>{balance.currency}</ThemedText>
-            <ThemedText style={styles.currencyAmount}>
-              {balance.amount.toLocaleString()}
-            </ThemedText>
-          </View>
-        ))}
-      </View>
+      {nonZeroBalances.length > 0 ? (
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.balancesScroll}
+        >
+          {nonZeroBalances.map((balance) => (
+            <View key={balance.currency} style={styles.balanceCard}>
+              <ThemedText style={styles.currencyCode}>
+                {getCurrencySymbol(balance.currency)} {balance.currency}
+              </ThemedText>
+              <ThemedText style={styles.currencyAmount}>
+                {balance.amount.toLocaleString()}
+              </ThemedText>
+            </View>
+          ))}
+        </ScrollView>
+      ) : (
+        <View style={styles.emptyBalances}>
+          <ThemedText style={styles.emptyText}>لا توجد أرصدة</ThemedText>
+        </View>
+      )}
     </LinearGradient>
   );
 }
@@ -71,32 +79,34 @@ const styles = StyleSheet.create({
     color: "rgba(255, 255, 255, 0.8)",
     fontSize: 14,
   },
-  totalAmount: {
-    color: "#FFFFFF",
-    fontSize: 32,
-    fontWeight: "700",
-    marginBottom: Spacing.lg,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.2)",
-    marginBottom: Spacing.lg,
-  },
-  balancesRow: {
+  balancesScroll: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    gap: Spacing.md,
+    paddingVertical: Spacing.sm,
   },
-  balanceItem: {
+  balanceCard: {
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
     alignItems: "center",
+    minWidth: 100,
   },
   currencyCode: {
-    color: "rgba(255, 255, 255, 0.7)",
+    color: "rgba(255, 255, 255, 0.8)",
     fontSize: 12,
     marginBottom: Spacing.xs,
   },
   currencyAmount: {
     color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  emptyBalances: {
+    alignItems: "center",
+    padding: Spacing.lg,
+  },
+  emptyText: {
+    color: "rgba(255, 255, 255, 0.6)",
+    fontSize: 14,
   },
 });

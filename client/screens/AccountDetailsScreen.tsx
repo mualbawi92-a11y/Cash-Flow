@@ -1,14 +1,19 @@
-import React, { useState, useCallback } from "react";
-import { View, StyleSheet, FlatList, RefreshControl } from "react-native";
+import React, { useState, useCallback, useMemo } from "react";
+import { View, StyleSheet, FlatList, RefreshControl, Pressable, Modal, Platform, Alert, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
+import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
-import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getTransactionTypeName } from "@/types/transaction";
-import { getTransactionsForAccount, getAccountById, getCommissionsForAccount } from "@/lib/storage";
+import { Button } from "@/components/Button";
+import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getTransactionTypeName, CURRENCIES, getCurrencySymbol } from "@/types/transaction";
+import { getTransactionsForAccount, getAccountById, getCommissionsForAccount, getSettings } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -35,15 +40,27 @@ export default function AccountDetailsScreen() {
   const { account: initialAccount } = route.params;
 
   const [account, setAccount] = useState<Account>(initialAccount);
-  const [statements, setStatements] = useState<StatementEntry[]>([]);
+  const [allStatements, setAllStatements] = useState<StatementEntry[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [activeCurrencies, setActiveCurrencies] = useState<string[]>([initialAccount.currency]);
+  
+  const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
+  const [startDate, setStartDate] = useState<Date | null>(null);
+  const [endDate, setEndDate] = useState<Date | null>(null);
+  const [showStartPicker, setShowStartPicker] = useState(false);
+  const [showEndPicker, setShowEndPicker] = useState(false);
+  const [showFilterModal, setShowFilterModal] = useState(false);
 
   const loadData = useCallback(async () => {
-    const updatedAccount = await getAccountById(initialAccount.id);
+    const [updatedAccount, txns, comms, settings] = await Promise.all([
+      getAccountById(initialAccount.id),
+      getTransactionsForAccount(initialAccount.id),
+      getCommissionsForAccount(initialAccount.id),
+      getSettings(),
+    ]);
+    
     if (updatedAccount) setAccount(updatedAccount);
-
-    const txns = await getTransactionsForAccount(initialAccount.id);
-    const comms = await getCommissionsForAccount(initialAccount.id);
+    setActiveCurrencies(settings.activeCurrencies || [initialAccount.currency]);
     
     const allEntries: { type: 'transaction' | 'commission'; data: Transaction | Commission; date: Date }[] = [];
     
@@ -127,8 +144,126 @@ export default function AccountDetailsScreen() {
       }
     });
 
-    setStatements(entries.reverse());
+    setAllStatements(entries.reverse());
   }, [initialAccount.id]);
+
+  const filteredStatements = useMemo(() => {
+    let filtered = allStatements;
+    
+    if (selectedCurrency) {
+      filtered = filtered.filter((s) => {
+        if (s.transaction) return s.transaction.currency === selectedCurrency;
+        if (s.commission) return s.commission.currency === selectedCurrency;
+        return true;
+      });
+    }
+    
+    if (startDate) {
+      const start = new Date(startDate);
+      start.setHours(0, 0, 0, 0);
+      filtered = filtered.filter((s) => {
+        const entryDate = s.transaction 
+          ? new Date(s.transaction.createdAt) 
+          : s.commission 
+            ? new Date(s.commission.createdAt)
+            : new Date();
+        return entryDate >= start;
+      });
+    }
+    
+    if (endDate) {
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      filtered = filtered.filter((s) => {
+        const entryDate = s.transaction 
+          ? new Date(s.transaction.createdAt) 
+          : s.commission 
+            ? new Date(s.commission.createdAt)
+            : new Date();
+        return entryDate <= end;
+      });
+    }
+    
+    return filtered;
+  }, [allStatements, selectedCurrency, startDate, endDate]);
+
+  const generatePDF = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    
+    const dateRange = startDate || endDate
+      ? `${startDate ? startDate.toLocaleDateString("ar-SA") : "البداية"} - ${endDate ? endDate.toLocaleDateString("ar-SA") : "النهاية"}`
+      : "جميع الفترات";
+    
+    const rows = filteredStatements.map((s) => `
+      <tr>
+        <td>${s.date}</td>
+        <td>${s.description}</td>
+        <td style="color: ${s.debit > 0 ? "#EF4444" : "#666"}">${s.debit > 0 ? formatCurrency(s.debit, account.currency) : "-"}</td>
+        <td style="color: ${s.credit > 0 ? "#22C55E" : "#666"}">${s.credit > 0 ? formatCurrency(s.credit, account.currency) : "-"}</td>
+        <td style="color: ${s.balance >= 0 ? "#22C55E" : "#EF4444"}">${formatCurrency(Math.abs(s.balance), account.currency)}</td>
+      </tr>
+    `).join("");
+
+    const html = `
+      <!DOCTYPE html>
+      <html dir="rtl" lang="ar">
+      <head>
+        <meta charset="UTF-8">
+        <style>
+          body { font-family: Arial, sans-serif; padding: 20px; direction: rtl; }
+          h1 { text-align: center; color: #333; }
+          .header { text-align: center; margin-bottom: 30px; }
+          .account-info { background: #f5f5f5; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+          th, td { border: 1px solid #ddd; padding: 10px; text-align: right; }
+          th { background: #0066FF; color: white; }
+          tr:nth-child(even) { background: #f9f9f9; }
+          .balance { font-size: 24px; font-weight: bold; text-align: center; margin: 15px 0; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h1>كشف حساب</h1>
+          <p>${account.name} - ${getAccountTypeName(account.type)}</p>
+          <p>الفترة: ${dateRange}</p>
+        </div>
+        <div class="account-info">
+          <p class="balance" style="color: ${account.balance >= 0 ? "#22C55E" : "#EF4444"}">
+            الرصيد: ${formatCurrency(Math.abs(account.balance), account.currency)} ${account.balance >= 0 ? "(له)" : "(عليه)"}
+          </p>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>التاريخ</th>
+              <th>البيان</th>
+              <th>مدين</th>
+              <th>دائن</th>
+              <th>الرصيد</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
+      </body>
+      </html>
+    `;
+
+    try {
+      const { uri } = await Print.printToFileAsync({ html });
+      await Sharing.shareAsync(uri, { UTI: ".pdf", mimeType: "application/pdf" });
+    } catch (error) {
+      Alert.alert("خطأ", "فشل في إنشاء الملف");
+    }
+  };
+
+  const clearFilters = () => {
+    setSelectedCurrency(null);
+    setStartDate(null);
+    setEndDate(null);
+    setShowFilterModal(false);
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -168,6 +303,8 @@ export default function AccountDetailsScreen() {
     navigation.navigate("TransactionDetails", { transaction });
   };
 
+  const hasActiveFilters = selectedCurrency || startDate || endDate;
+
   const renderHeader = () => (
     <View>
       <View
@@ -193,7 +330,60 @@ export default function AccountDetailsScreen() {
         </View>
       </View>
 
-      {statements.length > 0 ? (
+      <View style={styles.actionRow}>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setShowFilterModal(true);
+          }}
+          style={[styles.actionButton, { backgroundColor: hasActiveFilters ? theme.primary : theme.backgroundSecondary }]}
+        >
+          <Feather name="filter" size={18} color={hasActiveFilters ? "#FFFFFF" : theme.text} />
+          <ThemedText type="small" style={{ color: hasActiveFilters ? "#FFFFFF" : theme.text }}>
+            فلترة
+          </ThemedText>
+        </Pressable>
+
+        <Pressable
+          onPress={generatePDF}
+          style={[styles.actionButton, { backgroundColor: theme.success }]}
+        >
+          <Feather name="share" size={18} color="#FFFFFF" />
+          <ThemedText type="small" style={{ color: "#FFFFFF" }}>
+            تصدير PDF
+          </ThemedText>
+        </Pressable>
+      </View>
+
+      {hasActiveFilters ? (
+        <View style={styles.activeFiltersRow}>
+          <ThemedText type="small" style={{ color: theme.textSecondary }}>الفلاتر النشطة:</ThemedText>
+          {selectedCurrency ? (
+            <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
+              <ThemedText type="small" style={{ color: theme.primary }}>{selectedCurrency}</ThemedText>
+            </View>
+          ) : null}
+          {startDate ? (
+            <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
+              <ThemedText type="small" style={{ color: theme.primary }}>
+                من {startDate.toLocaleDateString("ar-SA")}
+              </ThemedText>
+            </View>
+          ) : null}
+          {endDate ? (
+            <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
+              <ThemedText type="small" style={{ color: theme.primary }}>
+                إلى {endDate.toLocaleDateString("ar-SA")}
+              </ThemedText>
+            </View>
+          ) : null}
+          <Pressable onPress={clearFilters}>
+            <ThemedText type="small" style={{ color: theme.error }}>مسح</ThemedText>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {filteredStatements.length > 0 ? (
         <>
           <ThemedText type="h4" style={styles.sectionTitle}>كشف العمليات</ThemedText>
 
@@ -239,33 +429,148 @@ export default function AccountDetailsScreen() {
   );
 
   return (
-    <FlatList
-      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
-      contentContainerStyle={{
-        paddingTop: Spacing.xl,
-        paddingBottom: insets.bottom + Spacing.xl,
-        paddingHorizontal: Spacing.lg,
-        flexGrow: 1,
-      }}
-      scrollIndicatorInsets={{ bottom: insets.bottom }}
-      data={statements}
-      keyExtractor={(item) => item.id}
-      ListHeaderComponent={renderHeader}
-      ListEmptyComponent={renderEmpty}
-      renderItem={renderItem}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
-      }
-    />
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+      <FlatList
+        style={styles.list}
+        contentContainerStyle={{
+          paddingTop: Spacing.xl,
+          paddingBottom: insets.bottom + Spacing.xl,
+          paddingHorizontal: Spacing.lg,
+          flexGrow: 1,
+        }}
+        scrollIndicatorInsets={{ bottom: insets.bottom }}
+        data={filteredStatements}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={renderHeader}
+        ListEmptyComponent={renderEmpty}
+        renderItem={renderItem}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
+        }
+      />
+
+      <Modal
+        visible={showFilterModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowFilterModal(false)}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
+          <View style={styles.modalHeader}>
+            <ThemedText type="h3">فلترة كشف الحساب</ThemedText>
+            <Pressable onPress={() => setShowFilterModal(false)}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView style={styles.modalContent}>
+            <ThemedText type="body" style={[styles.filterSectionTitle, { color: theme.textSecondary }]}>
+              العملة
+            </ThemedText>
+            <View style={styles.currencyChips}>
+              <Pressable
+                onPress={() => setSelectedCurrency(null)}
+                style={[styles.currencyChip, { backgroundColor: !selectedCurrency ? theme.primary : theme.backgroundSecondary, borderColor: !selectedCurrency ? theme.primary : theme.border }]}
+              >
+                <ThemedText type="small" style={{ color: !selectedCurrency ? "#FFFFFF" : theme.text }}>الكل</ThemedText>
+              </Pressable>
+              {activeCurrencies.map((code) => (
+                <Pressable
+                  key={code}
+                  onPress={() => setSelectedCurrency(code)}
+                  style={[styles.currencyChip, { backgroundColor: selectedCurrency === code ? theme.primary : theme.backgroundSecondary, borderColor: selectedCurrency === code ? theme.primary : theme.border }]}
+                >
+                  <ThemedText type="small" style={{ color: selectedCurrency === code ? "#FFFFFF" : theme.text }}>
+                    {getCurrencySymbol(code)} {code}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
+
+            <ThemedText type="body" style={[styles.filterSectionTitle, { color: theme.textSecondary }]}>
+              تاريخ البداية
+            </ThemedText>
+            <Pressable
+              onPress={() => setShowStartPicker(true)}
+              style={[styles.dateButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+            >
+              <Feather name="calendar" size={18} color={theme.textSecondary} />
+              <ThemedText type="body">
+                {startDate ? startDate.toLocaleDateString("ar-SA") : "اختر تاريخ..."}
+              </ThemedText>
+              {startDate ? (
+                <Pressable onPress={() => setStartDate(null)}>
+                  <Feather name="x" size={18} color={theme.error} />
+                </Pressable>
+              ) : null}
+            </Pressable>
+            {showStartPicker ? (
+              <DateTimePicker
+                value={startDate || new Date()}
+                mode="date"
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                onChange={(event: DateTimePickerEvent, date?: Date) => {
+                  setShowStartPicker(Platform.OS === "ios");
+                  if (date) setStartDate(date);
+                }}
+              />
+            ) : null}
+
+            <ThemedText type="body" style={[styles.filterSectionTitle, { color: theme.textSecondary }]}>
+              تاريخ النهاية
+            </ThemedText>
+            <Pressable
+              onPress={() => setShowEndPicker(true)}
+              style={[styles.dateButton, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+            >
+              <Feather name="calendar" size={18} color={theme.textSecondary} />
+              <ThemedText type="body">
+                {endDate ? endDate.toLocaleDateString("ar-SA") : "اختر تاريخ..."}
+              </ThemedText>
+              {endDate ? (
+                <Pressable onPress={() => setEndDate(null)}>
+                  <Feather name="x" size={18} color={theme.error} />
+                </Pressable>
+              ) : null}
+            </Pressable>
+            {showEndPicker ? (
+              <DateTimePicker
+                value={endDate || new Date()}
+                mode="date"
+                display={Platform.OS === "ios" ? "spinner" : "default"}
+                onChange={(event: DateTimePickerEvent, date?: Date) => {
+                  setShowEndPicker(Platform.OS === "ios");
+                  if (date) setEndDate(date);
+                }}
+              />
+            ) : null}
+          </ScrollView>
+
+          <View style={[styles.modalFooter, { paddingBottom: insets.bottom + Spacing.lg }]}>
+            <Pressable onPress={clearFilters} style={[styles.clearButton, { borderColor: theme.error }]}>
+              <ThemedText type="body" style={{ color: theme.error }}>مسح الفلاتر</ThemedText>
+            </Pressable>
+            <Button onPress={() => setShowFilterModal(false)} style={styles.applyButton}>
+              تطبيق
+            </Button>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  accountCard: { borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl, alignItems: "center", marginBottom: Spacing.xl },
+  list: { flex: 1 },
+  accountCard: { borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl, alignItems: "center", marginBottom: Spacing.lg },
   accountIcon: { width: 80, height: 80, borderRadius: BorderRadius.xl, alignItems: "center", justifyContent: "center", marginBottom: Spacing.lg },
   accountName: { marginBottom: Spacing.xs },
   balanceSection: { alignItems: "center", marginTop: Spacing.xl, paddingTop: Spacing.xl, borderTopWidth: 1, borderTopColor: "#E0E0E0", width: "100%", gap: Spacing.xs },
+  actionRow: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
+  actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg },
+  activeFiltersRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md },
+  filterTag: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs, borderRadius: BorderRadius.sm },
   sectionTitle: { marginBottom: Spacing.md },
   tableHeader: { flexDirection: "row", padding: Spacing.md, borderRadius: BorderRadius.md, marginBottom: Spacing.xs },
   tableRow: { flexDirection: "row", paddingVertical: Spacing.md, borderBottomWidth: 1 },
@@ -273,4 +578,14 @@ const styles = StyleSheet.create({
   colDesc: { flex: 1, marginHorizontal: Spacing.xs },
   colAmount: { width: 65, textAlign: "right" },
   colBalance: { width: 70, textAlign: "right" },
+  modalContainer: { flex: 1 },
+  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
+  modalContent: { flex: 1, paddingHorizontal: Spacing.lg },
+  filterSectionTitle: { marginTop: Spacing.lg, marginBottom: Spacing.sm },
+  currencyChips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
+  currencyChip: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  dateButton: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  modalFooter: { flexDirection: "row", gap: Spacing.sm, padding: Spacing.lg },
+  clearButton: { flex: 1, alignItems: "center", justifyContent: "center", padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  applyButton: { flex: 1 },
 });
