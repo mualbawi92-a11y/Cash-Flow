@@ -62,6 +62,13 @@ export default function NewTransactionScreen() {
       screen: "NewTransfer",
     },
     {
+      icon: "dollar-sign",
+      title: "سند قبض / صرف",
+      description: "قبض أو صرف نقدي من/إلى حساب",
+      color: "#E91E63",
+      screen: "NewCashTransaction",
+    },
+    {
       icon: "credit-card",
       title: "إيداع بنكي",
       description: "إيداع مبلغ في حساب بنكي",

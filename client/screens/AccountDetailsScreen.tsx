@@ -384,17 +384,12 @@ export default function AccountDetailsScreen() {
       ) : null}
 
       {filteredStatements.length > 0 ? (
-        <>
-          <ThemedText type="h4" style={styles.sectionTitle}>كشف العمليات</ThemedText>
-
-          <View style={[styles.tableHeader, { backgroundColor: theme.backgroundSecondary }]}>
-            <ThemedText type="small" style={[styles.colDate, { color: theme.textSecondary }]}>التاريخ</ThemedText>
-            <ThemedText type="small" style={[styles.colDesc, { color: theme.textSecondary }]}>البيان</ThemedText>
-            <ThemedText type="small" style={[styles.colAmount, { color: theme.error }]}>مدين</ThemedText>
-            <ThemedText type="small" style={[styles.colAmount, { color: theme.success }]}>دائن</ThemedText>
-            <ThemedText type="small" style={[styles.colBalance, { color: theme.textSecondary }]}>الرصيد</ThemedText>
-          </View>
-        </>
+        <View style={styles.statementTitleRow}>
+          <ThemedText type="h4">كشف العمليات</ThemedText>
+          <ThemedText type="small" style={{ color: theme.textSecondary }}>
+            {filteredStatements.length} عملية
+          </ThemedText>
+        </View>
       ) : null}
     </View>
   );
@@ -409,22 +404,42 @@ export default function AccountDetailsScreen() {
 
   const renderItem = ({ item }: { item: StatementEntry }) => (
     <View
-      style={[styles.tableRow, { borderBottomColor: theme.border }]}
+      style={[styles.statementCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
     >
-      <ThemedText type="small" style={[styles.colDate, { color: theme.textSecondary }]}>{item.date}</ThemedText>
-      <ThemedText type="small" style={[styles.colDesc]} numberOfLines={2}>{item.description}</ThemedText>
-      <ThemedText type="small" style={[styles.colAmount, { color: item.debit > 0 ? theme.error : "transparent" }]}>
-        {item.debit > 0 ? formatCurrency(item.debit, account.currency) : "-"}
+      <View style={styles.statementHeader}>
+        <View style={styles.statementDateBadge}>
+          <Feather name="calendar" size={12} color={theme.textSecondary} />
+          <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.date}</ThemedText>
+        </View>
+        <View style={[styles.balanceBadge, { backgroundColor: item.balance >= 0 ? theme.success + "15" : theme.error + "15" }]}>
+          <ThemedText type="small" style={{ color: item.balance >= 0 ? theme.success : theme.error, fontWeight: "600" }}>
+            {formatCurrency(Math.abs(item.balance), account.currency)}
+          </ThemedText>
+        </View>
+      </View>
+      
+      <ThemedText type="body" style={styles.statementDesc} numberOfLines={2}>
+        {item.description}
       </ThemedText>
-      <ThemedText type="small" style={[styles.colAmount, { color: item.credit > 0 ? theme.success : "transparent" }]}>
-        {item.credit > 0 ? formatCurrency(item.credit, account.currency) : "-"}
-      </ThemedText>
-      <ThemedText
-        type="small"
-        style={[styles.colBalance, { color: item.balance >= 0 ? theme.success : theme.error }]}
-      >
-        {formatCurrency(Math.abs(item.balance), account.currency)}
-      </ThemedText>
+      
+      <View style={styles.statementAmounts}>
+        {item.debit > 0 ? (
+          <View style={[styles.amountBox, { backgroundColor: theme.error + "10" }]}>
+            <ThemedText type="small" style={{ color: theme.error }}>مدين</ThemedText>
+            <ThemedText type="body" style={{ color: theme.error, fontWeight: "600" }}>
+              {formatCurrency(item.debit, account.currency)}
+            </ThemedText>
+          </View>
+        ) : null}
+        {item.credit > 0 ? (
+          <View style={[styles.amountBox, { backgroundColor: theme.success + "10" }]}>
+            <ThemedText type="small" style={{ color: theme.success }}>دائن</ThemedText>
+            <ThemedText type="body" style={{ color: theme.success, fontWeight: "600" }}>
+              {formatCurrency(item.credit, account.currency)}
+            </ThemedText>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 
@@ -571,13 +586,14 @@ const styles = StyleSheet.create({
   actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg },
   activeFiltersRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md },
   filterTag: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs, borderRadius: BorderRadius.sm },
-  sectionTitle: { marginBottom: Spacing.md },
-  tableHeader: { flexDirection: "row", padding: Spacing.md, borderRadius: BorderRadius.md, marginBottom: Spacing.xs },
-  tableRow: { flexDirection: "row", paddingVertical: Spacing.md, borderBottomWidth: 1 },
-  colDate: { width: 60 },
-  colDesc: { flex: 1, marginHorizontal: Spacing.xs },
-  colAmount: { width: 65, textAlign: "right" },
-  colBalance: { width: 70, textAlign: "right" },
+  statementTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.md },
+  statementCard: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg, marginBottom: Spacing.sm },
+  statementHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.sm },
+  statementDateBadge: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
+  balanceBadge: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs, borderRadius: BorderRadius.sm },
+  statementDesc: { marginBottom: Spacing.sm },
+  statementAmounts: { flexDirection: "row", gap: Spacing.sm },
+  amountBox: { flex: 1, padding: Spacing.sm, borderRadius: BorderRadius.sm, alignItems: "center" },
   modalContainer: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
   modalContent: { flex: 1, paddingHorizontal: Spacing.lg },
