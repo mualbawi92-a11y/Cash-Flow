@@ -9,14 +9,27 @@ const COMMISSIONS_KEY = "@mohaseb_commissions";
 const INIT_KEY = "@mohaseb_initialized";
 const SETTINGS_KEY = "@mohaseb_settings";
 
+export interface CompanyInfo {
+  name: string;
+  address: string;
+  phone: string;
+  logo?: string;
+}
+
 export interface AppSettings {
   activeCurrencies: string[];
   defaultCurrency: string;
+  company: CompanyInfo;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
   activeCurrencies: ["USD", "IQD", "EUR"],
   defaultCurrency: "USD",
+  company: {
+    name: "شركتي",
+    address: "",
+    phone: "",
+  },
 };
 
 export async function getSettings(): Promise<AppSettings> {

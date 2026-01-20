@@ -34,6 +34,8 @@ export interface Account {
   systemType?: "commission_earned" | "commission_paid" | "exchange_diff";
   currency: string;
   balance: number;
+  address?: string;
+  phone?: string;
   createdAt: string;
 }
 
