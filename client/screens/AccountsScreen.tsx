@@ -45,6 +45,7 @@ function AccountCard({ account, onPress }: AccountCardProps) {
       case "supplier": return "truck";
       case "bank": return "credit-card";
       case "cash": return "dollar-sign";
+      case "system": return "settings";
       default: return "folder";
     }
   };
@@ -55,6 +56,7 @@ function AccountCard({ account, onPress }: AccountCardProps) {
       case "supplier": return theme.warning;
       case "bank": return theme.success;
       case "cash": return "#9C27B0";
+      case "system": return theme.textSecondary;
       default: return theme.textSecondary;
     }
   };
@@ -83,7 +85,7 @@ function AccountCard({ account, onPress }: AccountCardProps) {
       <View style={styles.accountInfo}>
         <ThemedText type="h4">{account.name}</ThemedText>
         <ThemedText type="small" style={{ color: theme.textSecondary }}>
-          {getAccountTypeName(account.type)}
+          {getAccountTypeName(account.type, account.systemType)}
         </ThemedText>
       </View>
 
