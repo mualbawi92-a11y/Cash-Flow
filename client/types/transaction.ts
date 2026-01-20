@@ -1,0 +1,68 @@
+export type TransactionType = "transfer" | "exchange";
+export type TransactionStatus = "pending" | "completed" | "failed";
+
+export interface Transaction {
+  id: string;
+  type: TransactionType;
+  amount: number;
+  currency: string;
+  toCurrency?: string;
+  toAmount?: number;
+  exchangeRate?: number;
+  recipient?: string;
+  notes?: string;
+  status: TransactionStatus;
+  createdAt: string;
+}
+
+export interface AccountBalance {
+  currency: string;
+  amount: number;
+}
+
+export interface UserProfile {
+  name: string;
+  email: string;
+  avatar?: string;
+}
+
+export const CURRENCIES = [
+  { code: "USD", name: "دولار أمريكي", symbol: "$" },
+  { code: "EUR", name: "يورو", symbol: "€" },
+  { code: "GBP", name: "جنيه إسترليني", symbol: "£" },
+  { code: "SAR", name: "ريال سعودي", symbol: "﷼" },
+  { code: "AED", name: "درهم إماراتي", symbol: "د.إ" },
+  { code: "KWD", name: "دينار كويتي", symbol: "د.ك" },
+  { code: "IQD", name: "دينار عراقي", symbol: "د.ع" },
+  { code: "JOD", name: "دينار أردني", symbol: "د.أ" },
+  { code: "EGP", name: "جنيه مصري", symbol: "ج.م" },
+  { code: "TRY", name: "ليرة تركية", symbol: "₺" },
+];
+
+export const EXCHANGE_RATES: Record<string, Record<string, number>> = {
+  USD: { EUR: 0.92, GBP: 0.79, SAR: 3.75, AED: 3.67, KWD: 0.31, IQD: 1310, JOD: 0.71, EGP: 30.9, TRY: 32.5 },
+  EUR: { USD: 1.09, GBP: 0.86, SAR: 4.08, AED: 4.0, KWD: 0.34, IQD: 1428, JOD: 0.77, EGP: 33.7, TRY: 35.4 },
+  GBP: { USD: 1.27, EUR: 1.16, SAR: 4.76, AED: 4.66, KWD: 0.39, IQD: 1663, JOD: 0.9, EGP: 39.2, TRY: 41.2 },
+  SAR: { USD: 0.27, EUR: 0.25, GBP: 0.21, AED: 0.98, KWD: 0.08, IQD: 349, JOD: 0.19, EGP: 8.24, TRY: 8.67 },
+  AED: { USD: 0.27, EUR: 0.25, GBP: 0.21, SAR: 1.02, KWD: 0.08, IQD: 357, JOD: 0.19, EGP: 8.42, TRY: 8.86 },
+  KWD: { USD: 3.25, EUR: 2.98, GBP: 2.56, SAR: 12.19, AED: 11.94, IQD: 4258, JOD: 2.3, EGP: 100.4, TRY: 105.6 },
+  IQD: { USD: 0.00076, EUR: 0.0007, GBP: 0.0006, SAR: 0.0029, AED: 0.0028, KWD: 0.00024, JOD: 0.00054, EGP: 0.024, TRY: 0.025 },
+  JOD: { USD: 1.41, EUR: 1.29, GBP: 1.11, SAR: 5.28, AED: 5.17, KWD: 0.43, IQD: 1845, EGP: 43.5, TRY: 45.8 },
+  EGP: { USD: 0.032, EUR: 0.03, GBP: 0.026, SAR: 0.12, AED: 0.12, KWD: 0.01, IQD: 42.4, JOD: 0.023, TRY: 1.05 },
+  TRY: { USD: 0.031, EUR: 0.028, GBP: 0.024, SAR: 0.12, AED: 0.11, KWD: 0.0095, IQD: 40.3, JOD: 0.022, EGP: 0.95 },
+};
+
+export function getCurrencySymbol(code: string): string {
+  const currency = CURRENCIES.find((c) => c.code === code);
+  return currency?.symbol || code;
+}
+
+export function formatCurrency(amount: number, currency: string): string {
+  const symbol = getCurrencySymbol(currency);
+  return `${symbol} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+export function getExchangeRate(from: string, to: string): number {
+  if (from === to) return 1;
+  return EXCHANGE_RATES[from]?.[to] || 1;
+}
