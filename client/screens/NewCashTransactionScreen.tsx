@@ -57,7 +57,7 @@ export default function NewCashTransactionScreen() {
     const amountValue = parseFloat(amount);
     const cashBox = await getSystemAccount("cash_box");
     
-    if (type === "receipt" && cashBox) {
+    if (type === "payment" && cashBox) {
       const currentCashBox = await getAccountById(cashBox.id);
       if (currentCashBox && currentCashBox.balance < amountValue) {
         Alert.alert("خطأ", `رصيد الصندوق غير كافي. الرصيد الحالي: ${currentCashBox.balance}`);
@@ -86,10 +86,10 @@ export default function NewCashTransactionScreen() {
     
     if (type === "receipt") {
       await updateAccountBalance(selectedAccount.id, amountValue);
-      if (cashBox) await updateAccountBalance(cashBox.id, -amountValue);
+      if (cashBox) await updateAccountBalance(cashBox.id, amountValue);
     } else {
       await updateAccountBalance(selectedAccount.id, -amountValue);
-      if (cashBox) await updateAccountBalance(cashBox.id, amountValue);
+      if (cashBox) await updateAccountBalance(cashBox.id, -amountValue);
     }
     
     setLoading(false);
