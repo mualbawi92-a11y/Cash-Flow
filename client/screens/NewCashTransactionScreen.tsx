@@ -33,6 +33,7 @@ export default function NewCashTransactionScreen() {
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [accountModalVisible, setAccountModalVisible] = useState(false);
+  const [accountSearch, setAccountSearch] = useState("");
 
   useEffect(() => {
     loadAccounts();
@@ -253,7 +254,7 @@ export default function NewCashTransactionScreen() {
         visible={accountModalVisible}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setAccountModalVisible(false)}
+        onRequestClose={() => { setAccountSearch(""); setAccountModalVisible(false); }}
       >
         <View
           style={[
@@ -266,13 +267,30 @@ export default function NewCashTransactionScreen() {
         >
           <View style={styles.modalHeader}>
             <ThemedText type="h3">اختر حساب</ThemedText>
-            <Pressable onPress={() => setAccountModalVisible(false)}>
+            <Pressable onPress={() => { setAccountSearch(""); setAccountModalVisible(false); }}>
               <Feather name="x" size={24} color={theme.text} />
             </Pressable>
           </View>
 
+          <View style={styles.searchContainer}>
+            <Feather name="search" size={18} color={theme.textSecondary} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder="بحث عن حساب..."
+              placeholderTextColor={theme.textSecondary}
+              value={accountSearch}
+              onChangeText={setAccountSearch}
+              textAlign="right"
+            />
+            {accountSearch ? (
+              <Pressable onPress={() => setAccountSearch("")}>
+                <Feather name="x" size={18} color={theme.textSecondary} />
+              </Pressable>
+            ) : null}
+          </View>
+
           <FlatList
-            data={accounts}
+            data={accounts.filter((a) => !accountSearch || a.name.includes(accountSearch))}
             keyExtractor={(item) => item.id}
             contentContainerStyle={{
               paddingHorizontal: Spacing.lg,
@@ -290,6 +308,7 @@ export default function NewCashTransactionScreen() {
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setSelectedAccount(item);
+                  setAccountSearch("");
                   setAccountModalVisible(false);
                 }}
                 style={[
@@ -394,5 +413,16 @@ const styles = StyleSheet.create({
   emptyAccounts: {
     padding: Spacing.xl,
     alignItems: "center",
+  },
+  searchContainer: { 
+    flexDirection: "row", 
+    alignItems: "center", 
+    gap: Spacing.sm, 
+    paddingHorizontal: Spacing.lg, 
+    paddingBottom: Spacing.md 
+  },
+  searchInput: { 
+    flex: 1, 
+    fontSize: 16 
   },
 });

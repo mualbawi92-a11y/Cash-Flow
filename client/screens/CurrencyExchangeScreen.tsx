@@ -39,6 +39,7 @@ export default function CurrencyExchangeScreen() {
   const [notes, setNotes] = useState(editTransaction?.notes || "");
   const [loading, setLoading] = useState(false);
   const [accountModalVisible, setAccountModalVisible] = useState(false);
+  const [accountSearch, setAccountSearch] = useState("");
 
   const isEditing = !!editTransaction;
 
@@ -138,44 +139,65 @@ export default function CurrencyExchangeScreen() {
     navigation.goBack();
   };
 
-  const renderAccountModal = () => (
-    <Modal visible={accountModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setAccountModalVisible(false)}>
-      <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
-        <View style={styles.modalHeader}>
-          <ThemedText type="h3">اختر حساب العميل</ThemedText>
-          <Pressable onPress={() => setAccountModalVisible(false)}>
-            <Feather name="x" size={24} color={theme.text} />
-          </Pressable>
-        </View>
-        <FlatList
-          data={accounts}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
-          ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد حسابات</ThemedText></View>}
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setClientAccount(item);
-                setAccountModalVisible(false);
-              }}
-              style={[styles.accountItem, { backgroundColor: clientAccount?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: clientAccount?.id === item.id ? theme.primary : theme.border }]}
-            >
-              <View style={styles.accountItemContent}>
-                <View>
-                  <ThemedText type="h4">{item.name}</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(item.type)}</ThemedText>
-                </View>
-                <ThemedText type="body" style={{ color: item.balance >= 0 ? theme.success : theme.error }}>
-                  {formatCurrency(Math.abs(item.balance), item.currency)}
-                </ThemedText>
-              </View>
+  const renderAccountModal = () => {
+    const filteredList = accounts.filter((a) => !accountSearch || a.name.includes(accountSearch));
+    
+    return (
+      <Modal visible={accountModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { setAccountSearch(""); setAccountModalVisible(false); }}>
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
+          <View style={styles.modalHeader}>
+            <ThemedText type="h3">اختر حساب العميل</ThemedText>
+            <Pressable onPress={() => { setAccountSearch(""); setAccountModalVisible(false); }}>
+              <Feather name="x" size={24} color={theme.text} />
             </Pressable>
-          )}
-        />
-      </View>
-    </Modal>
-  );
+          </View>
+          <View style={styles.searchContainer}>
+            <Feather name="search" size={18} color={theme.textSecondary} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder="بحث عن حساب..."
+              placeholderTextColor={theme.textSecondary}
+              value={accountSearch}
+              onChangeText={setAccountSearch}
+              textAlign="right"
+            />
+            {accountSearch ? (
+              <Pressable onPress={() => setAccountSearch("")}>
+                <Feather name="x" size={18} color={theme.textSecondary} />
+              </Pressable>
+            ) : null}
+          </View>
+          <FlatList
+            data={filteredList}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
+            ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد حسابات</ThemedText></View>}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setClientAccount(item);
+                  setAccountSearch("");
+                  setAccountModalVisible(false);
+                }}
+                style={[styles.accountItem, { backgroundColor: clientAccount?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: clientAccount?.id === item.id ? theme.primary : theme.border }]}
+              >
+                <View style={styles.accountItemContent}>
+                  <View>
+                    <ThemedText type="h4">{item.name}</ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(item.type)}</ThemedText>
+                  </View>
+                  <ThemedText type="body" style={{ color: item.balance >= 0 ? theme.success : theme.error }}>
+                    {formatCurrency(Math.abs(item.balance), item.currency)}
+                  </ThemedText>
+                </View>
+              </Pressable>
+            )}
+          />
+        </View>
+      </Modal>
+    );
+  };
 
   return (
     <KeyboardAwareScrollViewCompat
@@ -349,4 +371,6 @@ const styles = StyleSheet.create({
   accountItem: { padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.sm },
   accountItemContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   emptyAccounts: { padding: Spacing.xl, alignItems: "center" },
+  searchContainer: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
+  searchInput: { flex: 1, fontSize: 16 },
 });

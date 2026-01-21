@@ -223,21 +223,23 @@ export default function AccountDetailsScreen() {
     const settings = await getSettings();
     const company = settings.company;
     
-    const dateRange = startDate || endDate
-      ? `${startDate ? startDate.toLocaleDateString("en-GB") : "البداية"} - ${endDate ? endDate.toLocaleDateString("en-GB") : "النهاية"}`
-      : "جميع الفترات";
-    
     const currentDate = new Date().toLocaleDateString("en-GB");
+    const accountOpenDate = account.createdAt ? new Date(account.createdAt).toLocaleDateString("en-GB") : currentDate;
+    
+    const getDateTime = (s: StatementEntry) => {
+      const d = s.transaction ? new Date(s.transaction.createdAt) : s.commission ? new Date(s.commission.createdAt) : new Date();
+      return `${d.toLocaleDateString("en-GB").split('/').reverse().join('/')}<br/>${d.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' })}`;
+    };
     
     const totalRows = filteredStatements.length;
     const rows = filteredStatements.map((s, index) => `
-      <tr class="${index % 2 === 0 ? 'even' : 'odd'}">
-        <td class="num-col">${totalRows - index}</td>
-        <td class="amount-col debit" style="color: ${s.debit > 0 ? "#DC2626" : "#9CA3AF"}">${s.debit > 0 ? formatCurrency(s.debit, account.currency) : "-"}</td>
-        <td class="amount-col credit" style="color: ${s.credit > 0 ? "#059669" : "#9CA3AF"}">${s.credit > 0 ? formatCurrency(s.credit, account.currency) : "-"}</td>
-        <td class="balance-col" style="color: ${s.balance >= 0 ? "#059669" : "#DC2626"}; font-weight: 600;">${formatCurrency(Math.abs(s.balance), account.currency)}</td>
+      <tr>
+        <td class="balance-col" style="font-weight: 600;">${s.balance.toLocaleString()}</td>
+        <td class="amount-col">${s.credit > 0 ? s.credit.toLocaleString() : '-'}</td>
+        <td class="amount-col">${s.debit > 0 ? s.debit.toLocaleString() : '-'}</td>
         <td class="desc-col">${s.description}</td>
-        <td class="date-col">${s.date}</td>
+        <td class="date-col">${getDateTime(s)}</td>
+        <td class="num-col">${totalRows - index}</td>
       </tr>
     `).join("");
 
@@ -250,186 +252,122 @@ export default function AccountDetailsScreen() {
           * { margin: 0; padding: 0; box-sizing: border-box; }
           body { 
             font-family: 'Segoe UI', Tahoma, Arial, sans-serif; 
-            padding: 25px; 
+            padding: 15px; 
             direction: rtl; 
-            background: #f8fafc;
-          }
-          .container {
             background: white;
-            border-radius: 16px;
-            padding: 30px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            font-size: 11px;
           }
-          .top-header {
+          .header {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            margin-bottom: 30px;
-            padding-bottom: 20px;
-            border-bottom: 2px solid #E5E7EB;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #1e3a8a;
           }
-          .client-info, .company-info {
+          .client-info {
+            text-align: right;
             flex: 1;
           }
-          .client-info { text-align: right; }
-          .company-info { text-align: left; }
+          .company-info {
+            text-align: left;
+            flex: 1;
+          }
           .logo-section {
-            flex: 1;
+            flex: 0.8;
             text-align: center;
-            padding: 0 20px;
+          }
+          .logo-section img {
+            max-height: 70px;
+            max-width: 100px;
           }
           .logo-placeholder {
-            width: 80px;
-            height: 80px;
+            width: 70px;
+            height: 70px;
             margin: 0 auto;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border-radius: 16px;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
-            font-size: 28px;
+            font-size: 24px;
             font-weight: bold;
           }
-          .info-title { 
+          .info-row { 
             font-size: 11px; 
-            color: #9CA3AF; 
-            margin-bottom: 4px;
-            text-transform: uppercase;
+            margin-bottom: 3px;
+            color: #374151;
           }
-          .info-name { 
-            font-size: 16px; 
-            font-weight: 600; 
-            color: #1F2937;
-            margin-bottom: 4px;
-          }
-          .info-detail { 
-            font-size: 12px; 
+          .info-label { 
             color: #6B7280;
-            line-height: 1.5;
           }
-          .statement-title {
-            text-align: center;
-            margin-bottom: 25px;
-          }
-          .statement-title h1 { 
-            font-size: 24px;
-            color: #1F2937;
-            margin-bottom: 8px;
-          }
-          .date-badge { 
-            display: inline-block;
-            background: #EEF2FF; 
-            padding: 6px 16px; 
-            border-radius: 20px; 
-            color: #4F46E5;
-            font-size: 12px;
-          }
-          .balance-card { 
-            background: linear-gradient(135deg, ${account.balance >= 0 ? "#059669" : "#DC2626"} 0%, ${account.balance >= 0 ? "#10B981" : "#EF4444"} 100%);
-            padding: 20px; 
-            border-radius: 12px; 
-            margin-bottom: 25px;
-            text-align: center;
-            color: white;
-          }
-          .balance-label { font-size: 12px; opacity: 0.9; }
-          .balance-amount { font-size: 28px; font-weight: bold; margin: 5px 0; }
-          .balance-status { 
-            display: inline-block;
-            background: rgba(255,255,255,0.2);
-            padding: 4px 12px;
-            border-radius: 12px;
-            font-size: 12px;
+          .company-name {
+            font-size: 14px;
+            font-weight: bold;
+            color: #1e3a8a;
+            margin-bottom: 3px;
           }
           table { 
             width: 100%; 
             border-collapse: collapse;
-            margin-top: 15px;
-            font-size: 12px;
-          }
-          th { 
-            background: #4F46E5;
-            color: white; 
-            padding: 12px 10px;
-            font-weight: 600;
-            text-align: center;
-          }
-          th:first-child { border-radius: 0 8px 0 0; }
-          th:last-child { border-radius: 8px 0 0 0; }
-          td { 
-            padding: 10px;
-            text-align: center;
-            border-bottom: 1px solid #E5E7EB;
-          }
-          tr.even { background: #F9FAFB; }
-          tr.odd { background: white; }
-          .date-col { width: 80px; color: #6B7280; text-align: center; }
-          .desc-col { text-align: right; }
-          .amount-col { width: 90px; }
-          .balance-col { width: 100px; }
-          .num-col { width: 40px; color: #9CA3AF; font-size: 11px; }
-          .footer {
-            text-align: center;
-            margin-top: 25px;
-            padding-top: 15px;
-            border-top: 1px solid #E5E7EB;
-            color: #9CA3AF;
             font-size: 10px;
           }
+          th { 
+            background: #1e3a8a;
+            color: white; 
+            padding: 8px 5px;
+            font-weight: 600;
+            text-align: center;
+            border: 1px solid #1e3a8a;
+          }
+          td { 
+            padding: 6px 5px;
+            text-align: center;
+            border: 1px solid #d1d5db;
+          }
+          tr:nth-child(even) { background: #f3f4f6; }
+          tr:nth-child(odd) { background: white; }
+          .date-col { width: 70px; font-size: 9px; line-height: 1.3; }
+          .desc-col { text-align: right; min-width: 150px; }
+          .amount-col { width: 80px; }
+          .balance-col { width: 85px; }
+          .num-col { width: 30px; background: #f3f4f6; }
         </style>
       </head>
       <body>
-        <div class="container">
-          <div class="top-header">
-            <div class="client-info">
-              <p class="info-title">بيانات العميل</p>
-              <p class="info-name">${account.name}</p>
-              ${account.address ? `<p class="info-detail">${account.address}</p>` : ''}
-              ${account.phone ? `<p class="info-detail">${account.phone}</p>` : ''}
-            </div>
-            <div class="logo-section">
-              <div class="logo-placeholder">${company.name.charAt(0)}</div>
-            </div>
-            <div class="company-info">
-              <p class="info-title">بيانات الشركة</p>
-              <p class="info-name">${company.name}</p>
-              ${company.address ? `<p class="info-detail">${company.address}</p>` : ''}
-              ${company.phone ? `<p class="info-detail">${company.phone}</p>` : ''}
-            </div>
+        <div class="header">
+          <div class="client-info">
+            <div class="info-row"><span class="info-label">اسم الحساب :-</span> ${account.name}</div>
+            <div class="info-row"><span class="info-label">تاريخ فتح الحساب :-</span> ${accountOpenDate}</div>
+            ${account.phone ? `<div class="info-row"><span class="info-label">الرقم :-</span> ${account.phone}</div>` : ''}
+            ${account.address ? `<div class="info-row"><span class="info-label">العنوان :-</span> ${account.address}</div>` : ''}
           </div>
-          
-          <div class="statement-title">
-            <h1>كشف حساب</h1>
-            <span class="date-badge">الفترة: ${dateRange} | تاريخ الطباعة: ${currentDate}</span>
+          <div class="logo-section">
+            ${company.logo ? `<img src="${company.logo}" alt="Logo" />` : `<div class="logo-placeholder">${company.name.charAt(0)}</div>`}
           </div>
-          
-          <div class="balance-card">
-            <p class="balance-label">الرصيد الحالي</p>
-            <p class="balance-amount">${formatCurrency(Math.abs(account.balance), account.currency)}</p>
-            <span class="balance-status">${account.balance >= 0 ? "له (دائن)" : "عليه (مدين)"}</span>
-          </div>
-          
-          <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>مدين</th>
-                <th>دائن</th>
-                <th>الرصيد</th>
-                <th>التفاصيل</th>
-                <th>التاريخ</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rows}
-            </tbody>
-          </table>
-          
-          <div class="footer">
-            <p>تم إنشاء هذا الكشف بواسطة تطبيق محاسب | ${currentDate}</p>
+          <div class="company-info">
+            <div class="company-name">${company.name}</div>
+            ${company.address ? `<div class="info-row">${company.address}</div>` : ''}
+            ${company.phone ? `<div class="info-row">${company.phone}</div>` : ''}
           </div>
         </div>
+        
+        <table>
+          <thead>
+            <tr>
+              <th>الرصيد</th>
+              <th>دائن</th>
+              <th>مدين</th>
+              <th>تفاصيل</th>
+              <th>التاريخ</th>
+              <th>م</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
       </body>
       </html>
     `;
