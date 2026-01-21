@@ -34,7 +34,10 @@ export default function SettingsScreen() {
     activeCurrencies: ["USD", "IQD", "EUR"],
     defaultCurrency: "USD",
     company: { name: "", address: "", phone: "" },
+    cities: [],
   });
+  const [showCitiesModal, setShowCitiesModal] = useState(false);
+  const [newCity, setNewCity] = useState("");
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [showCompanyModal, setShowCompanyModal] = useState(false);
@@ -207,6 +210,28 @@ export default function SettingsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   };
 
+  const addCity = async () => {
+    if (!newCity.trim()) return;
+    if (settings.cities?.includes(newCity.trim())) {
+      Alert.alert("تنبيه", "المدينة موجودة بالفعل");
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const newCities = [...(settings.cities || []), newCity.trim()];
+    const newSettings = { ...settings, cities: newCities };
+    setSettings(newSettings);
+    await saveSettings(newSettings);
+    setNewCity("");
+  };
+
+  const removeCity = async (city: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const newCities = settings.cities?.filter(c => c !== city) || [];
+    const newSettings = { ...settings, cities: newCities };
+    setSettings(newSettings);
+    await saveSettings(newSettings);
+  };
+
   const backupToDevice = async () => {
     try {
       const keys = await AsyncStorage.getAllKeys();
@@ -322,6 +347,13 @@ export default function SettingsScreen() {
           label="العملات المفعلة"
           value={`${settings.activeCurrencies.length} عملات`}
           onPress={() => setShowCurrencyModal(true)}
+        />
+
+        <SettingsItem
+          icon="map-pin"
+          label="المدن"
+          value={`${settings.cities?.length || 0} مدينة`}
+          onPress={() => setShowCitiesModal(true)}
         />
 
         <SettingsItem
@@ -509,6 +541,64 @@ export default function SettingsScreen() {
                 );
               })}
             </View>
+          </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal visible={showCitiesModal} animationType="slide" presentationStyle="fullScreen">
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.modalHeader, { paddingTop: insets.top + Spacing.lg }]}>
+            <ThemedText type="h3">إدارة المدن</ThemedText>
+            <Pressable onPress={() => setShowCitiesModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalContent}>
+            <View style={[styles.infoBox, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
+              <Feather name="info" size={16} color={theme.primary} />
+              <ThemedText type="small" style={{ color: theme.primary, flex: 1 }}>
+                أضف المدن التي تحول إليها لاختيارها بسهولة عند تسجيل الحوالات.
+              </ThemedText>
+            </View>
+
+            <View style={styles.addCityRow}>
+              <TextInput
+                style={[styles.cityInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                placeholder="أدخل اسم المدينة"
+                placeholderTextColor={theme.textSecondary}
+                value={newCity}
+                onChangeText={setNewCity}
+                textAlign="right"
+                onSubmitEditing={addCity}
+              />
+              <Pressable onPress={addCity} style={[styles.addCityButton, { backgroundColor: theme.primary }]}>
+                <Feather name="plus" size={20} color="#FFFFFF" />
+              </Pressable>
+            </View>
+
+            {settings.cities?.length > 0 ? (
+              <View style={styles.citiesList}>
+                {settings.cities.map((city) => (
+                  <View key={city} style={[styles.cityItem, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+                    <View style={styles.cityInfo}>
+                      <Feather name="map-pin" size={18} color={theme.primary} />
+                      <ThemedText type="body">{city}</ThemedText>
+                    </View>
+                    <Pressable onPress={() => removeCity(city)}>
+                      <Feather name="trash-2" size={18} color={theme.error} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <View style={styles.emptyCities}>
+                <Feather name="map" size={40} color={theme.textSecondary} />
+                <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md }}>
+                  لم تتم إضافة أي مدن بعد
+                </ThemedText>
+              </View>
+            )}
           </ScrollView>
         </View>
       </Modal>
@@ -1006,5 +1096,45 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
+  },
+  addCityRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
+  },
+  cityInput: {
+    flex: 1,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    padding: Spacing.md,
+    fontSize: 16,
+  },
+  addCityButton: {
+    width: 50,
+    height: 50,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  citiesList: {
+    gap: Spacing.sm,
+  },
+  cityItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+  },
+  cityInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  emptyCities: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing["3xl"],
   },
 });

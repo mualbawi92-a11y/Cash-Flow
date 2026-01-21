@@ -20,6 +20,7 @@ export interface AppSettings {
   activeCurrencies: string[];
   defaultCurrency: string;
   company: CompanyInfo;
+  cities: string[];
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -30,6 +31,7 @@ const DEFAULT_SETTINGS: AppSettings = {
     address: "",
     phone: "",
   },
+  cities: [],
 };
 
 export async function getSettings(): Promise<AppSettings> {

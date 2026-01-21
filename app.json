@@ -43,6 +43,10 @@
     "experiments": {
       "reactCompiler": true
     },
-    "extra": {}
+    "extra": {
+      "eas": {
+        "projectId": "31819b9b-db61-4615-b6ef-c1614820b017"
+      }
+    }
   }
 }

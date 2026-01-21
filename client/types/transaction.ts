@@ -18,6 +18,7 @@ export interface Transaction {
   toAccountId?: string;
   toAccountName?: string;
   bankName?: string;
+  receivingCity?: string;
   commissionType?: CommissionType;
   commissionAmount?: number;
   commissionAccountId?: string;
