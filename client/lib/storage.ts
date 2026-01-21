@@ -51,31 +51,29 @@ export async function saveSettings(settings: Partial<AppSettings>): Promise<void
 
 export async function initializeSystemAccounts(): Promise<void> {
   try {
-    const initialized = await AsyncStorage.getItem(INIT_KEY);
-    if (initialized) return;
-
     const accounts = await getAccounts();
-    const systemAccountIds = SYSTEM_ACCOUNTS.map((sa) => sa.id);
-    const existingSystemAccounts = accounts.filter((a) => systemAccountIds.includes(a.id));
+    let needsUpdate = false;
 
-    if (existingSystemAccounts.length < SYSTEM_ACCOUNTS.length) {
-      for (const sysAccount of SYSTEM_ACCOUNTS) {
-        if (!accounts.find((a) => a.id === sysAccount.id)) {
-          const newAccount: Account = {
-            id: sysAccount.id,
-            name: sysAccount.name,
-            type: "system" as any,
-            systemType: sysAccount.systemType as any,
-            currency: "USD",
-            balance: 0,
-            createdAt: new Date().toISOString(),
-          };
-          accounts.push(newAccount);
-        }
+    for (const sysAccount of SYSTEM_ACCOUNTS) {
+      if (!accounts.find((a) => a.id === sysAccount.id)) {
+        const newAccount: Account = {
+          id: sysAccount.id,
+          name: sysAccount.name,
+          type: "system" as any,
+          systemType: sysAccount.systemType as any,
+          currency: "USD",
+          balance: 0,
+          createdAt: new Date().toISOString(),
+        };
+        accounts.push(newAccount);
+        needsUpdate = true;
       }
-      await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
     }
 
+    if (needsUpdate) {
+      await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+    }
+    
     await AsyncStorage.setItem(INIT_KEY, "true");
   } catch (error) {
     console.error("Error initializing system accounts:", error);

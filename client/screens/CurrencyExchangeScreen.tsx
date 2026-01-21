@@ -12,7 +12,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, getAccountTypeName, formatCurrency, getExchangeRate } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountBalance, updateTransaction, getSystemAccount } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, updateAccountBalance, getSystemAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -20,6 +20,7 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ScreenRouteProp = RouteProp<RootStackParamList, "CurrencyExchange">;
 type ExchangeType = "buy" | "sell";
+type PaymentMode = "cash" | "deferred";
 
 export default function CurrencyExchangeScreen() {
   const insets = useSafeAreaInsets();
@@ -29,16 +30,20 @@ export default function CurrencyExchangeScreen() {
   const route = useRoute<ScreenRouteProp>();
   const editTransaction = route.params?.transaction;
 
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   const [exchangeType, setExchangeType] = useState<ExchangeType>("buy");
   const [amount, setAmount] = useState(editTransaction?.amount?.toString() || "");
   const [fromCurrency, setFromCurrency] = useState(editTransaction?.currency || "USD");
   const [toCurrency, setToCurrency] = useState(editTransaction?.toCurrency || "IQD");
   const [exchangeRate, setExchangeRate] = useState(editTransaction?.exchangeRate?.toString() || "");
   const [clientAccount, setClientAccount] = useState<Account | null>(null);
+  const [cashBoxAccount, setCashBoxAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [cashAccounts, setCashAccounts] = useState<Account[]>([]);
   const [notes, setNotes] = useState(editTransaction?.notes || "");
   const [loading, setLoading] = useState(false);
   const [accountModalVisible, setAccountModalVisible] = useState(false);
+  const [cashBoxModalVisible, setCashBoxModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
 
   const isEditing = !!editTransaction;
@@ -64,6 +69,11 @@ export default function CurrencyExchangeScreen() {
   const loadAccounts = async () => {
     const accts = await getAccounts();
     setAccounts(accts.filter((a) => a.type !== "system"));
+    const cashBoxes = accts.filter((a) => a.type === "cash");
+    setCashAccounts(cashBoxes);
+    if (cashBoxes.length > 0 && !cashBoxAccount) {
+      setCashBoxAccount(cashBoxes[0]);
+    }
   };
 
   const calculatedAmount = () => {
@@ -78,8 +88,13 @@ export default function CurrencyExchangeScreen() {
       return;
     }
 
-    if (!clientAccount) {
+    if (paymentMode === "deferred" && !clientAccount) {
       Alert.alert("خطأ", "الرجاء اختيار حساب العميل");
+      return;
+    }
+
+    if (paymentMode === "cash" && !cashBoxAccount) {
+      Alert.alert("خطأ", "الرجاء اختيار الصندوق");
       return;
     }
 
@@ -101,6 +116,7 @@ export default function CurrencyExchangeScreen() {
     const toAmountValue = amountValue * rateValue;
 
     const exchangeDiffAccount = await getSystemAccount("exchange_diff");
+    const currencyTradingAccount = await getSystemAccount("currency_trading");
 
     if (isEditing && editTransaction) {
       setLoading(false);
@@ -109,6 +125,7 @@ export default function CurrencyExchangeScreen() {
     }
 
     const transactionId = generateId();
+    const targetAccount = paymentMode === "cash" ? cashBoxAccount : clientAccount;
 
     const transaction: Transaction = {
       id: transactionId,
@@ -118,21 +135,45 @@ export default function CurrencyExchangeScreen() {
       toCurrency,
       toAmount: toAmountValue,
       exchangeRate: rateValue,
-      accountId: clientAccount.id,
-      accountName: clientAccount.name,
-      toAccountId: exchangeDiffAccount?.id,
-      toAccountName: exchangeDiffAccount?.name,
-      notes: notes.trim() || undefined,
+      accountId: targetAccount?.id,
+      accountName: targetAccount?.name,
+      toAccountId: paymentMode === "deferred" ? currencyTradingAccount?.id : exchangeDiffAccount?.id,
+      toAccountName: paymentMode === "deferred" ? currencyTradingAccount?.name : exchangeDiffAccount?.name,
+      notes: `${paymentMode === "cash" ? "نقدي" : "آجل"} - ${exchangeType === "buy" ? "شراء" : "بيع"} ${notes ? " - " + notes.trim() : ""}`,
       status: "completed",
       createdAt: new Date().toISOString(),
     };
 
     await saveTransaction(transaction);
 
-    if (exchangeType === "buy") {
-      await updateAccountBalance(clientAccount.id, -amountValue);
-    } else {
-      await updateAccountBalance(clientAccount.id, amountValue);
+    if (paymentMode === "deferred" && clientAccount) {
+      if (exchangeType === "buy") {
+        await updateAccountBalance(clientAccount.id, -amountValue);
+      } else {
+        await updateAccountBalance(clientAccount.id, amountValue);
+      }
+      if (currencyTradingAccount) {
+        if (exchangeType === "buy") {
+          await updateAccountBalance(currencyTradingAccount.id, amountValue);
+        } else {
+          await updateAccountBalance(currencyTradingAccount.id, -amountValue);
+        }
+      }
+    } else if (paymentMode === "cash" && cashBoxAccount) {
+      if (exchangeType === "buy") {
+        await updateAccountBalance(cashBoxAccount.id, -amountValue);
+      } else {
+        await updateAccountBalance(cashBoxAccount.id, amountValue);
+      }
+    }
+
+    if (exchangeDiffAccount) {
+      const marketRate = getExchangeRate(fromCurrency, toCurrency);
+      const marketValue = amountValue * marketRate;
+      const diff = toAmountValue - marketValue;
+      if (diff !== 0) {
+        await updateAccountBalance(exchangeDiffAccount.id, diff);
+      }
     }
 
     setLoading(false);
@@ -199,6 +240,47 @@ export default function CurrencyExchangeScreen() {
     );
   };
 
+  const renderCashBoxModal = () => {
+    return (
+      <Modal visible={cashBoxModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setCashBoxModalVisible(false)}>
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
+          <View style={styles.modalHeader}>
+            <ThemedText type="h3">اختر الصندوق</ThemedText>
+            <Pressable onPress={() => setCashBoxModalVisible(false)}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+          <FlatList
+            data={cashAccounts}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
+            ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد صناديق</ThemedText></View>}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setCashBoxAccount(item);
+                  setCashBoxModalVisible(false);
+                }}
+                style={[styles.accountItem, { backgroundColor: cashBoxAccount?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: cashBoxAccount?.id === item.id ? theme.primary : theme.border }]}
+              >
+                <View style={styles.accountItemContent}>
+                  <View>
+                    <ThemedText type="h4">{item.name}</ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>صندوق</ThemedText>
+                  </View>
+                  <ThemedText type="body" style={{ color: item.balance >= 0 ? theme.success : theme.error }}>
+                    {formatCurrency(Math.abs(item.balance), item.currency)}
+                  </ThemedText>
+                </View>
+              </Pressable>
+            )}
+          />
+        </View>
+      </Modal>
+    );
+  };
+
   return (
     <KeyboardAwareScrollViewCompat
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
@@ -211,6 +293,40 @@ export default function CurrencyExchangeScreen() {
       <View style={[styles.headerCard, { backgroundColor: "#9C27B0" + "15", borderColor: "#9C27B0" }]}>
         <Feather name="repeat" size={24} color="#9C27B0" />
         <ThemedText type="h4" style={{ color: "#9C27B0" }}>{isEditing ? "تعديل عملية الصرف" : "بيع وشراء العملات"}</ThemedText>
+      </View>
+
+      <View style={styles.modeSelector}>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setPaymentMode("cash");
+          }}
+          style={[
+            styles.modeButton,
+            { backgroundColor: paymentMode === "cash" ? theme.primary : theme.backgroundSecondary },
+          ]}
+        >
+          <Feather name="box" size={18} color={paymentMode === "cash" ? "#FFFFFF" : theme.textSecondary} />
+          <ThemedText type="body" style={{ color: paymentMode === "cash" ? "#FFFFFF" : theme.textSecondary }}>
+            نقدي
+          </ThemedText>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setPaymentMode("deferred");
+          }}
+          style={[
+            styles.modeButton,
+            { backgroundColor: paymentMode === "deferred" ? theme.primary : theme.backgroundSecondary },
+          ]}
+        >
+          <Feather name="clock" size={18} color={paymentMode === "deferred" ? "#FFFFFF" : theme.textSecondary} />
+          <ThemedText type="body" style={{ color: paymentMode === "deferred" ? "#FFFFFF" : theme.textSecondary }}>
+            آجل
+          </ThemedText>
+        </Pressable>
       </View>
 
       <View style={styles.typeSelector}>
@@ -247,28 +363,53 @@ export default function CurrencyExchangeScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          حساب العميل *
-        </ThemedText>
-        <Pressable
-          onPress={() => setAccountModalVisible(true)}
-          style={[styles.accountSelector, { backgroundColor: theme.primary + "10", borderColor: theme.primary }]}
-        >
-          <View style={styles.accountSelectorContent}>
-            <Feather name="user" size={20} color={theme.primary} />
-            {clientAccount ? (
-              <View>
-                <ThemedText type="body">{clientAccount.name}</ThemedText>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(clientAccount.type)}</ThemedText>
-              </View>
-            ) : (
-              <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر حساب العميل...</ThemedText>
-            )}
-          </View>
-          <Feather name="chevron-down" size={20} color={theme.textSecondary} />
-        </Pressable>
-      </View>
+      {paymentMode === "deferred" ? (
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            حساب العميل *
+          </ThemedText>
+          <Pressable
+            onPress={() => setAccountModalVisible(true)}
+            style={[styles.accountSelector, { backgroundColor: theme.primary + "10", borderColor: theme.primary }]}
+          >
+            <View style={styles.accountSelectorContent}>
+              <Feather name="user" size={20} color={theme.primary} />
+              {clientAccount ? (
+                <View>
+                  <ThemedText type="body">{clientAccount.name}</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(clientAccount.type)}</ThemedText>
+                </View>
+              ) : (
+                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر حساب العميل...</ThemedText>
+              )}
+            </View>
+            <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            الصندوق *
+          </ThemedText>
+          <Pressable
+            onPress={() => setCashBoxModalVisible(true)}
+            style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}
+          >
+            <View style={styles.accountSelectorContent}>
+              <Feather name="box" size={20} color={theme.success} />
+              {cashBoxAccount ? (
+                <View>
+                  <ThemedText type="body">{cashBoxAccount.name}</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>صندوق</ThemedText>
+                </View>
+              ) : (
+                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الصندوق...</ThemedText>
+              )}
+            </View>
+            <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+          </Pressable>
+        </View>
+      )}
 
       <View style={styles.currencyRow}>
         <View style={styles.currencyColumn}>
@@ -343,13 +484,16 @@ export default function CurrencyExchangeScreen() {
       </Button>
 
       {renderAccountModal()}
+      {renderCashBoxModal()}
     </KeyboardAwareScrollViewCompat>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerCard: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.xl },
+  headerCard: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.lg },
+  modeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.lg },
+  modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg },
   typeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.xl },
   typeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
   inputSection: { marginBottom: Spacing.lg },

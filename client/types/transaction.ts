@@ -32,7 +32,7 @@ export interface Account {
   id: string;
   name: string;
   type: "client" | "supplier" | "bank" | "cash" | "system";
-  systemType?: "commission_earned" | "commission_paid" | "exchange_diff" | "cash_box";
+  systemType?: "commission_earned" | "commission_paid" | "exchange_diff" | "cash_box" | "currency_trading";
   currency: string;
   currencies?: string[];
   balance: number;
@@ -91,6 +91,7 @@ export const SYSTEM_ACCOUNTS = [
   { id: "sys_commission_earned", name: "عمولات محققة", type: "system", systemType: "commission_earned" },
   { id: "sys_commission_paid", name: "عمولات مدفوعة", type: "system", systemType: "commission_paid" },
   { id: "sys_exchange_diff", name: "فروقات صرف العملات", type: "system", systemType: "exchange_diff" },
+  { id: "sys_currency_trading", name: "بيع و شراء العملات", type: "system", systemType: "currency_trading" },
 ];
 
 export const COMMISSION_TYPES = [
