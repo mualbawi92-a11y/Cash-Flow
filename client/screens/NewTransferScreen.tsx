@@ -12,7 +12,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance, updateTransaction, reverseCommission } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance, updateTransaction, reverseCommission, getSettings } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -42,9 +42,13 @@ export default function NewTransferScreen() {
   const [commissionType, setCommissionType] = useState<CommissionType>(editTransaction?.commissionType || "none");
   const [commissionAmount, setCommissionAmount] = useState(editTransaction?.commissionAmount?.toString() || "");
   const [notes, setNotes] = useState(editTransaction?.notes || "");
+  const [receivingCity, setReceivingCity] = useState(editTransaction?.receivingCity || "");
+  const [cities, setCities] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [debitModalVisible, setDebitModalVisible] = useState(false);
   const [creditModalVisible, setCreditModalVisible] = useState(false);
+  const [cityModalVisible, setCityModalVisible] = useState(false);
+  const [accountSearch, setAccountSearch] = useState("");
 
   const isIncoming = type === "transfer";
   const isEditing = !!editTransaction;
@@ -72,6 +76,8 @@ export default function NewTransferScreen() {
     const accts = await getAccounts();
     setAccounts(accts.filter((a) => a.type !== "system"));
     setCashAccounts(accts.filter((a) => a.type === "cash"));
+    const settings = await getSettings();
+    setCities(settings.cities || []);
   };
 
   const handleSubmit = async () => {
@@ -140,6 +146,7 @@ export default function NewTransferScreen() {
           accountName: undefined,
           toAccountId: creditAccount!.id,
           toAccountName: creditAccount!.name,
+          receivingCity: receivingCity || undefined,
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
@@ -175,6 +182,7 @@ export default function NewTransferScreen() {
           accountName: debitAccount!.name,
           toAccountId: creditAccount!.id,
           toAccountName: creditAccount!.name,
+          receivingCity: receivingCity || undefined,
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
@@ -213,6 +221,7 @@ export default function NewTransferScreen() {
           beneficiaryName: beneficiaryName.trim(),
           toAccountId: creditAccount!.id,
           toAccountName: creditAccount!.name,
+          receivingCity: receivingCity || undefined,
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
@@ -251,6 +260,7 @@ export default function NewTransferScreen() {
           accountName: debitAccount!.name,
           toAccountId: creditAccount!.id,
           toAccountName: creditAccount!.name,
+          receivingCity: receivingCity || undefined,
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
@@ -293,44 +303,67 @@ export default function NewTransferScreen() {
     title: string,
     accountsList: Account[],
     excludeAccountId?: string
-  ) => (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
-        <View style={styles.modalHeader}>
-          <ThemedText type="h3">{title}</ThemedText>
-          <Pressable onPress={onClose}>
-            <Feather name="x" size={24} color={theme.text} />
-          </Pressable>
-        </View>
-        <FlatList
-          data={accountsList.filter((a) => a.id !== excludeAccountId)}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
-          ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد حسابات</ThemedText></View>}
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                onSelect(item);
-                onClose();
-              }}
-              style={[styles.accountItem, { backgroundColor: selectedAccount?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: selectedAccount?.id === item.id ? theme.primary : theme.border }]}
-            >
-              <View style={styles.accountItemContent}>
-                <View>
-                  <ThemedText type="h4">{item.name}</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(item.type)}</ThemedText>
-                </View>
-                <ThemedText type="body" style={{ color: item.balance >= 0 ? theme.success : theme.error }}>
-                  {formatCurrency(Math.abs(item.balance), item.currency)}
-                </ThemedText>
-              </View>
+  ) => {
+    const filteredList = accountsList
+      .filter((a) => a.id !== excludeAccountId)
+      .filter((a) => !accountSearch || a.name.includes(accountSearch));
+    
+    return (
+      <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { setAccountSearch(""); onClose(); }}>
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
+          <View style={styles.modalHeader}>
+            <ThemedText type="h3">{title}</ThemedText>
+            <Pressable onPress={() => { setAccountSearch(""); onClose(); }}>
+              <Feather name="x" size={24} color={theme.text} />
             </Pressable>
-          )}
-        />
-      </View>
-    </Modal>
-  );
+          </View>
+          <View style={styles.searchContainer}>
+            <Feather name="search" size={18} color={theme.textSecondary} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder="بحث عن حساب..."
+              placeholderTextColor={theme.textSecondary}
+              value={accountSearch}
+              onChangeText={setAccountSearch}
+              textAlign="right"
+            />
+            {accountSearch ? (
+              <Pressable onPress={() => setAccountSearch("")}>
+                <Feather name="x" size={18} color={theme.textSecondary} />
+              </Pressable>
+            ) : null}
+          </View>
+          <FlatList
+            data={filteredList}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
+            ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد حسابات</ThemedText></View>}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  onSelect(item);
+                  setAccountSearch("");
+                  onClose();
+                }}
+                style={[styles.accountItem, { backgroundColor: selectedAccount?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: selectedAccount?.id === item.id ? theme.primary : theme.border }]}
+              >
+                <View style={styles.accountItemContent}>
+                  <View>
+                    <ThemedText type="h4">{item.name}</ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(item.type)}</ThemedText>
+                  </View>
+                  <ThemedText type="body" style={{ color: item.balance >= 0 ? theme.success : theme.error }}>
+                    {formatCurrency(Math.abs(item.balance), item.currency)}
+                  </ThemedText>
+                </View>
+              </Pressable>
+            )}
+          />
+        </View>
+      </Modal>
+    );
+  };
 
   return (
     <KeyboardAwareScrollViewCompat
@@ -460,6 +493,28 @@ export default function NewTransferScreen() {
             />
           </View>
 
+          {cities.length > 0 ? (
+            <View style={styles.inputSection}>
+              <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+                مدينة الاستلام
+              </ThemedText>
+              <Pressable
+                onPress={() => setCityModalVisible(true)}
+                style={[styles.accountSelector, { backgroundColor: theme.primary + "10", borderColor: theme.primary }]}
+              >
+                <View style={styles.accountSelectorContent}>
+                  <Feather name="map-pin" size={20} color={theme.primary} />
+                  {receivingCity ? (
+                    <ThemedText type="body">{receivingCity}</ThemedText>
+                  ) : (
+                    <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر مدينة الاستلام...</ThemedText>
+                  )}
+                </View>
+                <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+          ) : null}
+
           <View style={styles.inputSection}>
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
               الحساب الدائن *
@@ -544,6 +599,28 @@ export default function NewTransferScreen() {
               <Feather name="chevron-down" size={20} color={theme.textSecondary} />
             </Pressable>
           </View>
+
+          {cities.length > 0 ? (
+            <View style={styles.inputSection}>
+              <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+                مدينة الاستلام
+              </ThemedText>
+              <Pressable
+                onPress={() => setCityModalVisible(true)}
+                style={[styles.accountSelector, { backgroundColor: theme.primary + "10", borderColor: theme.primary }]}
+              >
+                <View style={styles.accountSelectorContent}>
+                  <Feather name="map-pin" size={20} color={theme.primary} />
+                  {receivingCity ? (
+                    <ThemedText type="body">{receivingCity}</ThemedText>
+                  ) : (
+                    <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر مدينة الاستلام...</ThemedText>
+                  )}
+                </View>
+                <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+          ) : null}
         </>
       )}
 
@@ -619,6 +696,38 @@ export default function NewTransferScreen() {
 
       {renderAccountModal(debitModalVisible, () => setDebitModalVisible(false), setDebitAccount, debitAccount, "اختر الحساب المدين", accounts, creditAccount?.id)}
       {renderAccountModal(creditModalVisible, () => setCreditModalVisible(false), setCreditAccount, creditAccount, "اختر الحساب الدائن", accounts, debitAccount?.id)}
+
+      <Modal visible={cityModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setCityModalVisible(false)}>
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
+          <View style={styles.modalHeader}>
+            <ThemedText type="h3">اختر مدينة الاستلام</ThemedText>
+            <Pressable onPress={() => setCityModalVisible(false)}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+          <FlatList
+            data={cities}
+            keyExtractor={(item) => item}
+            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
+            ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد مدن - أضف مدن من الإعدادات</ThemedText></View>}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setReceivingCity(item);
+                  setCityModalVisible(false);
+                }}
+                style={[styles.accountItem, { backgroundColor: receivingCity === item ? theme.primary + "15" : theme.backgroundDefault, borderColor: receivingCity === item ? theme.primary : theme.border }]}
+              >
+                <View style={styles.accountSelectorContent}>
+                  <Feather name="map-pin" size={18} color={receivingCity === item ? theme.primary : theme.textSecondary} />
+                  <ThemedText type="body">{item}</ThemedText>
+                </View>
+              </Pressable>
+            )}
+          />
+        </View>
+      </Modal>
     </KeyboardAwareScrollViewCompat>
   );
 }
@@ -646,4 +755,6 @@ const styles = StyleSheet.create({
   accountItem: { padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.sm },
   accountItemContent: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   emptyAccounts: { padding: Spacing.xl, alignItems: "center" },
+  searchContainer: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
+  searchInput: { flex: 1, fontSize: 16 },
 });
