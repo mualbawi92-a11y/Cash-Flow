@@ -7,7 +7,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
-import { documentDirectory, writeAsStringAsync, readAsStringAsync } from "expo-file-system";
+import { Paths, File } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -124,13 +124,14 @@ export default function SettingsScreen() {
       const data = await AsyncStorage.multiGet(keys);
       const backupData = Object.fromEntries(data);
       
+      const backupString = JSON.stringify(backupData, null, 2);
       const fileName = `mohaseb_backup_${new Date().toISOString().split('T')[0]}.json`;
-      const filePath = `${documentDirectory}${fileName}`;
       
-      await writeAsStringAsync(filePath, JSON.stringify(backupData, null, 2));
+      const backupFile = new File(Paths.cache, fileName);
+      await backupFile.write(backupString);
       
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(filePath);
+        await Sharing.shareAsync(backupFile.uri);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else {
         Alert.alert("نجاح", "تم حفظ النسخة الاحتياطية");
@@ -147,7 +148,8 @@ export default function SettingsScreen() {
       });
 
       if (!result.canceled && result.assets[0]) {
-        const content = await readAsStringAsync(result.assets[0].uri);
+        const restoreFile = new File(result.assets[0].uri);
+        const content = await restoreFile.text();
         const backupData = JSON.parse(content);
         
         Alert.alert(
