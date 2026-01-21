@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { View, StyleSheet, TextInput, Pressable, Alert, Platform, FlatList, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
@@ -11,7 +12,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, getAccountTypeName } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountBalance, getSystemAccount } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, updateAccountBalance, getSystemAccount, getAccountById } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -20,6 +21,7 @@ type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function NewCashTransactionScreen() {
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
 
@@ -38,7 +40,7 @@ export default function NewCashTransactionScreen() {
 
   const loadAccounts = async () => {
     const accts = await getAccounts();
-    setAccounts(accts);
+    setAccounts(accts.filter(a => a.type !== "system"));
   };
 
   const handleSubmit = async () => {
@@ -52,12 +54,19 @@ export default function NewCashTransactionScreen() {
       return;
     }
 
+    const amountValue = parseFloat(amount);
+    const cashBox = await getSystemAccount("cash_box");
+    
+    if (type === "payment" && cashBox) {
+      const currentCashBox = await getAccountById(cashBox.id);
+      if (currentCashBox && currentCashBox.balance < amountValue) {
+        Alert.alert("خطأ", `رصيد الصندوق غير كافي. الرصيد الحالي: ${currentCashBox.balance}`);
+        return;
+      }
+    }
+
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-
-    const amountValue = parseFloat(amount);
-    
-    const cashBox = await getSystemAccount("cash_box");
     
     const transaction: Transaction = {
       id: generateId(),
@@ -65,9 +74,9 @@ export default function NewCashTransactionScreen() {
       amount: amountValue,
       currency,
       accountId: type === "receipt" ? selectedAccount.id : cashBox?.id,
-      accountName: type === "receipt" ? selectedAccount.name : "الخزنة",
+      accountName: type === "receipt" ? selectedAccount.name : "الصندوق",
       toAccountId: type === "receipt" ? cashBox?.id : selectedAccount.id,
-      toAccountName: type === "receipt" ? "الخزنة" : selectedAccount.name,
+      toAccountName: type === "receipt" ? "الصندوق" : selectedAccount.name,
       notes: notes.trim() || undefined,
       status: "completed",
       createdAt: new Date().toISOString(),
@@ -93,7 +102,7 @@ export default function NewCashTransactionScreen() {
     <KeyboardAwareScrollViewCompat
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       contentContainerStyle={{
-        paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl,
+        paddingTop: headerHeight + Spacing.xl,
         paddingBottom: insets.bottom + Spacing.xl,
         paddingHorizontal: Spacing.lg,
       }}

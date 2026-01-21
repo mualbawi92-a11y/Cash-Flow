@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { View, StyleSheet, TextInput, Pressable, Alert, Platform, FlatList, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
@@ -22,6 +23,7 @@ type ExchangeType = "buy" | "sell";
 
 export default function CurrencyExchangeScreen() {
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ScreenRouteProp>();
@@ -179,7 +181,7 @@ export default function CurrencyExchangeScreen() {
     <KeyboardAwareScrollViewCompat
       style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       contentContainerStyle={{
-        paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl,
+        paddingTop: headerHeight + Spacing.xl,
         paddingBottom: insets.bottom + Spacing.xl,
         paddingHorizontal: Spacing.lg,
       }}
@@ -248,15 +250,13 @@ export default function CurrencyExchangeScreen() {
 
       <View style={styles.currencyRow}>
         <View style={styles.currencyColumn}>
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>من عملة</ThemedText>
-          <CurrencyPicker value={fromCurrency} onChange={setFromCurrency} />
+          <CurrencyPicker value={fromCurrency} onChange={setFromCurrency} label="من عملة" />
         </View>
         <View style={styles.arrowColumn}>
           <Feather name="arrow-left" size={24} color={theme.primary} />
         </View>
         <View style={styles.currencyColumn}>
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>إلى عملة</ThemedText>
-          <CurrencyPicker value={toCurrency} onChange={setToCurrency} />
+          <CurrencyPicker value={toCurrency} onChange={setToCurrency} label="إلى عملة" />
         </View>
       </View>
 
