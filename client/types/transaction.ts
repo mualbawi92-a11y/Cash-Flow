@@ -37,6 +37,7 @@ export interface Account {
   balance: number;
   address?: string;
   phone?: string;
+  isLocked?: boolean;
   createdAt: string;
 }
 

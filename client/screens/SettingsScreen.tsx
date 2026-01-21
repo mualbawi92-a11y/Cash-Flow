@@ -1,9 +1,10 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, ScrollView, Pressable, Switch, TextInput, Modal, Image, Alert, Platform } from "react-native";
+import { View, StyleSheet, ScrollView, Pressable, Switch, TextInput, Modal, Image, Alert, Platform, FlatList } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
@@ -14,16 +15,20 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
-import { CURRENCIES } from "@/types/transaction";
-import { getSettings, saveSettings, AppSettings, CompanyInfo } from "@/lib/storage";
+import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
+import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
+  const navigation = useNavigation<NavigationProp>();
 
   const [settings, setSettings] = useState<AppSettings>({
     activeCurrencies: ["USD", "IQD", "EUR"],
@@ -31,20 +36,63 @@ export default function SettingsScreen() {
     company: { name: "", address: "", phone: "" },
   });
 
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [showCompanyModal, setShowCompanyModal] = useState(false);
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
   const [showBackupModal, setShowBackupModal] = useState(false);
+  const [showAccountsModal, setShowAccountsModal] = useState(false);
+  const [showEditAccountModal, setShowEditAccountModal] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
 
   const loadSettings = useCallback(async () => {
     const s = await getSettings();
     setSettings(s);
   }, []);
 
+  const loadAccounts = useCallback(async () => {
+    const acc = await getAccounts();
+    setAccounts(acc.filter(a => a.type !== "system"));
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       loadSettings();
-    }, [loadSettings])
+      loadAccounts();
+    }, [loadSettings, loadAccounts])
   );
+
+  const toggleAccountLock = async (account: Account) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    await updateAccount(account.id, { isLocked: !account.isLocked });
+    loadAccounts();
+  };
+
+  const openEditAccount = (account: Account) => {
+    setEditingAccount({ ...account });
+    setShowEditAccountModal(true);
+  };
+
+  const saveEditedAccount = async () => {
+    if (!editingAccount) return;
+    if (!editingAccount.name.trim()) {
+      Alert.alert("خطأ", "الرجاء إدخال اسم الحساب");
+      return;
+    }
+    await updateAccount(editingAccount.id, {
+      name: editingAccount.name,
+      address: editingAccount.address,
+      phone: editingAccount.phone,
+    });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setShowEditAccountModal(false);
+    setEditingAccount(null);
+    loadAccounts();
+  };
+
+  const openNewAccount = () => {
+    setShowAccountsModal(false);
+    navigation.navigate("NewAccount");
+  };
 
   const toggleCurrency = async (code: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -240,6 +288,15 @@ export default function SettingsScreen() {
           label="النسخ الاحتياطي"
           value="حفظ واستعادة البيانات"
           onPress={() => setShowBackupModal(true)}
+        />
+
+        <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>إدارة الحسابات</ThemedText>
+
+        <SettingsItem
+          icon="users"
+          label="الحسابات"
+          value={`${accounts.length} حساب`}
+          onPress={() => setShowAccountsModal(true)}
         />
       </ScrollView>
 
@@ -479,6 +536,163 @@ export default function SettingsScreen() {
           </View>
         </View>
       </Modal>
+
+      <Modal visible={showAccountsModal} animationType="slide" presentationStyle="fullScreen">
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.modalHeader, { paddingTop: insets.top + Spacing.lg }]}>
+            <ThemedText type="h3">إدارة الحسابات</ThemedText>
+            <View style={styles.headerActions}>
+              <Pressable onPress={openNewAccount} style={[styles.addButton, { backgroundColor: theme.primary }]}>
+                <Feather name="plus" size={20} color="#FFFFFF" />
+              </Pressable>
+              <Pressable onPress={() => setShowAccountsModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="x" size={24} color={theme.text} />
+              </Pressable>
+            </View>
+          </View>
+
+          <FlatList
+            data={accounts}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{ padding: Spacing.lg }}
+            renderItem={({ item }) => {
+              const typeIcons: Record<string, keyof typeof Feather.glyphMap> = {
+                client: "user",
+                supplier: "truck",
+                bank: "credit-card",
+                cash: "dollar-sign",
+              };
+              return (
+                <View
+                  style={[
+                    styles.accountItem,
+                    { 
+                      backgroundColor: item.isLocked ? theme.backgroundSecondary : theme.backgroundDefault,
+                      borderColor: item.isLocked ? theme.warning : theme.cardBorder,
+                    },
+                  ]}
+                >
+                  <View style={styles.accountInfo}>
+                    <View style={[styles.accountIcon, { backgroundColor: item.isLocked ? theme.warning + "20" : theme.primary + "15" }]}>
+                      <Feather name={typeIcons[item.type] || "folder"} size={20} color={item.isLocked ? theme.warning : theme.primary} />
+                    </View>
+                    <View style={styles.accountDetails}>
+                      <View style={styles.accountNameRow}>
+                        <ThemedText type="body" style={{ fontWeight: "600" }}>
+                          {item.name}
+                        </ThemedText>
+                        {item.isLocked ? (
+                          <View style={[styles.lockedBadge, { backgroundColor: theme.warning + "20" }]}>
+                            <Feather name="lock" size={12} color={theme.warning} />
+                            <ThemedText type="small" style={{ color: theme.warning }}>مقفل</ThemedText>
+                          </View>
+                        ) : null}
+                      </View>
+                      <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                        {getAccountTypeName(item.type)} - {item.currency}
+                      </ThemedText>
+                    </View>
+                  </View>
+                  <View style={styles.accountActions}>
+                    <Pressable
+                      onPress={() => openEditAccount(item)}
+                      style={[styles.actionButton, { backgroundColor: theme.primary + "15" }]}
+                    >
+                      <Feather name="edit-2" size={16} color={theme.primary} />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => toggleAccountLock(item)}
+                      style={[styles.actionButton, { backgroundColor: item.isLocked ? theme.success + "15" : theme.warning + "15" }]}
+                    >
+                      <Feather name={item.isLocked ? "unlock" : "lock"} size={16} color={item.isLocked ? theme.success : theme.warning} />
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            }}
+            ListEmptyComponent={
+              <View style={styles.emptyState}>
+                <Feather name="users" size={48} color={theme.textSecondary} />
+                <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md }}>
+                  لا توجد حسابات
+                </ThemedText>
+                <Button onPress={openNewAccount} style={{ marginTop: Spacing.lg }}>
+                  إنشاء حساب جديد
+                </Button>
+              </View>
+            }
+          />
+        </View>
+      </Modal>
+
+      <Modal visible={showEditAccountModal} animationType="slide" presentationStyle="formSheet">
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.modalHeader, { paddingTop: insets.top + Spacing.lg }]}>
+            <ThemedText type="h3">تعديل الحساب</ThemedText>
+            <Pressable onPress={() => setShowEditAccountModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+
+          {editingAccount ? (
+            <ScrollView contentContainerStyle={styles.modalContent}>
+              <View style={styles.inputGroup}>
+                <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  اسم الحساب
+                </ThemedText>
+                <TextInput
+                  style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                  placeholder="اسم الحساب"
+                  placeholderTextColor={theme.textSecondary}
+                  value={editingAccount.name}
+                  onChangeText={(text) => setEditingAccount({ ...editingAccount, name: text })}
+                  textAlign="right"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  العنوان
+                </ThemedText>
+                <TextInput
+                  style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                  placeholder="عنوان الحساب"
+                  placeholderTextColor={theme.textSecondary}
+                  value={editingAccount.address || ""}
+                  onChangeText={(text) => setEditingAccount({ ...editingAccount, address: text })}
+                  textAlign="right"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  رقم الهاتف
+                </ThemedText>
+                <TextInput
+                  style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                  placeholder="رقم الهاتف"
+                  placeholderTextColor={theme.textSecondary}
+                  value={editingAccount.phone || ""}
+                  onChangeText={(text) => setEditingAccount({ ...editingAccount, phone: text })}
+                  keyboardType="phone-pad"
+                  textAlign="right"
+                />
+              </View>
+
+              <View style={[styles.infoBox, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
+                <Feather name="info" size={16} color={theme.primary} />
+                <ThemedText type="small" style={{ color: theme.primary, flex: 1 }}>
+                  نوع الحساب والعملة لا يمكن تغييرهما
+                </ThemedText>
+              </View>
+
+              <Button onPress={saveEditedAccount} style={{ marginTop: Spacing.lg }}>
+                حفظ التغييرات
+              </Button>
+            </ScrollView>
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -624,5 +838,72 @@ const styles = StyleSheet.create({
   },
   backupOptionText: {
     flex: 1,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  addButton: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  accountItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginBottom: Spacing.sm,
+  },
+  accountInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    flex: 1,
+  },
+  accountIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  accountDetails: {
+    flex: 1,
+  },
+  accountNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  lockedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.sm,
+  },
+  accountActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  actionButton: {
+    width: 36,
+    height: 36,
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.xxl,
   },
 });
