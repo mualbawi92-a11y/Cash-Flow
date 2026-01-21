@@ -181,6 +181,19 @@ export async function saveAccount(account: Account): Promise<void> {
   await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
 }
 
+export async function getAccountCurrenciesWithTransactions(accountId: string): Promise<string[]> {
+  const transactions = await getTransactions();
+  const currencies = new Set<string>();
+  
+  transactions.forEach((t) => {
+    if ((t.accountId === accountId || t.toAccountId === accountId) && t.status !== "cancelled") {
+      currencies.add(t.currency);
+    }
+  });
+  
+  return Array.from(currencies);
+}
+
 export async function updateAccount(id: string, updates: Partial<Account>): Promise<void> {
   const accounts = await getAccounts();
   const index = accounts.findIndex((a) => a.id === id);

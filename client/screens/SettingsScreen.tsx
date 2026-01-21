@@ -16,7 +16,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
-import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId } from "@/lib/storage";
+import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -43,6 +43,7 @@ export default function SettingsScreen() {
   const [showAccountsModal, setShowAccountsModal] = useState(false);
   const [showEditAccountModal, setShowEditAccountModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [lockedCurrencies, setLockedCurrencies] = useState<string[]>([]);
 
   const loadSettings = useCallback(async () => {
     const s = await getSettings();
@@ -67,9 +68,40 @@ export default function SettingsScreen() {
     loadAccounts();
   };
 
-  const openEditAccount = (account: Account) => {
-    setEditingAccount({ ...account });
+  const openEditAccount = async (account: Account) => {
+    const locked = await getAccountCurrenciesWithTransactions(account.id);
+    setLockedCurrencies(locked);
+    setEditingAccount({ 
+      ...account, 
+      currencies: account.currencies || [account.currency] 
+    });
     setShowEditAccountModal(true);
+  };
+
+  const toggleEditCurrency = (code: string) => {
+    if (!editingAccount) return;
+    if (lockedCurrencies.includes(code)) {
+      Alert.alert("تنبيه", "لا يمكن إزالة هذه العملة لأنها مستخدمة في قيود سابقة");
+      return;
+    }
+    
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const currencies = editingAccount.currencies || [editingAccount.currency];
+    
+    if (currencies.includes(code)) {
+      if (currencies.length === 1) {
+        Alert.alert("تنبيه", "يجب أن يبقى عملة واحدة على الأقل");
+        return;
+      }
+      const newCurrencies = currencies.filter((c) => c !== code);
+      let newDefault = editingAccount.currency;
+      if (editingAccount.currency === code) {
+        newDefault = newCurrencies[0];
+      }
+      setEditingAccount({ ...editingAccount, currencies: newCurrencies, currency: newDefault });
+    } else {
+      setEditingAccount({ ...editingAccount, currencies: [...currencies, code] });
+    }
   };
 
   const saveEditedAccount = async () => {
@@ -82,10 +114,13 @@ export default function SettingsScreen() {
       name: editingAccount.name,
       address: editingAccount.address,
       phone: editingAccount.phone,
+      currency: editingAccount.currency,
+      currencies: editingAccount.currencies,
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setShowEditAccountModal(false);
     setEditingAccount(null);
+    setLockedCurrencies([]);
     loadAccounts();
   };
 
@@ -679,10 +714,56 @@ export default function SettingsScreen() {
                 />
               </View>
 
+              <View style={styles.inputGroup}>
+                <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  العملات التي يتعامل بها الحساب
+                </ThemedText>
+                <View style={styles.currencyEditGrid}>
+                  {settings.activeCurrencies.map((code) => {
+                    const curr = CURRENCIES.find((c) => c.code === code);
+                    const isSelected = (editingAccount.currencies || [editingAccount.currency]).includes(code);
+                    const isLocked = lockedCurrencies.includes(code);
+                    return (
+                      <Pressable
+                        key={code}
+                        onPress={() => toggleEditCurrency(code)}
+                        style={[
+                          styles.currencyEditChip,
+                          {
+                            backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
+                            borderColor: isLocked ? theme.warning : (isSelected ? theme.primary : theme.border),
+                          },
+                        ]}
+                      >
+                        <ThemedText
+                          type="small"
+                          style={{ color: isSelected ? "#FFFFFF" : theme.text }}
+                        >
+                          {curr?.symbol} {code}
+                        </ThemedText>
+                        {isLocked ? (
+                          <Feather name="lock" size={12} color={isSelected ? "#FFFFFF" : theme.warning} />
+                        ) : isSelected ? (
+                          <Feather name="check" size={12} color="#FFFFFF" />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {lockedCurrencies.length > 0 ? (
+                  <View style={[styles.infoBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning, marginTop: Spacing.sm }]}>
+                    <Feather name="lock" size={14} color={theme.warning} />
+                    <ThemedText type="small" style={{ color: theme.warning, flex: 1 }}>
+                      العملات المقفلة لا يمكن إزالتها لوجود قيود عليها
+                    </ThemedText>
+                  </View>
+                ) : null}
+              </View>
+
               <View style={[styles.infoBox, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
                 <Feather name="info" size={16} color={theme.primary} />
                 <ThemedText type="small" style={{ color: theme.primary, flex: 1 }}>
-                  نوع الحساب والعملة لا يمكن تغييرهما
+                  نوع الحساب لا يمكن تغييره
                 </ThemedText>
               </View>
 
@@ -904,6 +985,20 @@ const styles = StyleSheet.create({
   emptyState: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: Spacing.xxl,
+    paddingVertical: Spacing["3xl"],
+  },
+  currencyEditGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  currencyEditChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
   },
 });

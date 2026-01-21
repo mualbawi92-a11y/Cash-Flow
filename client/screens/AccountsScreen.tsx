@@ -15,7 +15,6 @@ import Animated, {
 
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
-import { FAB } from "@/components/FAB";
 import { Account, formatCurrency, getAccountTypeName } from "@/types/transaction";
 import { getAccounts } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
@@ -206,10 +205,6 @@ export default function AccountsScreen() {
             tintColor={theme.primary}
           />
         }
-      />
-      <FAB
-        onPress={() => navigation.navigate("NewAccount")}
-        bottom={tabBarHeight + Spacing.lg}
       />
     </View>
   );
