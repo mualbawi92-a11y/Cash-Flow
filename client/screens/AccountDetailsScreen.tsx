@@ -50,6 +50,7 @@ export default function AccountDetailsScreen() {
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
 
   const loadData = useCallback(async () => {
     const [updatedAccount, txns, comms, settings] = await Promise.all([
@@ -205,8 +206,16 @@ export default function AccountDetailsScreen() {
       });
     }
     
+    if (selectedTypes.length > 0) {
+      filtered = filtered.filter((s) => {
+        if (s.transaction) return selectedTypes.includes(s.transaction.type);
+        if (s.commission) return selectedTypes.includes("commission");
+        return true;
+      });
+    }
+    
     return filtered;
-  }, [allStatements, selectedCurrency, startDate, endDate]);
+  }, [allStatements, selectedCurrency, startDate, endDate, selectedTypes]);
 
   const generatePDF = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -220,8 +229,10 @@ export default function AccountDetailsScreen() {
     
     const currentDate = new Date().toLocaleDateString("en-GB");
     
+    const totalRows = filteredStatements.length;
     const rows = filteredStatements.map((s, index) => `
       <tr class="${index % 2 === 0 ? 'even' : 'odd'}">
+        <td class="num-col">${totalRows - index}</td>
         <td class="amount-col debit" style="color: ${s.debit > 0 ? "#DC2626" : "#9CA3AF"}">${s.debit > 0 ? formatCurrency(s.debit, account.currency) : "-"}</td>
         <td class="amount-col credit" style="color: ${s.credit > 0 ? "#059669" : "#9CA3AF"}">${s.credit > 0 ? formatCurrency(s.credit, account.currency) : "-"}</td>
         <td class="balance-col" style="color: ${s.balance >= 0 ? "#059669" : "#DC2626"}; font-weight: 600;">${formatCurrency(Math.abs(s.balance), account.currency)}</td>
@@ -357,6 +368,7 @@ export default function AccountDetailsScreen() {
           .desc-col { text-align: right; }
           .amount-col { width: 90px; }
           .balance-col { width: 100px; }
+          .num-col { width: 40px; color: #9CA3AF; font-size: 11px; }
           .footer {
             text-align: center;
             margin-top: 25px;
@@ -401,6 +413,7 @@ export default function AccountDetailsScreen() {
           <table>
             <thead>
               <tr>
+                <th>#</th>
                 <th>مدين</th>
                 <th>دائن</th>
                 <th>الرصيد</th>
@@ -433,8 +446,26 @@ export default function AccountDetailsScreen() {
     setSelectedCurrency(null);
     setStartDate(null);
     setEndDate(null);
+    setSelectedTypes([]);
     setShowFilterModal(false);
   };
+  
+  const toggleTypeFilter = (type: string) => {
+    setSelectedTypes(prev => 
+      prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]
+    );
+  };
+  
+  const TRANSACTION_TYPES_FILTER = [
+    { code: "transfer", name: "حوالة واردة" },
+    { code: "outgoing_transfer", name: "حوالة صادرة" },
+    { code: "bank_deposit", name: "إيداع بنكي" },
+    { code: "receipt", name: "قبض" },
+    { code: "payment", name: "صرف" },
+    { code: "journal_entry", name: "قيد" },
+    { code: "exchange", name: "صرف عملات" },
+    { code: "commission", name: "عمولة" },
+  ];
 
   useFocusEffect(
     useCallback(() => {
@@ -474,7 +505,7 @@ export default function AccountDetailsScreen() {
     navigation.navigate("TransactionDetails", { transaction });
   };
 
-  const hasActiveFilters = selectedCurrency || startDate || endDate;
+  const hasActiveFilters = selectedCurrency || startDate || endDate || selectedTypes.length > 0;
 
   const renderHeader = () => (
     <View>
@@ -545,6 +576,13 @@ export default function AccountDetailsScreen() {
             <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
               <ThemedText type="small" style={{ color: theme.primary }}>
                 إلى {endDate.toLocaleDateString("en-GB")}
+              </ThemedText>
+            </View>
+          ) : null}
+          {selectedTypes.length > 0 ? (
+            <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
+              <ThemedText type="small" style={{ color: theme.primary }}>
+                {selectedTypes.length} نوع
               </ThemedText>
             </View>
           ) : null}
@@ -728,6 +766,31 @@ export default function AccountDetailsScreen() {
                 }}
               />
             ) : null}
+
+            <ThemedText type="body" style={[styles.filterSectionTitle, { color: theme.textSecondary }]}>
+              نوع القيد
+            </ThemedText>
+            <View style={styles.typeChips}>
+              {TRANSACTION_TYPES_FILTER.map((t) => (
+                <Pressable
+                  key={t.code}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    toggleTypeFilter(t.code);
+                  }}
+                  style={[styles.typeChip, { backgroundColor: selectedTypes.includes(t.code) ? theme.primary : theme.backgroundSecondary, borderColor: selectedTypes.includes(t.code) ? theme.primary : theme.border }]}
+                >
+                  <Feather 
+                    name={selectedTypes.includes(t.code) ? "check-circle" : "circle"} 
+                    size={14} 
+                    color={selectedTypes.includes(t.code) ? "#FFFFFF" : theme.textSecondary} 
+                  />
+                  <ThemedText type="small" style={{ color: selectedTypes.includes(t.code) ? "#FFFFFF" : theme.text }}>
+                    {t.name}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </View>
           </ScrollView>
 
           <View style={[styles.modalFooter, { paddingBottom: insets.bottom + Spacing.lg }]}>
@@ -771,6 +834,8 @@ const styles = StyleSheet.create({
   currencyChips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
   currencyChip: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1 },
   dateButton: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  typeChips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
+  typeChip: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1 },
   modalFooter: { flexDirection: "row", gap: Spacing.sm, padding: Spacing.lg },
   clearButton: { flex: 1, alignItems: "center", justifyContent: "center", padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
   applyButton: { flex: 1 },
