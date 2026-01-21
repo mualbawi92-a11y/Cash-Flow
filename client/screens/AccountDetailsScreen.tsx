@@ -84,14 +84,32 @@ export default function AccountDetailsScreen() {
         const t = entry.data as Transaction;
         description = getTransactionTypeName(t.type);
 
-        if (t.accountId === initialAccount.id) {
-          debit = t.amount;
-          if (t.toAccountName) description += ` → ${t.toAccountName}`;
-          if (t.beneficiaryName) description += ` (${t.beneficiaryName})`;
-        } else if (t.toAccountId === initialAccount.id) {
-          credit = t.amount;
-          if (t.accountName) description += ` ← ${t.accountName}`;
-          else if (t.senderName) description += ` ← ${t.senderName}`;
+        if (t.type === "receipt") {
+          if (t.accountId === initialAccount.id) {
+            credit = t.amount;
+            description += ` ← ${t.toAccountName || "الصندوق"}`;
+          } else if (t.toAccountId === initialAccount.id) {
+            debit = t.amount;
+            if (t.accountName) description += ` ← ${t.accountName}`;
+          }
+        } else if (t.type === "payment") {
+          if (t.accountId === initialAccount.id) {
+            credit = t.amount;
+            description += ` → ${t.toAccountName}`;
+          } else if (t.toAccountId === initialAccount.id) {
+            debit = t.amount;
+            if (t.accountName) description += ` ← ${t.accountName || "الصندوق"}`;
+          }
+        } else {
+          if (t.accountId === initialAccount.id) {
+            debit = t.amount;
+            if (t.toAccountName) description += ` → ${t.toAccountName}`;
+            if (t.beneficiaryName) description += ` (${t.beneficiaryName})`;
+          } else if (t.toAccountId === initialAccount.id) {
+            credit = t.amount;
+            if (t.accountName) description += ` ← ${t.accountName}`;
+            else if (t.senderName) description += ` ← ${t.senderName}`;
+          }
         }
 
         runningBalance = runningBalance - debit + credit;

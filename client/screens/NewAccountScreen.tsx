@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { View, StyleSheet, TextInput, Pressable, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -11,8 +11,8 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { Account, ACCOUNT_TYPES } from "@/types/transaction";
-import { saveAccount, generateId } from "@/lib/storage";
+import { Account, ACCOUNT_TYPES, CURRENCIES } from "@/types/transaction";
+import { saveAccount, generateId, getSettings } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -28,10 +28,34 @@ export default function NewAccountScreen() {
   const [name, setName] = useState("");
   const [type, setType] = useState<Account["type"]>("client");
   const [currency, setCurrency] = useState("USD");
+  const [selectedCurrencies, setSelectedCurrencies] = useState<string[]>(["USD"]);
+  const [availableCurrencies, setAvailableCurrencies] = useState<string[]>(["USD", "IQD", "EUR"]);
   const [balance, setBalance] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    loadSettings();
+  }, []);
+
+  const loadSettings = async () => {
+    const settings = await getSettings();
+    setAvailableCurrencies(settings.activeCurrencies);
+  };
+
+  const toggleCurrency = (code: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSelectedCurrencies((prev) => {
+      if (prev.includes(code)) {
+        if (prev.length === 1) return prev;
+        const newList = prev.filter((c) => c !== code);
+        if (currency === code) setCurrency(newList[0]);
+        return newList;
+      }
+      return [...prev, code];
+    });
+  };
 
   const handleSubmit = async () => {
     if (!name.trim()) {
@@ -47,6 +71,7 @@ export default function NewAccountScreen() {
       name: name.trim(),
       type,
       currency,
+      currencies: selectedCurrencies,
       balance: parseFloat(balance) || 0,
       address: address.trim() || undefined,
       phone: phone.trim() || undefined,
@@ -134,10 +159,45 @@ export default function NewAccountScreen() {
         </View>
       </View>
 
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          العملات التي يتعامل بها الحساب
+        </ThemedText>
+        <View style={styles.currencyGrid}>
+          {availableCurrencies.map((code) => {
+            const curr = CURRENCIES.find((c) => c.code === code);
+            const isSelected = selectedCurrencies.includes(code);
+            return (
+              <Pressable
+                key={code}
+                onPress={() => toggleCurrency(code)}
+                style={[
+                  styles.currencyChip,
+                  {
+                    backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
+                    borderColor: isSelected ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <ThemedText
+                  type="small"
+                  style={{ color: isSelected ? "#FFFFFF" : theme.text }}
+                >
+                  {curr?.symbol} {code}
+                </ThemedText>
+                {isSelected ? (
+                  <Feather name="check" size={14} color="#FFFFFF" />
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
       <CurrencyPicker
         value={currency}
         onChange={setCurrency}
-        label="العملة"
+        label="العملة الرئيسية"
       />
 
       <View style={styles.inputSection}>
@@ -242,6 +302,20 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingVertical: Spacing.md,
     paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+  },
+  currencyGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  currencyChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
   },

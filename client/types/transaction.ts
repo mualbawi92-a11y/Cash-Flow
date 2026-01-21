@@ -31,8 +31,9 @@ export interface Account {
   id: string;
   name: string;
   type: "client" | "supplier" | "bank" | "cash" | "system";
-  systemType?: "commission_earned" | "commission_paid" | "exchange_diff";
+  systemType?: "commission_earned" | "commission_paid" | "exchange_diff" | "cash_box";
   currency: string;
+  currencies?: string[];
   balance: number;
   address?: string;
   phone?: string;
