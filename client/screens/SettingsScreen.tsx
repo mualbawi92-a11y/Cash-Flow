@@ -1,13 +1,19 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, ScrollView, Pressable, Switch, TextInput } from "react-native";
+import { View, StyleSheet, ScrollView, Pressable, Switch, TextInput, Modal, Image, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
+import { documentDirectory, writeAsStringAsync, readAsStringAsync } from "expo-file-system";
+import * as Sharing from "expo-sharing";
+import * as DocumentPicker from "expo-document-picker";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { ThemedText } from "@/components/ThemedText";
+import { Button } from "@/components/Button";
 import { CURRENCIES } from "@/types/transaction";
 import { getSettings, saveSettings, AppSettings, CompanyInfo } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
@@ -24,6 +30,10 @@ export default function SettingsScreen() {
     defaultCurrency: "USD",
     company: { name: "", address: "", phone: "" },
   });
+
+  const [showCompanyModal, setShowCompanyModal] = useState(false);
+  const [showCurrencyModal, setShowCurrencyModal] = useState(false);
+  const [showBackupModal, setShowBackupModal] = useState(false);
 
   const loadSettings = useCallback(async () => {
     const s = await getSettings();
@@ -83,176 +93,489 @@ export default function SettingsScreen() {
     }
   };
 
-  return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
-      contentContainerStyle={{
-        paddingTop: headerHeight + Spacing.xl,
-        paddingBottom: tabBarHeight + Spacing.xl,
-        paddingHorizontal: Spacing.lg,
-      }}
+  const pickLogo = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const base64Logo = `data:image/jpeg;base64,${result.assets[0].base64}`;
+      const newSettings = { ...settings, company: { ...settings.company, logo: base64Logo } };
+      setSettings(newSettings);
+      await saveSettings(newSettings);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+  };
+
+  const removeLogo = async () => {
+    const newSettings = { ...settings, company: { ...settings.company, logo: undefined } };
+    setSettings(newSettings);
+    await saveSettings(newSettings);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  };
+
+  const backupToDevice = async () => {
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      const data = await AsyncStorage.multiGet(keys);
+      const backupData = Object.fromEntries(data);
+      
+      const fileName = `mohaseb_backup_${new Date().toISOString().split('T')[0]}.json`;
+      const filePath = `${documentDirectory}${fileName}`;
+      
+      await writeAsStringAsync(filePath, JSON.stringify(backupData, null, 2));
+      
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(filePath);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else {
+        Alert.alert("نجاح", "تم حفظ النسخة الاحتياطية");
+      }
+    } catch (error) {
+      Alert.alert("خطأ", "فشل إنشاء النسخة الاحتياطية");
+    }
+  };
+
+  const restoreFromDevice = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "application/json",
+      });
+
+      if (!result.canceled && result.assets[0]) {
+        const content = await readAsStringAsync(result.assets[0].uri);
+        const backupData = JSON.parse(content);
+        
+        Alert.alert(
+          "استعادة النسخة الاحتياطية",
+          "سيتم استبدال جميع البيانات الحالية. هل أنت متأكد؟",
+          [
+            { text: "إلغاء", style: "cancel" },
+            {
+              text: "استعادة",
+              style: "destructive",
+              onPress: async () => {
+                await AsyncStorage.clear();
+                for (const [key, value] of Object.entries(backupData)) {
+                  if (typeof value === "string") {
+                    await AsyncStorage.setItem(key, value);
+                  }
+                }
+                loadSettings();
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                Alert.alert("نجاح", "تم استعادة البيانات بنجاح");
+              },
+            },
+          ]
+        );
+      }
+    } catch (error) {
+      Alert.alert("خطأ", "فشل استعادة النسخة الاحتياطية");
+    }
+  };
+
+  const SettingsItem = ({ 
+    icon, 
+    label, 
+    value, 
+    onPress 
+  }: { 
+    icon: keyof typeof Feather.glyphMap; 
+    label: string; 
+    value?: string;
+    onPress: () => void;
+  }) => (
+    <Pressable 
+      onPress={onPress}
+      style={[styles.settingsItem, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
     >
-      <View style={[styles.section, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
-        <View style={styles.sectionHeader}>
-          <Feather name="dollar-sign" size={20} color={theme.primary} />
-          <ThemedText type="h4">العملات المفعلة</ThemedText>
+      <View style={styles.settingsItemLeft}>
+        <View style={[styles.iconCircle, { backgroundColor: theme.primary + "15" }]}>
+          <Feather name={icon} size={20} color={theme.primary} />
         </View>
-        <ThemedText type="small" style={[styles.sectionDesc, { color: theme.textSecondary }]}>
-          اختر العملات التي تتعامل بها. العملات المفعلة ستظهر في قوائم الاختيار وملخص الأرصدة.
-        </ThemedText>
+        <View>
+          <ThemedText type="body" style={{ fontWeight: "500" }}>{label}</ThemedText>
+          {value ? (
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>{value}</ThemedText>
+          ) : null}
+        </View>
+      </View>
+      <Feather name="chevron-left" size={20} color={theme.textSecondary} />
+    </Pressable>
+  );
 
-        <View style={styles.currencyList}>
-          {CURRENCIES.map((currency) => {
-            const isActive = settings.activeCurrencies.includes(currency.code);
-            const isDefault = settings.defaultCurrency === currency.code;
+  return (
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: headerHeight + Spacing.xl,
+          paddingBottom: tabBarHeight + Spacing.xl,
+          paddingHorizontal: Spacing.lg,
+        }}
+      >
+        <ThemedText type="h4" style={styles.sectionTitle}>الإعدادات العامة</ThemedText>
 
-            return (
-              <View
-                key={currency.code}
-                style={[
-                  styles.currencyItem,
-                  { 
-                    backgroundColor: isActive ? theme.primary + "10" : theme.backgroundSecondary,
-                    borderColor: isActive ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <View style={styles.currencyInfo}>
-                  <View style={[styles.currencySymbol, { backgroundColor: isActive ? theme.primary : theme.textSecondary }]}>
-                    <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "700" }}>
-                      {currency.symbol}
-                    </ThemedText>
-                  </View>
-                  <View>
-                    <ThemedText type="body" style={{ fontWeight: isActive ? "600" : "400" }}>
-                      {currency.name}
-                    </ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      {currency.code}
-                    </ThemedText>
-                  </View>
-                </View>
+        <SettingsItem
+          icon="briefcase"
+          label="بيانات الشركة"
+          value={settings.company?.name || "لم يتم الإعداد"}
+          onPress={() => setShowCompanyModal(true)}
+        />
 
-                <View style={styles.currencyActions}>
-                  {isActive ? (
-                    <Pressable
-                      onPress={() => setDefaultCurrency(currency.code)}
-                      style={[
-                        styles.defaultButton,
-                        { backgroundColor: isDefault ? theme.success : theme.backgroundSecondary },
-                      ]}
-                    >
-                      <ThemedText
-                        type="small"
-                        style={{ color: isDefault ? "#FFFFFF" : theme.textSecondary }}
-                      >
-                        {isDefault ? "افتراضي" : "تعيين افتراضي"}
-                      </ThemedText>
+        <SettingsItem
+          icon="dollar-sign"
+          label="العملات المفعلة"
+          value={`${settings.activeCurrencies.length} عملات`}
+          onPress={() => setShowCurrencyModal(true)}
+        />
+
+        <SettingsItem
+          icon="save"
+          label="النسخ الاحتياطي"
+          value="حفظ واستعادة البيانات"
+          onPress={() => setShowBackupModal(true)}
+        />
+      </ScrollView>
+
+      <Modal visible={showCompanyModal} animationType="slide" presentationStyle="fullScreen">
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.modalHeader, { paddingTop: insets.top + Spacing.lg }]}>
+            <ThemedText type="h3">بيانات الشركة</ThemedText>
+            <Pressable onPress={() => setShowCompanyModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalContent}>
+            <View style={styles.logoSection}>
+              {settings.company?.logo ? (
+                <View style={styles.logoPreview}>
+                  <Image source={{ uri: settings.company.logo }} style={styles.logoImage} />
+                  <View style={styles.logoActions}>
+                    <Pressable onPress={pickLogo} style={[styles.logoButton, { backgroundColor: theme.primary }]}>
+                      <Feather name="edit-2" size={16} color="#FFFFFF" />
+                      <ThemedText type="small" style={{ color: "#FFFFFF" }}>تغيير</ThemedText>
                     </Pressable>
-                  ) : null}
-                  <Switch
-                    value={isActive}
-                    onValueChange={() => toggleCurrency(currency.code)}
-                    trackColor={{ false: theme.border, true: theme.primary + "50" }}
-                    thumbColor={isActive ? theme.primary : theme.textSecondary}
-                  />
+                    <Pressable onPress={removeLogo} style={[styles.logoButton, { backgroundColor: theme.error }]}>
+                      <Feather name="trash-2" size={16} color="#FFFFFF" />
+                      <ThemedText type="small" style={{ color: "#FFFFFF" }}>حذف</ThemedText>
+                    </Pressable>
+                  </View>
                 </View>
+              ) : (
+                <Pressable onPress={pickLogo} style={[styles.logoPlaceholder, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                  <Feather name="image" size={40} color={theme.textSecondary} />
+                  <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>اضغط لإضافة اللوجو</ThemedText>
+                </Pressable>
+              )}
+            </View>
+
+            <View style={styles.inputGroup}>
+              <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                اسم الشركة
+              </ThemedText>
+              <TextInput
+                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                placeholder="اسم شركتك"
+                placeholderTextColor={theme.textSecondary}
+                value={settings.company?.name || ""}
+                onChangeText={(text) => {
+                  const newSettings = { ...settings, company: { ...settings.company, name: text } };
+                  setSettings(newSettings);
+                  saveSettings(newSettings);
+                }}
+                textAlign="right"
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                عنوان الشركة
+              </ThemedText>
+              <TextInput
+                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                placeholder="عنوان الشركة"
+                placeholderTextColor={theme.textSecondary}
+                value={settings.company?.address || ""}
+                onChangeText={(text) => {
+                  const newSettings = { ...settings, company: { ...settings.company, address: text } };
+                  setSettings(newSettings);
+                  saveSettings(newSettings);
+                }}
+                textAlign="right"
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                رقم هاتف الشركة
+              </ThemedText>
+              <TextInput
+                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                placeholder="رقم الهاتف"
+                placeholderTextColor={theme.textSecondary}
+                value={settings.company?.phone || ""}
+                onChangeText={(text) => {
+                  const newSettings = { ...settings, company: { ...settings.company, phone: text } };
+                  setSettings(newSettings);
+                  saveSettings(newSettings);
+                }}
+                keyboardType="phone-pad"
+                textAlign="right"
+              />
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal visible={showCurrencyModal} animationType="slide" presentationStyle="fullScreen">
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.modalHeader, { paddingTop: insets.top + Spacing.lg }]}>
+            <ThemedText type="h3">العملات المفعلة</ThemedText>
+            <Pressable onPress={() => setShowCurrencyModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalContent}>
+            <View style={[styles.infoBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}>
+              <Feather name="info" size={16} color={theme.warning} />
+              <ThemedText type="small" style={{ color: theme.warning, flex: 1 }}>
+                يجب تفعيل عملة واحدة على الأقل. العملة الافتراضية تُستخدم عند إنشاء معاملات جديدة.
+              </ThemedText>
+            </View>
+
+            <View style={styles.currencyList}>
+              {CURRENCIES.map((currency) => {
+                const isActive = settings.activeCurrencies.includes(currency.code);
+                const isDefault = settings.defaultCurrency === currency.code;
+
+                return (
+                  <View
+                    key={currency.code}
+                    style={[
+                      styles.currencyItem,
+                      { 
+                        backgroundColor: isActive ? theme.primary + "10" : theme.backgroundSecondary,
+                        borderColor: isActive ? theme.primary : theme.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.currencyInfo}>
+                      <View style={[styles.currencySymbol, { backgroundColor: isActive ? theme.primary : theme.textSecondary }]}>
+                        <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "700" }}>
+                          {currency.symbol}
+                        </ThemedText>
+                      </View>
+                      <View>
+                        <ThemedText type="body" style={{ fontWeight: isActive ? "600" : "400" }}>
+                          {currency.name}
+                        </ThemedText>
+                        <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                          {currency.code}
+                        </ThemedText>
+                      </View>
+                    </View>
+
+                    <View style={styles.currencyActions}>
+                      {isActive ? (
+                        <Pressable
+                          onPress={() => setDefaultCurrency(currency.code)}
+                          style={[
+                            styles.defaultButton,
+                            { backgroundColor: isDefault ? theme.success : theme.backgroundSecondary },
+                          ]}
+                        >
+                          <ThemedText
+                            type="small"
+                            style={{ color: isDefault ? "#FFFFFF" : theme.textSecondary }}
+                          >
+                            {isDefault ? "افتراضي" : "تعيين افتراضي"}
+                          </ThemedText>
+                        </Pressable>
+                      ) : null}
+                      <Switch
+                        value={isActive}
+                        onValueChange={() => toggleCurrency(currency.code)}
+                        trackColor={{ false: theme.border, true: theme.primary + "50" }}
+                        thumbColor={isActive ? theme.primary : theme.textSecondary}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal visible={showBackupModal} animationType="slide" presentationStyle="fullScreen">
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.modalHeader, { paddingTop: insets.top + Spacing.lg }]}>
+            <ThemedText type="h3">النسخ الاحتياطي</ThemedText>
+            <Pressable onPress={() => setShowBackupModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <View style={styles.modalContent}>
+            <View style={[styles.infoBox, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
+              <Feather name="info" size={16} color={theme.primary} />
+              <ThemedText type="small" style={{ color: theme.primary, flex: 1 }}>
+                يُنصح بإنشاء نسخة احتياطية بشكل دوري لحماية بياناتك.
+              </ThemedText>
+            </View>
+
+            <Pressable 
+              onPress={backupToDevice}
+              style={[styles.backupOption, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
+            >
+              <View style={[styles.iconCircle, { backgroundColor: theme.success + "15" }]}>
+                <Feather name="download" size={24} color={theme.success} />
               </View>
-            );
-          })}
-        </View>
-      </View>
+              <View style={styles.backupOptionText}>
+                <ThemedText type="body" style={{ fontWeight: "600" }}>نسخ إلى الجهاز</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                  حفظ نسخة احتياطية على جهازك
+                </ThemedText>
+              </View>
+              <Feather name="chevron-left" size={20} color={theme.textSecondary} />
+            </Pressable>
 
-      <View style={[styles.infoBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}>
-        <Feather name="info" size={16} color={theme.warning} />
-        <ThemedText type="small" style={{ color: theme.warning, flex: 1 }}>
-          يجب تفعيل عملة واحدة على الأقل. العملة الافتراضية تُستخدم عند إنشاء معاملات جديدة.
-        </ThemedText>
-      </View>
+            <Pressable 
+              onPress={restoreFromDevice}
+              style={[styles.backupOption, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
+            >
+              <View style={[styles.iconCircle, { backgroundColor: theme.warning + "15" }]}>
+                <Feather name="upload" size={24} color={theme.warning} />
+              </View>
+              <View style={styles.backupOptionText}>
+                <ThemedText type="body" style={{ fontWeight: "600" }}>استعادة من الجهاز</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                  استعادة نسخة احتياطية من ملف
+                </ThemedText>
+              </View>
+              <Feather name="chevron-left" size={20} color={theme.textSecondary} />
+            </Pressable>
 
-      <View style={[styles.section, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
-        <View style={styles.sectionHeader}>
-          <Feather name="briefcase" size={20} color={theme.primary} />
-          <ThemedText type="h4">بيانات الشركة</ThemedText>
+            <View style={[styles.backupOption, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, opacity: 0.6 }]}>
+              <View style={[styles.iconCircle, { backgroundColor: theme.textSecondary + "15" }]}>
+                <Feather name="cloud" size={24} color={theme.textSecondary} />
+              </View>
+              <View style={styles.backupOptionText}>
+                <ThemedText type="body" style={{ fontWeight: "600", color: theme.textSecondary }}>Google Drive</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                  قريباً - النسخ الاحتياطي السحابي
+                </ThemedText>
+              </View>
+              <Feather name="lock" size={20} color={theme.textSecondary} />
+            </View>
+          </View>
         </View>
-        <ThemedText type="small" style={[styles.sectionDesc, { color: theme.textSecondary }]}>
-          هذه البيانات ستظهر في كشف الحساب عند الطباعة أو التصدير.
-        </ThemedText>
-
-        <View style={styles.inputGroup}>
-          <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
-            اسم الشركة
-          </ThemedText>
-          <TextInput
-            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-            placeholder="اسم شركتك"
-            placeholderTextColor={theme.textSecondary}
-            value={settings.company?.name || ""}
-            onChangeText={(text) => {
-              const newSettings = { ...settings, company: { ...settings.company, name: text } };
-              setSettings(newSettings);
-              saveSettings(newSettings);
-            }}
-            textAlign="right"
-          />
-        </View>
-
-        <View style={styles.inputGroup}>
-          <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
-            عنوان الشركة
-          </ThemedText>
-          <TextInput
-            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-            placeholder="عنوان الشركة"
-            placeholderTextColor={theme.textSecondary}
-            value={settings.company?.address || ""}
-            onChangeText={(text) => {
-              const newSettings = { ...settings, company: { ...settings.company, address: text } };
-              setSettings(newSettings);
-              saveSettings(newSettings);
-            }}
-            textAlign="right"
-          />
-        </View>
-
-        <View style={styles.inputGroup}>
-          <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
-            رقم هاتف الشركة
-          </ThemedText>
-          <TextInput
-            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-            placeholder="رقم الهاتف"
-            placeholderTextColor={theme.textSecondary}
-            value={settings.company?.phone || ""}
-            onChangeText={(text) => {
-              const newSettings = { ...settings, company: { ...settings.company, phone: text } };
-              setSettings(newSettings);
-              saveSettings(newSettings);
-            }}
-            keyboardType="phone-pad"
-            textAlign="right"
-          />
-        </View>
-      </View>
-    </ScrollView>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  section: {
-    borderRadius: BorderRadius.xl,
-    borderWidth: 1,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-  },
-  sectionHeader: {
+  sectionTitle: { marginBottom: Spacing.lg },
+  settingsItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.sm,
+    justifyContent: "space-between",
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    marginBottom: Spacing.md,
   },
-  sectionDesc: {
+  settingsItemLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  iconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalContainer: { flex: 1 },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.lg,
+  },
+  closeButton: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalContent: {
+    padding: Spacing.lg,
+  },
+  logoSection: {
+    alignItems: "center",
+    marginBottom: Spacing.xl,
+  },
+  logoPlaceholder: {
+    width: 150,
+    height: 150,
+    borderRadius: BorderRadius.xl,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoPreview: {
+    alignItems: "center",
+  },
+  logoImage: {
+    width: 120,
+    height: 120,
+    borderRadius: BorderRadius.xl,
+    marginBottom: Spacing.md,
+  },
+  logoActions: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  logoButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+  },
+  inputGroup: {
+    marginBottom: Spacing.lg,
+  },
+  inputLabel: {
+    marginBottom: Spacing.xs,
+  },
+  textInput: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    padding: Spacing.md,
+    fontSize: 16,
+  },
+  infoBox: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
     marginBottom: Spacing.lg,
   },
   currencyList: {
@@ -288,25 +611,16 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.md,
   },
-  infoBox: {
+  backupOption: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.xl,
     borderWidth: 1,
-    marginBottom: Spacing.lg,
-  },
-  inputGroup: {
     marginBottom: Spacing.md,
+    gap: Spacing.md,
   },
-  inputLabel: {
-    marginBottom: Spacing.xs,
-  },
-  textInput: {
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    padding: Spacing.md,
-    fontSize: 16,
+  backupOptionText: {
+    flex: 1,
   },
 });

@@ -116,7 +116,12 @@ export function getCurrencySymbol(code: string): string {
 
 export function formatCurrency(amount: number, currency: string): string {
   const symbol = getCurrencySymbol(currency);
-  return `${symbol} ${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const hasDecimals = amount % 1 !== 0;
+  const formatted = amount.toLocaleString("en-US", { 
+    minimumFractionDigits: hasDecimals ? 2 : 0, 
+    maximumFractionDigits: 2 
+  });
+  return `${symbol} ${formatted}`;
 }
 
 export function getExchangeRate(from: string, to: string): number {
