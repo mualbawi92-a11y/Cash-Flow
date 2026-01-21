@@ -69,13 +69,16 @@ export default function SettingsScreen() {
   };
 
   const openEditAccount = async (account: Account) => {
+    setShowAccountsModal(false);
     const locked = await getAccountCurrenciesWithTransactions(account.id);
     setLockedCurrencies(locked);
     setEditingAccount({ 
       ...account, 
       currencies: account.currencies || [account.currency] 
     });
-    setShowEditAccountModal(true);
+    setTimeout(() => {
+      setShowEditAccountModal(true);
+    }, 300);
   };
 
   const toggleEditCurrency = (code: string) => {
@@ -122,6 +125,9 @@ export default function SettingsScreen() {
     setEditingAccount(null);
     setLockedCurrencies([]);
     loadAccounts();
+    setTimeout(() => {
+      setShowAccountsModal(true);
+    }, 300);
   };
 
   const openNewAccount = () => {

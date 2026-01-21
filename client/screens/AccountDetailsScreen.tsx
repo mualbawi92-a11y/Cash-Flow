@@ -13,7 +13,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/Button";
 import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getTransactionTypeName, CURRENCIES, getCurrencySymbol } from "@/types/transaction";
-import { getTransactionsForAccount, getAccountById, getCommissionsForAccount, getSettings } from "@/lib/storage";
+import { getTransactionsForAccount, getAccountById, getCommissionsForAccount, getSettings, updateAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -162,6 +162,9 @@ export default function AccountDetailsScreen() {
       }
     });
 
+    const finalBalance = entries.length > 0 ? entries[entries.length - 1].balance : 0;
+    setAccount(prev => ({ ...prev, balance: finalBalance }));
+    updateAccount(initialAccount.id, { balance: finalBalance });
     setAllStatements(entries.reverse());
   }, [initialAccount.id]);
 
