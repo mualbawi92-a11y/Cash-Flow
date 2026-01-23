@@ -14,7 +14,7 @@ import { StatCard } from "@/components/StatCard";
 import { TransactionCard } from "@/components/TransactionCard";
 import { EmptyState } from "@/components/EmptyState";
 import { FAB } from "@/components/FAB";
-import { Transaction, AccountBalance, getExchangeRate, Commission, CURRENCIES, getCurrencySymbol, Account, formatCurrency } from "@/types/transaction";
+import { Transaction, AccountBalance, getExchangeRate, Commission, CURRENCIES, getCurrencySymbol, Account } from "@/types/transaction";
 import { getTransactions, getAccounts, getCommissions, getSettings, AppSettings } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -65,18 +65,18 @@ export default function DashboardScreen() {
 
   const activeCurrencies = settings.activeCurrencies || ["USD"];
   
-  const accountBalances: AccountBalance[] = activeCurrencies.map((currency) => {
-    const currencyAccounts = accounts.filter((a) => a.currency === currency && a.type !== "system");
-    const total = currencyAccounts.reduce((sum, acc) => sum + acc.balance, 0);
-    return { currency, amount: total };
-  });
-
-  // استخدام الصندوق الأساسي من حسابات النظام
+  // عرض رصيد الصندوق النقدي فقط (لا علاقة له بالآجل)
   const systemCashBox = accounts.find((a) => a.type === "system" && a.systemType === "cash_box");
   
+  // أرصدة الصندوق النقدي فقط
+  const cashBalances: AccountBalance[] = activeCurrencies.map((currency) => {
+    const cashAmount = systemCashBox?.balances?.[currency] || 0;
+    return { currency, amount: cashAmount };
+  });
+  
   const filteredBalances = selectedCurrency
-    ? accountBalances.filter((b) => b.currency === selectedCurrency)
-    : accountBalances;
+    ? cashBalances.filter((b) => b.currency === selectedCurrency)
+    : cashBalances;
 
   const totalUSD = filteredBalances.reduce((sum, bal) => {
     const rate = getExchangeRate(bal.currency, "USD");
@@ -175,46 +175,6 @@ export default function DashboardScreen() {
 
       <BalanceCard balances={filteredBalances} totalUSD={totalUSD} />
 
-      {systemCashBox ? (
-        <View style={[styles.cashBoxCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
-          <View style={styles.cashBoxHeader}>
-            <Feather name="box" size={18} color={theme.primary} />
-            <ThemedText type="body" style={{ fontWeight: "600" }}>رصيد الصندوق</ThemedText>
-          </View>
-          <View style={styles.cashBoxBalances}>
-            {(() => {
-              const balances = systemCashBox.balances || {};
-              const displayBalances = Object.entries(balances).filter(([_, val]) => val !== 0);
-              
-              return displayBalances.length > 0 ? displayBalances.map(([curr, bal]) => (
-                <View key={curr} style={styles.cashBoxItem}>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                    {curr}
-                  </ThemedText>
-                  <ThemedText 
-                    type="body" 
-                    style={{ 
-                      fontWeight: "600", 
-                      color: bal >= 0 ? theme.success : theme.error 
-                    }}
-                  >
-                    {formatCurrency(Math.abs(bal), curr)}
-                  </ThemedText>
-                </View>
-              )) : (
-                <View style={styles.cashBoxItem}>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                    لا يوجد رصيد
-                  </ThemedText>
-                  <ThemedText type="body" style={{ fontWeight: "600", color: theme.success }}>
-                    {formatCurrency(0, "USD")}
-                  </ThemedText>
-                </View>
-              );
-            })()}
-          </View>
-        </View>
-      ) : null}
 
       <View style={styles.statsRow}>
         <StatCard
@@ -336,26 +296,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
-  },
-  cashBoxCard: {
-    borderRadius: BorderRadius.xl,
-    borderWidth: 1,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-  },
-  cashBoxHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  cashBoxBalances: {
-    gap: Spacing.sm,
-  },
-  cashBoxItem: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
   },
   statsRow: {
     flexDirection: "row",
