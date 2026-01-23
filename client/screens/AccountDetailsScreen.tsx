@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
+import { Picker } from "@react-native-picker/picker";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -619,45 +620,22 @@ export default function AccountDetailsScreen() {
 
       <View style={[styles.currencyFilterRow, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
         <ThemedText type="small" style={{ color: theme.textSecondary }}>العملة:</ThemedText>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.currencyChips}>
-          <Pressable
-            onPress={() => {
+        <View style={[styles.pickerContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+          <Picker
+            selectedValue={selectedCurrency || "all"}
+            onValueChange={(value: string) => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setSelectedCurrency(null);
+              setSelectedCurrency(value === "all" ? null : value);
             }}
-            style={[
-              styles.currencyChip,
-              { 
-                backgroundColor: !selectedCurrency ? theme.primary : theme.backgroundSecondary,
-                borderColor: !selectedCurrency ? theme.primary : theme.border,
-              }
-            ]}
+            style={[styles.picker, { color: theme.text }]}
+            dropdownIconColor={theme.text}
           >
-            <ThemedText type="small" style={{ color: !selectedCurrency ? "#FFFFFF" : theme.text }}>
-              الكل
-            </ThemedText>
-          </Pressable>
-          {activeCurrencies.map((currency) => (
-            <Pressable
-              key={currency}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setSelectedCurrency(currency);
-              }}
-              style={[
-                styles.currencyChip,
-                { 
-                  backgroundColor: selectedCurrency === currency ? theme.primary : theme.backgroundSecondary,
-                  borderColor: selectedCurrency === currency ? theme.primary : theme.border,
-                }
-              ]}
-            >
-              <ThemedText type="small" style={{ color: selectedCurrency === currency ? "#FFFFFF" : theme.text }}>
-                {getCurrencySymbol(currency)}
-              </ThemedText>
-            </Pressable>
-          ))}
-        </ScrollView>
+            <Picker.Item label="الكل" value="all" />
+            {activeCurrencies.map((currency) => (
+              <Picker.Item key={currency} label={`${getCurrencySymbol(currency)} - ${currency}`} value={currency} />
+            ))}
+          </Picker>
+        </View>
       </View>
 
       <View style={styles.actionRow}>
@@ -964,6 +942,8 @@ const styles = StyleSheet.create({
   filterSectionTitle: { marginTop: Spacing.lg, marginBottom: Spacing.sm },
   currencyChips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
   currencyChip: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  pickerContainer: { flex: 1, borderRadius: BorderRadius.lg, borderWidth: 1, overflow: "hidden" as const },
+  picker: { height: 44 },
   dateButton: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
   typeChips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
   typeChip: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1 },
