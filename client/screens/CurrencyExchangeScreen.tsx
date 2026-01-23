@@ -137,28 +137,46 @@ export default function CurrencyExchangeScreen() {
     await saveTransaction(transaction);
 
     if (exchangeType === "sell") {
+      // بيع عملة للعميل: نسلم دولار ونستلم دينار
       if (paymentMode === "deferred" && clientAccount && currencyTradingAccount) {
-        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, foreignAmount);
-        await updateAccountCurrencyBalance(clientAccount.id, foreignCurrency, -foreignAmount);
-        await updateAccountCurrencyBalance(clientAccount.id, LOCAL_CURRENCY, iqdAmount);
-        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, -iqdAmount);
+        // حساب التداول: سالب دولار (سلمنا دولار)
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, -foreignAmount);
+        // حساب العميل: موجب دولار (استلم دولار - له علينا)
+        await updateAccountCurrencyBalance(clientAccount.id, foreignCurrency, foreignAmount);
+        // حساب العميل: سالب دينار (يدين لنا دينار - عليه)
+        await updateAccountCurrencyBalance(clientAccount.id, LOCAL_CURRENCY, -iqdAmount);
+        // حساب التداول: موجب دينار (لنا دينار)
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, iqdAmount);
       } else if (paymentMode === "cash" && cashBoxAccount && currencyTradingAccount) {
+        // الصندوق: سالب دولار (خرج دولار)
         await updateAccountCurrencyBalance(cashBoxAccount.id, foreignCurrency, -foreignAmount);
-        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, foreignAmount);
-        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, -iqdAmount);
+        // حساب التداول: سالب دولار (سلمنا دولار)
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, -foreignAmount);
+        // حساب التداول: موجب دينار
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, iqdAmount);
+        // الصندوق: موجب دينار (دخل دينار)
         await updateAccountCurrencyBalance(cashBoxAccount.id, LOCAL_CURRENCY, iqdAmount);
       }
     } else {
+      // شراء عملة من العميل: نستلم دولار ونسلم دينار
       if (paymentMode === "deferred" && clientAccount && currencyTradingAccount) {
-        await updateAccountCurrencyBalance(clientAccount.id, foreignCurrency, foreignAmount);
-        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, -foreignAmount);
-        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, iqdAmount);
-        await updateAccountCurrencyBalance(clientAccount.id, LOCAL_CURRENCY, -iqdAmount);
+        // حساب العميل: سالب دولار (سلم دولار - عليه)
+        await updateAccountCurrencyBalance(clientAccount.id, foreignCurrency, -foreignAmount);
+        // حساب التداول: موجب دولار (استلمنا دولار)
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, foreignAmount);
+        // حساب التداول: سالب دينار (سلمنا دينار)
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, -iqdAmount);
+        // حساب العميل: موجب دينار (استلم دينار - له)
+        await updateAccountCurrencyBalance(clientAccount.id, LOCAL_CURRENCY, iqdAmount);
       } else if (paymentMode === "cash" && cashBoxAccount && currencyTradingAccount) {
-        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, -foreignAmount);
+        // حساب التداول: موجب دولار (استلمنا دولار)
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, foreignAmount);
+        // الصندوق: موجب دولار (دخل دولار)
         await updateAccountCurrencyBalance(cashBoxAccount.id, foreignCurrency, foreignAmount);
+        // الصندوق: سالب دينار (خرج دينار)
         await updateAccountCurrencyBalance(cashBoxAccount.id, LOCAL_CURRENCY, -iqdAmount);
-        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, iqdAmount);
+        // حساب التداول: سالب دينار (سلمنا دينار)
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, -iqdAmount);
       }
     }
 
