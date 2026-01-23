@@ -71,11 +71,8 @@ export default function DashboardScreen() {
     return { currency, amount: total };
   });
 
-  const cashAccounts = accounts.filter((a) => a.type === "cash");
-  const cashBalancesByActiveCurrency = activeCurrencies.map((currency) => {
-    const cashAccount = cashAccounts.find((a) => a.currency === currency);
-    return { currency, amount: cashAccount?.balance || 0 };
-  }).filter((b) => b.amount !== 0 || cashAccounts.some((a) => a.currency === b.currency));
+  // استخدام الصندوق الأساسي من حسابات النظام
+  const systemCashBox = accounts.find((a) => a.type === "system" && a.systemType === "cash_box");
   
   const filteredBalances = selectedCurrency
     ? accountBalances.filter((b) => b.currency === selectedCurrency)
@@ -178,46 +175,43 @@ export default function DashboardScreen() {
 
       <BalanceCard balances={filteredBalances} totalUSD={totalUSD} />
 
-      {cashAccounts.length > 0 ? (
+      {systemCashBox ? (
         <View style={[styles.cashBoxCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
           <View style={styles.cashBoxHeader}>
             <Feather name="box" size={18} color={theme.primary} />
             <ThemedText type="body" style={{ fontWeight: "600" }}>رصيد الصندوق</ThemedText>
           </View>
           <View style={styles.cashBoxBalances}>
-            {cashAccounts.map((cashAccount) => {
-              const balances = cashAccount.balances || {};
-              const hasBalances = Object.keys(balances).length > 0;
-              const displayBalances = hasBalances 
-                ? Object.entries(balances).filter(([_, val]) => val !== 0)
-                : [[cashAccount.currency, cashAccount.balance] as const];
+            {(() => {
+              const balances = systemCashBox.balances || {};
+              const displayBalances = Object.entries(balances).filter(([_, val]) => val !== 0);
               
-              return (
-                <View key={cashAccount.id} style={styles.cashBoxItem}>
+              return displayBalances.length > 0 ? displayBalances.map(([curr, bal]) => (
+                <View key={curr} style={styles.cashBoxItem}>
                   <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                    {cashAccount.name}
+                    {curr}
                   </ThemedText>
-                  <View style={{ alignItems: "flex-end" }}>
-                    {displayBalances.length > 0 ? displayBalances.map(([curr, bal]) => (
-                      <ThemedText 
-                        key={curr}
-                        type="body" 
-                        style={{ 
-                          fontWeight: "600", 
-                          color: (bal as number) >= 0 ? theme.success : theme.error 
-                        }}
-                      >
-                        {formatCurrency(Math.abs(bal as number), curr as string)}
-                      </ThemedText>
-                    )) : (
-                      <ThemedText type="body" style={{ fontWeight: "600", color: theme.success }}>
-                        {formatCurrency(0, cashAccount.currency)}
-                      </ThemedText>
-                    )}
-                  </View>
+                  <ThemedText 
+                    type="body" 
+                    style={{ 
+                      fontWeight: "600", 
+                      color: bal >= 0 ? theme.success : theme.error 
+                    }}
+                  >
+                    {formatCurrency(Math.abs(bal), curr)}
+                  </ThemedText>
+                </View>
+              )) : (
+                <View style={styles.cashBoxItem}>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                    لا يوجد رصيد
+                  </ThemedText>
+                  <ThemedText type="body" style={{ fontWeight: "600", color: theme.success }}>
+                    {formatCurrency(0, "USD")}
+                  </ThemedText>
                 </View>
               );
-            })}
+            })()}
           </View>
         </View>
       ) : null}

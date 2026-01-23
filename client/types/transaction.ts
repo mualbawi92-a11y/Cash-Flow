@@ -97,6 +97,7 @@ export const SYSTEM_ACCOUNTS = [
   { id: "sys_commission_paid", name: "عمولات مدفوعة", type: "system", systemType: "commission_paid" },
   { id: "sys_exchange_diff", name: "فروقات صرف العملات", type: "system", systemType: "exchange_diff" },
   { id: "sys_currency_trading", name: "بيع و شراء العملات", type: "system", systemType: "currency_trading" },
+  { id: "sys_cash_box", name: "الصندوق الرئيسي", type: "system", systemType: "cash_box" },
 ];
 
 export const COMMISSION_TYPES = [
@@ -144,6 +145,8 @@ export function getAccountTypeName(type: string, systemType?: string): string {
       case "commission_earned": return "عمولات محققة";
       case "commission_paid": return "عمولات مدفوعة";
       case "exchange_diff": return "فروقات صرف";
+      case "cash_box": return "الصندوق الرئيسي";
+      case "currency_trading": return "بيع وشراء العملات";
       default: return "حساب نظام";
     }
   }

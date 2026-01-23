@@ -38,11 +38,9 @@ export default function CurrencyExchangeScreen() {
   const [clientAccount, setClientAccount] = useState<Account | null>(null);
   const [cashBoxAccount, setCashBoxAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [cashAccounts, setCashAccounts] = useState<Account[]>([]);
   const [notes, setNotes] = useState(editTransaction?.notes || "");
   const [loading, setLoading] = useState(false);
   const [accountModalVisible, setAccountModalVisible] = useState(false);
-  const [cashBoxModalVisible, setCashBoxModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
 
   const isEditing = !!editTransaction;
@@ -62,10 +60,11 @@ export default function CurrencyExchangeScreen() {
   const loadAccounts = async () => {
     const accts = await getAccounts();
     setAccounts(accts.filter((a) => a.type !== "system"));
-    const cashBoxes = accts.filter((a) => a.type === "cash");
-    setCashAccounts(cashBoxes);
-    if (cashBoxes.length > 0 && !cashBoxAccount) {
-      setCashBoxAccount(cashBoxes[0]);
+    
+    // استخدام الصندوق الأساسي من حسابات النظام
+    const systemCashBox = await getSystemAccount("cash_box");
+    if (systemCashBox) {
+      setCashBoxAccount(systemCashBox);
     }
   };
 
@@ -250,43 +249,6 @@ export default function CurrencyExchangeScreen() {
     );
   };
 
-  const renderCashBoxModal = () => {
-    return (
-      <Modal visible={cashBoxModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setCashBoxModalVisible(false)}>
-        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
-          <View style={styles.modalHeader}>
-            <ThemedText type="h3">اختر الصندوق</ThemedText>
-            <Pressable onPress={() => setCashBoxModalVisible(false)}>
-              <Feather name="x" size={24} color={theme.text} />
-            </Pressable>
-          </View>
-          <FlatList
-            data={cashAccounts}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
-            ListEmptyComponent={<View style={styles.emptyAccounts}><ThemedText type="body" style={{ color: theme.textSecondary }}>لا توجد صناديق</ThemedText></View>}
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setCashBoxAccount(item);
-                  setCashBoxModalVisible(false);
-                }}
-                style={[styles.accountItem, { backgroundColor: cashBoxAccount?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: cashBoxAccount?.id === item.id ? theme.primary : theme.border }]}
-              >
-                <View style={styles.accountItemContent}>
-                  <View>
-                    <ThemedText type="h4">{item.name}</ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>صندوق</ThemedText>
-                  </View>
-                </View>
-              </Pressable>
-            )}
-          />
-        </View>
-      </Modal>
-    );
-  };
 
   return (
     <KeyboardAwareScrollViewCompat
@@ -396,25 +358,17 @@ export default function CurrencyExchangeScreen() {
       ) : (
         <View style={styles.inputSection}>
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-            الصندوق *
+            الصندوق
           </ThemedText>
-          <Pressable
-            onPress={() => setCashBoxModalVisible(true)}
-            style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}
-          >
+          <View style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}>
             <View style={styles.accountSelectorContent}>
               <Feather name="box" size={20} color={theme.success} />
-              {cashBoxAccount ? (
-                <View>
-                  <ThemedText type="body">{cashBoxAccount.name}</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>صندوق</ThemedText>
-                </View>
-              ) : (
-                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الصندوق...</ThemedText>
-              )}
+              <View>
+                <ThemedText type="body">{cashBoxAccount?.name || "الصندوق الرئيسي"}</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>حساب نظام</ThemedText>
+              </View>
             </View>
-            <Feather name="chevron-down" size={20} color={theme.textSecondary} />
-          </Pressable>
+          </View>
         </View>
       )}
 
@@ -498,7 +452,6 @@ export default function CurrencyExchangeScreen() {
       </Button>
 
       {renderAccountModal()}
-      {renderCashBoxModal()}
     </KeyboardAwareScrollViewCompat>
   );
 }
