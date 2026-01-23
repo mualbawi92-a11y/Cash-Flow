@@ -45,7 +45,7 @@ export default function AccountDetailsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [activeCurrencies, setActiveCurrencies] = useState<string[]>([initialAccount.currency]);
   
-  const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
+  const [selectedCurrency, setSelectedCurrency] = useState<string>(initialAccount.currency);
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
   const [showStartPicker, setShowStartPicker] = useState(false);
@@ -62,7 +62,11 @@ export default function AccountDetailsScreen() {
     ]);
     
     if (updatedAccount) setAccount(updatedAccount);
-    setActiveCurrencies(settings.activeCurrencies || [initialAccount.currency]);
+    const currencies = settings.activeCurrencies || [initialAccount.currency];
+    setActiveCurrencies(currencies);
+    if (!currencies.includes(selectedCurrency)) {
+      setSelectedCurrency(currencies[0] || initialAccount.currency);
+    }
     
     const allEntries: { type: 'transaction' | 'commission'; data: Transaction | Commission; date: Date }[] = [];
     
@@ -504,7 +508,7 @@ export default function AccountDetailsScreen() {
   };
 
   const clearFilters = () => {
-    setSelectedCurrency(null);
+    setSelectedCurrency(activeCurrencies[0] || initialAccount.currency);
     setStartDate(null);
     setEndDate(null);
     setSelectedTypes([]);
@@ -566,7 +570,7 @@ export default function AccountDetailsScreen() {
     navigation.navigate("TransactionDetails", { transaction });
   };
 
-  const hasActiveFilters = selectedCurrency || startDate || endDate || selectedTypes.length > 0;
+  const hasActiveFilters = startDate || endDate || selectedTypes.length > 0;
 
   const renderHeader = () => (
     <View>
@@ -622,15 +626,14 @@ export default function AccountDetailsScreen() {
         <ThemedText type="small" style={{ color: theme.textSecondary }}>العملة:</ThemedText>
         <View style={[styles.pickerContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
           <Picker
-            selectedValue={selectedCurrency || "all"}
+            selectedValue={selectedCurrency}
             onValueChange={(value: string) => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setSelectedCurrency(value === "all" ? null : value);
+              setSelectedCurrency(value);
             }}
             style={[styles.picker, { color: theme.text }]}
             dropdownIconColor={theme.text}
           >
-            <Picker.Item label="الكل" value="all" />
             {activeCurrencies.map((currency) => (
               <Picker.Item key={currency} label={`${getCurrencySymbol(currency)} - ${currency}`} value={currency} />
             ))}
@@ -666,11 +669,6 @@ export default function AccountDetailsScreen() {
       {hasActiveFilters ? (
         <View style={styles.activeFiltersRow}>
           <ThemedText type="small" style={{ color: theme.textSecondary }}>الفلاتر النشطة:</ThemedText>
-          {selectedCurrency ? (
-            <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
-              <ThemedText type="small" style={{ color: theme.primary }}>{selectedCurrency}</ThemedText>
-            </View>
-          ) : null}
           {startDate ? (
             <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
               <ThemedText type="small" style={{ color: theme.primary }}>
@@ -796,12 +794,6 @@ export default function AccountDetailsScreen() {
               العملة
             </ThemedText>
             <View style={styles.currencyChips}>
-              <Pressable
-                onPress={() => setSelectedCurrency(null)}
-                style={[styles.currencyChip, { backgroundColor: !selectedCurrency ? theme.primary : theme.backgroundSecondary, borderColor: !selectedCurrency ? theme.primary : theme.border }]}
-              >
-                <ThemedText type="small" style={{ color: !selectedCurrency ? "#FFFFFF" : theme.text }}>الكل</ThemedText>
-              </Pressable>
               {activeCurrencies.map((code) => (
                 <Pressable
                   key={code}
