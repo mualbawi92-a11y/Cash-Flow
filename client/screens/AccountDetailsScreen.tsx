@@ -468,11 +468,11 @@ export default function AccountDetailsScreen() {
                 .map(([currency, bal]) => (
                   <View key={currency} style={[styles.currencyBalanceItem, { backgroundColor: theme.backgroundSecondary }]}>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>{getCurrencySymbol(currency)}</ThemedText>
-                    <ThemedText type="h4" style={{ color: bal >= 0 ? theme.success : theme.error }}>
+                    <ThemedText type="h4" style={{ color: bal <= 0 ? theme.success : theme.error }}>
                       {formatCurrency(Math.abs(bal), currency)}
                     </ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      {bal >= 0 ? "له" : "عليه"}
+                      {bal > 0 ? "عليه" : bal < 0 ? "له" : ""}
                     </ThemedText>
                   </View>
                 ))}
@@ -484,11 +484,11 @@ export default function AccountDetailsScreen() {
             </View>
           ) : (
             <>
-              <ThemedText type="h1" style={{ color: account.balance >= 0 ? theme.success : theme.error }}>
+              <ThemedText type="h1" style={{ color: account.balance <= 0 ? theme.success : theme.error }}>
                 {formatCurrency(Math.abs(account.balance), account.currency)}
               </ThemedText>
               <ThemedText type="body" style={{ color: theme.textSecondary }}>
-                {account.balance >= 0 ? "له" : "عليه"}
+                {account.balance > 0 ? "عليه" : account.balance < 0 ? "له" : ""}
               </ThemedText>
             </>
           )}

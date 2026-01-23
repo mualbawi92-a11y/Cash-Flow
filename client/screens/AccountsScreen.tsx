@@ -91,12 +91,12 @@ function AccountCard({ account, onPress }: AccountCardProps) {
       <View style={styles.accountBalance}>
         <ThemedText
           type="h4"
-          style={{ color: account.balance >= 0 ? theme.success : theme.error }}
+          style={{ color: account.balance <= 0 ? theme.success : theme.error }}
         >
           {formatCurrency(Math.abs(account.balance), account.currency)}
         </ThemedText>
         <ThemedText type="small" style={{ color: theme.textSecondary }}>
-          {account.balance >= 0 ? "له" : "عليه"}
+          {account.balance > 0 ? "عليه" : account.balance < 0 ? "له" : ""}
         </ThemedText>
       </View>
 
