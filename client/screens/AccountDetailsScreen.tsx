@@ -460,14 +460,82 @@ export default function AccountDetailsScreen() {
         </ThemedText>
 
         <View style={styles.balanceSection}>
-          <ThemedText type="body" style={{ color: theme.textSecondary }}>الرصيد الحالي</ThemedText>
-          <ThemedText type="h1" style={{ color: account.balance >= 0 ? theme.success : theme.error }}>
-            {formatCurrency(Math.abs(account.balance), account.currency)}
-          </ThemedText>
-          <ThemedText type="body" style={{ color: theme.textSecondary }}>
-            {account.balance >= 0 ? "له" : "عليه"}
-          </ThemedText>
+          <ThemedText type="body" style={{ color: theme.textSecondary }}>الأرصدة</ThemedText>
+          {account.balances && Object.keys(account.balances).length > 0 ? (
+            <View style={styles.multiCurrencyBalances}>
+              {Object.entries(account.balances)
+                .filter(([_, bal]) => bal !== 0)
+                .map(([currency, bal]) => (
+                  <View key={currency} style={[styles.currencyBalanceItem, { backgroundColor: theme.backgroundSecondary }]}>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{getCurrencySymbol(currency)}</ThemedText>
+                    <ThemedText type="h4" style={{ color: bal >= 0 ? theme.success : theme.error }}>
+                      {formatCurrency(Math.abs(bal), currency)}
+                    </ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                      {bal >= 0 ? "له" : "عليه"}
+                    </ThemedText>
+                  </View>
+                ))}
+              {Object.values(account.balances).every(bal => bal === 0) ? (
+                <ThemedText type="h2" style={{ color: theme.success }}>
+                  {formatCurrency(0, account.currency)}
+                </ThemedText>
+              ) : null}
+            </View>
+          ) : (
+            <>
+              <ThemedText type="h1" style={{ color: account.balance >= 0 ? theme.success : theme.error }}>
+                {formatCurrency(Math.abs(account.balance), account.currency)}
+              </ThemedText>
+              <ThemedText type="body" style={{ color: theme.textSecondary }}>
+                {account.balance >= 0 ? "له" : "عليه"}
+              </ThemedText>
+            </>
+          )}
         </View>
+      </View>
+
+      <View style={[styles.currencyFilterRow, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
+        <ThemedText type="small" style={{ color: theme.textSecondary }}>العملة:</ThemedText>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.currencyChips}>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setSelectedCurrency(null);
+            }}
+            style={[
+              styles.currencyChip,
+              { 
+                backgroundColor: !selectedCurrency ? theme.primary : theme.backgroundSecondary,
+                borderColor: !selectedCurrency ? theme.primary : theme.border,
+              }
+            ]}
+          >
+            <ThemedText type="small" style={{ color: !selectedCurrency ? "#FFFFFF" : theme.text }}>
+              الكل
+            </ThemedText>
+          </Pressable>
+          {activeCurrencies.map((currency) => (
+            <Pressable
+              key={currency}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setSelectedCurrency(currency);
+              }}
+              style={[
+                styles.currencyChip,
+                { 
+                  backgroundColor: selectedCurrency === currency ? theme.primary : theme.backgroundSecondary,
+                  borderColor: selectedCurrency === currency ? theme.primary : theme.border,
+                }
+              ]}
+            >
+              <ThemedText type="small" style={{ color: selectedCurrency === currency ? "#FFFFFF" : theme.text }}>
+                {getCurrencySymbol(currency)}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </ScrollView>
       </View>
 
       <View style={styles.actionRow}>
@@ -752,6 +820,9 @@ const styles = StyleSheet.create({
   accountIcon: { width: 80, height: 80, borderRadius: BorderRadius.xl, alignItems: "center", justifyContent: "center", marginBottom: Spacing.lg },
   accountName: { marginBottom: Spacing.xs },
   balanceSection: { alignItems: "center", marginTop: Spacing.xl, paddingTop: Spacing.xl, borderTopWidth: 1, borderTopColor: "#E0E0E0", width: "100%", gap: Spacing.xs },
+  multiCurrencyBalances: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.sm, marginTop: Spacing.sm },
+  currencyBalanceItem: { alignItems: "center", padding: Spacing.md, borderRadius: BorderRadius.lg, minWidth: 100 },
+  currencyFilterRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
   actionRow: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
   actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg },
   activeFiltersRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md },
