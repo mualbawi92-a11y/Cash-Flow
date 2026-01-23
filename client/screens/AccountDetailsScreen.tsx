@@ -76,14 +76,133 @@ export default function AccountDetailsScreen() {
     allEntries.sort((a, b) => a.date.getTime() - b.date.getTime());
 
     let runningBalance = 0;
-    const entries: StatementEntry[] = allEntries.map((entry) => {
-      let debit = 0;
-      let credit = 0;
-      let description = "";
+    const entries: StatementEntry[] = allEntries.flatMap((entry) => {
+      const results: StatementEntry[] = [];
 
       if (entry.type === 'transaction') {
         const t = entry.data as Transaction;
-        description = getTransactionTypeName(t.type);
+        let debit = 0;
+        let credit = 0;
+        let description = getTransactionTypeName(t.type);
+
+        if (t.type === "currency_exchange") {
+          const isSell = t.notes?.includes("بيع");
+          const isBuy = t.notes?.includes("شراء");
+          const isClientAccount = t.accountId === initialAccount.id;
+          const isTradingAccount = t.toAccountId === initialAccount.id;
+          
+          if (isClientAccount) {
+            if (isSell) {
+              credit = t.amount;
+              description = `صرف عملات - بيع ${t.currency}`;
+            } else if (isBuy) {
+              debit = t.amount;
+              description = `صرف عملات - شراء ${t.currency}`;
+            }
+            
+            runningBalance = runningBalance - debit + credit;
+            
+            results.push({
+              id: t.id + "-foreign",
+              date: new Date(t.createdAt).toLocaleDateString("en-GB", {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+              }),
+              description,
+              debit,
+              credit,
+              balance: runningBalance,
+              transaction: { ...t, currency: t.currency },
+            });
+            
+            if (t.toAmount && t.toAmount > 0) {
+              let iqd_debit = 0;
+              let iqd_credit = 0;
+              let iqd_description = "";
+              
+              if (isSell) {
+                iqd_debit = t.toAmount;
+                iqd_description = `صرف عملات - مقابل بيع ${t.currency} (${t.toCurrency})`;
+              } else if (isBuy) {
+                iqd_credit = t.toAmount;
+                iqd_description = `صرف عملات - مقابل شراء ${t.currency} (${t.toCurrency})`;
+              }
+              
+              runningBalance = runningBalance - iqd_debit + iqd_credit;
+              
+              results.push({
+                id: t.id + "-iqd",
+                date: new Date(t.createdAt).toLocaleDateString("en-GB", {
+                  year: "numeric",
+                  month: "2-digit",
+                  day: "2-digit",
+                }),
+                description: iqd_description,
+                debit: iqd_debit,
+                credit: iqd_credit,
+                balance: runningBalance,
+                transaction: { ...t, currency: t.toCurrency || "IQD", amount: t.toAmount },
+              });
+            }
+          } else if (isTradingAccount) {
+            if (isSell) {
+              debit = t.amount;
+              description = `صرف عملات - بيع ${t.currency}`;
+            } else if (isBuy) {
+              credit = t.amount;
+              description = `صرف عملات - شراء ${t.currency}`;
+            }
+            
+            runningBalance = runningBalance - debit + credit;
+            
+            results.push({
+              id: t.id + "-foreign",
+              date: new Date(t.createdAt).toLocaleDateString("en-GB", {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+              }),
+              description,
+              debit,
+              credit,
+              balance: runningBalance,
+              transaction: { ...t, currency: t.currency },
+            });
+            
+            if (t.toAmount && t.toAmount > 0) {
+              let iqd_debit = 0;
+              let iqd_credit = 0;
+              let iqd_description = "";
+              
+              if (isSell) {
+                iqd_credit = t.toAmount;
+                iqd_description = `صرف عملات - مقابل بيع ${t.currency} (${t.toCurrency})`;
+              } else if (isBuy) {
+                iqd_debit = t.toAmount;
+                iqd_description = `صرف عملات - مقابل شراء ${t.currency} (${t.toCurrency})`;
+              }
+              
+              runningBalance = runningBalance - iqd_debit + iqd_credit;
+              
+              results.push({
+                id: t.id + "-iqd",
+                date: new Date(t.createdAt).toLocaleDateString("en-GB", {
+                  year: "numeric",
+                  month: "2-digit",
+                  day: "2-digit",
+                }),
+                description: iqd_description,
+                debit: iqd_debit,
+                credit: iqd_credit,
+                balance: runningBalance,
+                transaction: { ...t, currency: t.toCurrency || "IQD", amount: t.toAmount },
+              });
+            }
+          }
+          
+          return results;
+        }
 
         if (t.type === "receipt") {
           if (t.accountId === initialAccount.id) {
@@ -115,7 +234,7 @@ export default function AccountDetailsScreen() {
 
         runningBalance = runningBalance - debit + credit;
 
-        return {
+        return [{
           id: t.id,
           date: new Date(t.createdAt).toLocaleDateString("en-GB", {
             year: "numeric",
@@ -127,9 +246,12 @@ export default function AccountDetailsScreen() {
           credit,
           balance: runningBalance,
           transaction: t,
-        };
+        }];
       } else {
         const c = entry.data as Commission;
+        let debit = 0;
+        let credit = 0;
+        let description = "";
         
         if (c.accountId === initialAccount.id) {
           if (c.type === "earned") {
@@ -147,7 +269,7 @@ export default function AccountDetailsScreen() {
 
         runningBalance = runningBalance - debit + credit;
 
-        return {
+        return [{
           id: c.id,
           date: new Date(c.createdAt).toLocaleDateString("en-GB", {
             year: "numeric",
@@ -159,7 +281,7 @@ export default function AccountDetailsScreen() {
           credit,
           balance: runningBalance,
           commission: c,
-        };
+        }];
       }
     });
 
