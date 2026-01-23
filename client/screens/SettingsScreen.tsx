@@ -733,8 +733,12 @@ export default function SettingsScreen() {
                       onPress: async () => {
                         try {
                           await AsyncStorage.clear();
-                          Alert.alert("تم", "تم حذف جميع البيانات. أعد تشغيل التطبيق.");
+                          const { initializeSystemAccounts } = await import("@/lib/storage");
+                          await initializeSystemAccounts();
+                          Alert.alert("تم", "تم حذف جميع البيانات وإعادة إنشاء الحسابات الأساسية.");
                           setShowBackupModal(false);
+                          loadSettings();
+                          loadAccounts();
                         } catch (error) {
                           Alert.alert("خطأ", "فشل حذف البيانات");
                         }
