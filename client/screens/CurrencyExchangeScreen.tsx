@@ -144,6 +144,8 @@ export default function CurrencyExchangeScreen() {
     if (exchangeType === "sell") {
       // بيع عملة للعميل: نسلم دولار ونستلم دينار
       if (paymentMode === "deferred" && clientAccount && currencyTradingAccount) {
+        console.log("=== DEFERRED SELL - NO CASH BOX ===");
+        console.log("Updating ONLY: clientAccount.id=", clientAccount.id, "currencyTradingAccount.id=", currencyTradingAccount.id);
         // حساب التداول: سالب دولار (سلمنا دولار)
         await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, -foreignAmount);
         // حساب العميل: موجب دولار (استلم دولار - له علينا)
@@ -152,7 +154,9 @@ export default function CurrencyExchangeScreen() {
         await updateAccountCurrencyBalance(clientAccount.id, LOCAL_CURRENCY, -iqdAmount);
         // حساب التداول: موجب دينار (لنا دينار)
         await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, iqdAmount);
+        console.log("=== DEFERRED SELL COMPLETE ===");
       } else if (paymentMode === "cash" && cashBoxAccount && currencyTradingAccount) {
+        console.log("=== CASH SELL - UPDATING CASH BOX ===");
         // الصندوق: سالب دولار (خرج دولار)
         await updateAccountCurrencyBalance(cashBoxAccount.id, foreignCurrency, -foreignAmount);
         // حساب التداول: سالب دولار (سلمنا دولار)

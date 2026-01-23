@@ -720,6 +720,43 @@ export default function SettingsScreen() {
               <Feather name="chevron-left" size={20} color={theme.textSecondary} />
             </Pressable>
 
+            <Pressable
+              onPress={() => {
+                Alert.alert(
+                  "حذف جميع البيانات",
+                  "هل أنت متأكد من حذف جميع البيانات؟ سيتم حذف كل الحسابات والمعاملات والإعدادات. هذا الإجراء لا يمكن التراجع عنه!",
+                  [
+                    { text: "إلغاء", style: "cancel" },
+                    {
+                      text: "حذف الكل",
+                      style: "destructive",
+                      onPress: async () => {
+                        try {
+                          await AsyncStorage.clear();
+                          Alert.alert("تم", "تم حذف جميع البيانات. أعد تشغيل التطبيق.");
+                          setShowBackupModal(false);
+                        } catch (error) {
+                          Alert.alert("خطأ", "فشل حذف البيانات");
+                        }
+                      },
+                    },
+                  ]
+                );
+              }}
+              style={[styles.backupOption, { backgroundColor: theme.error + "10", borderColor: theme.error }]}
+            >
+              <View style={[styles.iconCircle, { backgroundColor: theme.error + "15" }]}>
+                <Feather name="trash-2" size={24} color={theme.error} />
+              </View>
+              <View style={styles.backupOptionText}>
+                <ThemedText type="body" style={{ fontWeight: "600", color: theme.error }}>حذف جميع البيانات</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                  مسح كل البيانات والبدء من جديد
+                </ThemedText>
+              </View>
+              <Feather name="chevron-left" size={20} color={theme.error} />
+            </Pressable>
+
             <View style={[styles.backupOption, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, opacity: 0.6 }]}>
               <View style={[styles.iconCircle, { backgroundColor: theme.textSecondary + "15" }]}>
                 <Feather name="cloud" size={24} color={theme.textSecondary} />
