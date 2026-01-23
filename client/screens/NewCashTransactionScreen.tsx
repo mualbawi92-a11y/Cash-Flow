@@ -12,7 +12,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, getAccountTypeName } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountBalance, getSystemAccount, getAccountById } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getSystemAccount, getAccountById } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -60,8 +60,9 @@ export default function NewCashTransactionScreen() {
     
     if (type === "payment" && cashBox) {
       const currentCashBox = await getAccountById(cashBox.id);
-      if (currentCashBox && currentCashBox.balance < amountValue) {
-        Alert.alert("خطأ", `رصيد الصندوق غير كافي. الرصيد الحالي: ${currentCashBox.balance}`);
+      const currencyBalance = currentCashBox?.balances?.[currency] || 0;
+      if (currencyBalance < amountValue) {
+        Alert.alert("خطأ", `رصيد الصندوق غير كافي بعملة ${currency}. الرصيد الحالي: ${currencyBalance}`);
         return;
       }
     }
@@ -86,11 +87,13 @@ export default function NewCashTransactionScreen() {
     await saveTransaction(transaction);
     
     if (type === "receipt") {
-      await updateAccountBalance(selectedAccount.id, amountValue);
-      if (cashBox) await updateAccountBalance(cashBox.id, amountValue);
+      // قبض: العميل يدفع لنا - نخصم من حسابه ونضيف للصندوق
+      await updateAccountCurrencyBalance(selectedAccount.id, currency, -amountValue);
+      if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, amountValue);
     } else {
-      await updateAccountBalance(selectedAccount.id, -amountValue);
-      if (cashBox) await updateAccountBalance(cashBox.id, -amountValue);
+      // صرف: نحن ندفع للعميل - نخصم من الصندوق ونضيف لحسابه
+      await updateAccountCurrencyBalance(selectedAccount.id, currency, amountValue);
+      if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, -amountValue);
     }
     
     setLoading(false);
