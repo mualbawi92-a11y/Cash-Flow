@@ -341,8 +341,29 @@ export default function AccountDetailsScreen() {
       });
     }
     
-    return filtered;
+    // Recalculate running balance for the selected currency only
+    // Reverse to process oldest first, then reverse back
+    const chronological = [...filtered].reverse();
+    let runningBal = 0;
+    const recalculated = chronological.map(s => {
+      runningBal = runningBal - s.debit + s.credit;
+      return { ...s, balance: runningBal };
+    });
+    
+    return recalculated.reverse();
   }, [allStatements, selectedCurrency, startDate, endDate, selectedTypes]);
+
+  // Get the current balance for the selected currency
+  const selectedCurrencyBalance = useMemo(() => {
+    if (filteredStatements.length > 0) {
+      return filteredStatements[0].balance; // First item is most recent due to reverse
+    }
+    // Fallback to account.balances if no statements
+    if (account.balances && account.balances[selectedCurrency] !== undefined) {
+      return account.balances[selectedCurrency];
+    }
+    return 0;
+  }, [filteredStatements, account.balances, selectedCurrency]);
 
   const generatePDF = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -605,17 +626,17 @@ export default function AccountDetailsScreen() {
                 ))}
               {Object.values(account.balances).every(bal => bal === 0) ? (
                 <ThemedText type="h2" style={{ color: theme.success }}>
-                  {formatCurrency(0, account.currency)}
+                  {formatCurrency(0, selectedCurrency)}
                 </ThemedText>
               ) : null}
             </View>
           ) : (
             <>
-              <ThemedText type="h1" style={{ color: account.balance <= 0 ? theme.success : theme.error }}>
-                {formatCurrency(Math.abs(account.balance), account.currency)}
+              <ThemedText type="h1" style={{ color: selectedCurrencyBalance <= 0 ? theme.success : theme.error }}>
+                {formatCurrency(Math.abs(selectedCurrencyBalance), selectedCurrency)}
               </ThemedText>
               <ThemedText type="body" style={{ color: theme.textSecondary }}>
-                {account.balance > 0 ? "عليه" : account.balance < 0 ? "له" : ""}
+                {selectedCurrencyBalance > 0 ? "عليه" : selectedCurrencyBalance < 0 ? "له" : ""}
               </ThemedText>
             </>
           )}
