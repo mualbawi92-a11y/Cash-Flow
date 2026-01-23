@@ -11,8 +11,8 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { Transaction, Account, getAccountTypeName, formatCurrency, getExchangeRate } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountBalance, getSystemAccount } from "@/lib/storage";
+import { Transaction, Account, getAccountTypeName, formatCurrency, getCurrencySymbol } from "@/types/transaction";
+import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -31,11 +31,10 @@ export default function CurrencyExchangeScreen() {
   const editTransaction = route.params?.transaction;
 
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
-  const [exchangeType, setExchangeType] = useState<ExchangeType>("buy");
+  const [exchangeType, setExchangeType] = useState<ExchangeType>("sell");
+  const [foreignCurrency, setForeignCurrency] = useState("USD");
   const [amount, setAmount] = useState(editTransaction?.amount?.toString() || "");
-  const [fromCurrency, setFromCurrency] = useState(editTransaction?.currency || "USD");
-  const [toCurrency, setToCurrency] = useState(editTransaction?.toCurrency || "IQD");
-  const [exchangeRate, setExchangeRate] = useState(editTransaction?.exchangeRate?.toString() || "");
+  const [exchangeRate, setExchangeRate] = useState("");
   const [clientAccount, setClientAccount] = useState<Account | null>(null);
   const [cashBoxAccount, setCashBoxAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -47,6 +46,7 @@ export default function CurrencyExchangeScreen() {
   const [accountSearch, setAccountSearch] = useState("");
 
   const isEditing = !!editTransaction;
+  const LOCAL_CURRENCY = "IQD";
 
   useEffect(() => {
     loadAccounts();
@@ -59,13 +59,6 @@ export default function CurrencyExchangeScreen() {
     }
   }, [editTransaction, accounts]);
 
-  useEffect(() => {
-    if (!editTransaction && fromCurrency && toCurrency && fromCurrency !== toCurrency) {
-      const rate = getExchangeRate(fromCurrency, toCurrency);
-      setExchangeRate(rate.toString());
-    }
-  }, [fromCurrency, toCurrency]);
-
   const loadAccounts = async () => {
     const accts = await getAccounts();
     setAccounts(accts.filter((a) => a.type !== "system"));
@@ -76,7 +69,7 @@ export default function CurrencyExchangeScreen() {
     }
   };
 
-  const calculatedAmount = () => {
+  const calculatedIQDAmount = () => {
     const amountVal = parseFloat(amount) || 0;
     const rateVal = parseFloat(exchangeRate) || 0;
     return amountVal * rateVal;
@@ -84,7 +77,7 @@ export default function CurrencyExchangeScreen() {
 
   const handleSubmit = async () => {
     if (!amount || parseFloat(amount) <= 0) {
-      Alert.alert("خطأ", "الرجاء إدخال مبلغ صحيح");
+      Alert.alert("خطأ", "الرجاء إدخال كمية صحيحة");
       return;
     }
 
@@ -99,23 +92,17 @@ export default function CurrencyExchangeScreen() {
     }
 
     if (!exchangeRate || parseFloat(exchangeRate) <= 0) {
-      Alert.alert("خطأ", "الرجاء إدخال سعر الصرف");
-      return;
-    }
-
-    if (fromCurrency === toCurrency) {
-      Alert.alert("خطأ", "يجب اختيار عملتين مختلفتين");
+      Alert.alert("خطأ", "الرجاء إدخال سعر الصرف بالدينار");
       return;
     }
 
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-    const amountValue = parseFloat(amount);
+    const foreignAmount = parseFloat(amount);
     const rateValue = parseFloat(exchangeRate);
-    const toAmountValue = amountValue * rateValue;
+    const iqdAmount = foreignAmount * rateValue;
 
-    const exchangeDiffAccount = await getSystemAccount("exchange_diff");
     const currencyTradingAccount = await getSystemAccount("currency_trading");
 
     if (isEditing && editTransaction) {
@@ -127,52 +114,51 @@ export default function CurrencyExchangeScreen() {
     const transactionId = generateId();
     const targetAccount = paymentMode === "cash" ? cashBoxAccount : clientAccount;
 
+    const operationLabel = exchangeType === "sell" ? "بيع" : "شراء";
+    const modeLabel = paymentMode === "cash" ? "نقدي" : "آجل";
+
     const transaction: Transaction = {
       id: transactionId,
       type: "currency_exchange",
-      amount: amountValue,
-      currency: fromCurrency,
-      toCurrency,
-      toAmount: toAmountValue,
+      amount: foreignAmount,
+      currency: foreignCurrency,
+      toCurrency: LOCAL_CURRENCY,
+      toAmount: iqdAmount,
       exchangeRate: rateValue,
       accountId: targetAccount?.id,
       accountName: targetAccount?.name,
-      toAccountId: paymentMode === "deferred" ? currencyTradingAccount?.id : exchangeDiffAccount?.id,
-      toAccountName: paymentMode === "deferred" ? currencyTradingAccount?.name : exchangeDiffAccount?.name,
-      notes: `${paymentMode === "cash" ? "نقدي" : "آجل"} - ${exchangeType === "buy" ? "شراء" : "بيع"} ${notes ? " - " + notes.trim() : ""}`,
+      toAccountId: currencyTradingAccount?.id,
+      toAccountName: currencyTradingAccount?.name,
+      notes: `${operationLabel} ${foreignCurrency} - ${modeLabel}${notes ? " - " + notes.trim() : ""}`,
       status: "completed",
       createdAt: new Date().toISOString(),
     };
 
     await saveTransaction(transaction);
 
-    if (paymentMode === "deferred" && clientAccount) {
-      if (exchangeType === "buy") {
-        await updateAccountBalance(clientAccount.id, -amountValue);
-      } else {
-        await updateAccountBalance(clientAccount.id, amountValue);
+    if (exchangeType === "sell") {
+      if (paymentMode === "deferred" && clientAccount && currencyTradingAccount) {
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, foreignAmount);
+        await updateAccountCurrencyBalance(clientAccount.id, foreignCurrency, -foreignAmount);
+        await updateAccountCurrencyBalance(clientAccount.id, LOCAL_CURRENCY, iqdAmount);
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, -iqdAmount);
+      } else if (paymentMode === "cash" && cashBoxAccount && currencyTradingAccount) {
+        await updateAccountCurrencyBalance(cashBoxAccount.id, foreignCurrency, -foreignAmount);
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, foreignAmount);
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, -iqdAmount);
+        await updateAccountCurrencyBalance(cashBoxAccount.id, LOCAL_CURRENCY, iqdAmount);
       }
-      if (currencyTradingAccount) {
-        if (exchangeType === "buy") {
-          await updateAccountBalance(currencyTradingAccount.id, amountValue);
-        } else {
-          await updateAccountBalance(currencyTradingAccount.id, -amountValue);
-        }
-      }
-    } else if (paymentMode === "cash" && cashBoxAccount) {
-      if (exchangeType === "buy") {
-        await updateAccountBalance(cashBoxAccount.id, -amountValue);
-      } else {
-        await updateAccountBalance(cashBoxAccount.id, amountValue);
-      }
-    }
-
-    if (exchangeDiffAccount) {
-      const marketRate = getExchangeRate(fromCurrency, toCurrency);
-      const marketValue = amountValue * marketRate;
-      const diff = toAmountValue - marketValue;
-      if (diff !== 0) {
-        await updateAccountBalance(exchangeDiffAccount.id, diff);
+    } else {
+      if (paymentMode === "deferred" && clientAccount && currencyTradingAccount) {
+        await updateAccountCurrencyBalance(clientAccount.id, foreignCurrency, foreignAmount);
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, -foreignAmount);
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, iqdAmount);
+        await updateAccountCurrencyBalance(clientAccount.id, LOCAL_CURRENCY, -iqdAmount);
+      } else if (paymentMode === "cash" && cashBoxAccount && currencyTradingAccount) {
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, -foreignAmount);
+        await updateAccountCurrencyBalance(cashBoxAccount.id, foreignCurrency, foreignAmount);
+        await updateAccountCurrencyBalance(cashBoxAccount.id, LOCAL_CURRENCY, -iqdAmount);
+        await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, iqdAmount);
       }
     }
 
@@ -228,9 +214,6 @@ export default function CurrencyExchangeScreen() {
                     <ThemedText type="h4">{item.name}</ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(item.type)}</ThemedText>
                   </View>
-                  <ThemedText type="body" style={{ color: item.balance >= 0 ? theme.success : theme.error }}>
-                    {formatCurrency(Math.abs(item.balance), item.currency)}
-                  </ThemedText>
                 </View>
               </Pressable>
             )}
@@ -269,9 +252,6 @@ export default function CurrencyExchangeScreen() {
                     <ThemedText type="h4">{item.name}</ThemedText>
                     <ThemedText type="small" style={{ color: theme.textSecondary }}>صندوق</ThemedText>
                   </View>
-                  <ThemedText type="body" style={{ color: item.balance >= 0 ? theme.success : theme.error }}>
-                    {formatCurrency(Math.abs(item.balance), item.currency)}
-                  </ThemedText>
                 </View>
               </Pressable>
             )}
@@ -333,22 +313,6 @@ export default function CurrencyExchangeScreen() {
         <Pressable
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setExchangeType("buy");
-          }}
-          style={[
-            styles.typeButton,
-            { backgroundColor: exchangeType === "buy" ? theme.success : theme.backgroundSecondary },
-          ]}
-        >
-          <Feather name="arrow-down-left" size={20} color={exchangeType === "buy" ? "#FFFFFF" : theme.textSecondary} />
-          <ThemedText type="body" style={{ color: exchangeType === "buy" ? "#FFFFFF" : theme.textSecondary }}>
-            شراء عملة
-          </ThemedText>
-        </Pressable>
-
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             setExchangeType("sell");
           }}
           style={[
@@ -359,6 +323,22 @@ export default function CurrencyExchangeScreen() {
           <Feather name="arrow-up-right" size={20} color={exchangeType === "sell" ? "#FFFFFF" : theme.textSecondary} />
           <ThemedText type="body" style={{ color: exchangeType === "sell" ? "#FFFFFF" : theme.textSecondary }}>
             بيع عملة
+          </ThemedText>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setExchangeType("buy");
+          }}
+          style={[
+            styles.typeButton,
+            { backgroundColor: exchangeType === "buy" ? theme.success : theme.backgroundSecondary },
+          ]}
+        >
+          <Feather name="arrow-down-left" size={20} color={exchangeType === "buy" ? "#FFFFFF" : theme.textSecondary} />
+          <ThemedText type="body" style={{ color: exchangeType === "buy" ? "#FFFFFF" : theme.textSecondary }}>
+            شراء عملة
           </ThemedText>
         </Pressable>
       </View>
@@ -411,26 +391,23 @@ export default function CurrencyExchangeScreen() {
         </View>
       )}
 
-      <View style={styles.currencyRow}>
-        <View style={styles.currencyColumn}>
-          <CurrencyPicker value={fromCurrency} onChange={setFromCurrency} label="من عملة" />
-        </View>
-        <View style={styles.arrowColumn}>
-          <Feather name="arrow-left" size={24} color={theme.primary} />
-        </View>
-        <View style={styles.currencyColumn}>
-          <CurrencyPicker value={toCurrency} onChange={setToCurrency} label="إلى عملة" />
-        </View>
+      <View style={styles.inputSection}>
+        <CurrencyPicker 
+          value={foreignCurrency} 
+          onChange={setForeignCurrency} 
+          label="العملة الأجنبية"
+          excludeCurrencies={[LOCAL_CURRENCY]}
+        />
       </View>
 
       <View style={styles.amountSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          المبلغ ({fromCurrency})
+          الكمية ({getCurrencySymbol(foreignCurrency)})
         </ThemedText>
         <View style={[styles.amountInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
           <TextInput
             style={[styles.amountText, { color: theme.text }]}
-            placeholder="0.00"
+            placeholder="0"
             placeholderTextColor={theme.textSecondary}
             keyboardType="decimal-pad"
             value={amount}
@@ -442,11 +419,11 @@ export default function CurrencyExchangeScreen() {
 
       <View style={styles.inputSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          سعر الصرف
+          سعر الصرف (دينار عراقي)
         </ThemedText>
         <TextInput
           style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-          placeholder="0.00"
+          placeholder="مثال: 1300"
           placeholderTextColor={theme.textSecondary}
           value={exchangeRate}
           onChangeText={setExchangeRate}
@@ -456,9 +433,19 @@ export default function CurrencyExchangeScreen() {
       </View>
 
       <View style={[styles.resultCard, { backgroundColor: theme.success + "15", borderColor: theme.success }]}>
-        <ThemedText type="body" style={{ color: theme.textSecondary }}>المبلغ المحول ({toCurrency})</ThemedText>
+        <ThemedText type="body" style={{ color: theme.textSecondary }}>الإجمالي بالدينار العراقي</ThemedText>
         <ThemedText type="h2" style={{ color: theme.success }}>
-          {formatCurrency(calculatedAmount(), toCurrency)}
+          {formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}
+        </ThemedText>
+      </View>
+
+      <View style={[styles.summaryCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+        <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>ملخص العملية:</ThemedText>
+        <ThemedText type="body" style={{ color: theme.text }}>
+          {exchangeType === "sell" 
+            ? `تسليم ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} واستلام ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
+            : `استلام ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} وتسليم ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
+          }
         </ThemedText>
       </View>
 
@@ -498,15 +485,13 @@ const styles = StyleSheet.create({
   typeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
   inputSection: { marginBottom: Spacing.lg },
   label: { marginBottom: Spacing.sm },
-  currencyRow: { flexDirection: "row", alignItems: "center", marginBottom: Spacing.lg },
-  currencyColumn: { flex: 1 },
-  arrowColumn: { paddingHorizontal: Spacing.md, paddingTop: Spacing.xl },
   amountSection: { marginBottom: Spacing.lg },
   amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg },
   amountText: { fontSize: 32, fontWeight: "700" },
   textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg, fontSize: 16 },
-  notesInput: { minHeight: 100 },
+  notesInput: { minHeight: 80 },
   resultCard: { padding: Spacing.xl, borderRadius: BorderRadius.lg, borderWidth: 1, alignItems: "center", marginBottom: Spacing.lg, gap: Spacing.sm },
+  summaryCard: { padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.lg },
   accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
   accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   submitButton: { marginTop: Spacing.lg },

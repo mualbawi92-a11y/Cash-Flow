@@ -28,6 +28,10 @@ export interface Transaction {
   updatedAt?: string;
 }
 
+export interface CurrencyBalance {
+  [currency: string]: number;
+}
+
 export interface Account {
   id: string;
   name: string;
@@ -36,6 +40,7 @@ export interface Account {
   currency: string;
   currencies?: string[];
   balance: number;
+  balances?: CurrencyBalance;
   address?: string;
   phone?: string;
   isLocked?: boolean;

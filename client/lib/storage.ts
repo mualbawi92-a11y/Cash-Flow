@@ -212,6 +212,28 @@ export async function updateAccountBalance(id: string, amountChange: number): Pr
   }
 }
 
+export async function updateAccountCurrencyBalance(id: string, currency: string, amountChange: number): Promise<void> {
+  const accounts = await getAccounts();
+  const index = accounts.findIndex((a) => a.id === id);
+  if (index !== -1) {
+    if (!accounts[index].balances) {
+      accounts[index].balances = {};
+    }
+    const currentBalance = accounts[index].balances![currency] || 0;
+    accounts[index].balances![currency] = currentBalance + amountChange;
+    await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  }
+}
+
+export async function getAccountCurrencyBalance(id: string, currency: string): Promise<number> {
+  const accounts = await getAccounts();
+  const account = accounts.find((a) => a.id === id);
+  if (account && account.balances) {
+    return account.balances[currency] || 0;
+  }
+  return 0;
+}
+
 export async function deleteAccount(id: string): Promise<void> {
   const accounts = await getAccounts();
   const filtered = accounts.filter((a) => a.id !== id);

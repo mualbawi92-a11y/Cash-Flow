@@ -21,9 +21,10 @@ interface CurrencyPickerProps {
   value: string;
   onChange: (currency: string) => void;
   label: string;
+  excludeCurrencies?: string[];
 }
 
-export function CurrencyPicker({ value, onChange, label }: CurrencyPickerProps) {
+export function CurrencyPicker({ value, onChange, label, excludeCurrencies = [] }: CurrencyPickerProps) {
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
@@ -35,7 +36,7 @@ export function CurrencyPicker({ value, onChange, label }: CurrencyPickerProps) 
     });
   }, [modalVisible]);
 
-  const filteredCurrencies = CURRENCIES.filter((c) => activeCurrencies.includes(c.code));
+  const filteredCurrencies = CURRENCIES.filter((c) => activeCurrencies.includes(c.code) && !excludeCurrencies.includes(c.code));
   const selectedCurrency = CURRENCIES.find((c) => c.code === value);
 
   const handleSelect = (code: string) => {
