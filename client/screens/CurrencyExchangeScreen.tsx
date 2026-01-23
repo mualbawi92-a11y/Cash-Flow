@@ -76,6 +76,11 @@ export default function CurrencyExchangeScreen() {
   };
 
   const handleSubmit = async () => {
+    // منع الضغط المزدوج
+    if (loading) {
+      return;
+    }
+
     if (!amount || parseFloat(amount) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال كمية صحيحة");
       return;

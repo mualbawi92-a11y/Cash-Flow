@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, TextInput, ActivityIndicator, Pressable, Alert } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, TextInput, ActivityIndicator, Pressable, Alert, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -193,7 +193,7 @@ export default function AccountsScreen() {
             dropdownIconColor={theme.text}
           >
             {activeCurrencies.map((currency) => (
-              <Picker.Item key={currency} label={`${getCurrencySymbol(currency)} - ${currency}`} value={currency} color="#FFFFFF" />
+              <Picker.Item key={currency} label={`${getCurrencySymbol(currency)} - ${currency}`} value={currency} color={Platform.OS === "ios" ? "#000000" : "#FFFFFF"} />
             ))}
           </Picker>
         </View>
