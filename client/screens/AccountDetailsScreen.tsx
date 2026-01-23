@@ -656,7 +656,7 @@ export default function AccountDetailsScreen() {
             dropdownIconColor={theme.text}
           >
             {activeCurrencies.map((currency) => (
-              <Picker.Item key={currency} label={`${getCurrencySymbol(currency)} - ${currency}`} value={currency} />
+              <Picker.Item key={currency} label={`${getCurrencySymbol(currency)} - ${currency}`} value={currency} color="#000000" />
             ))}
           </Picker>
         </View>
