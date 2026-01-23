@@ -6,6 +6,7 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
+import { Picker } from "@react-native-picker/picker";
 import * as Haptics from "expo-haptics";
 import Animated, {
   useAnimatedStyle,
@@ -15,8 +16,8 @@ import Animated, {
 
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
-import { Account, formatCurrency, getAccountTypeName } from "@/types/transaction";
-import { getAccounts } from "@/lib/storage";
+import { Account, formatCurrency, getAccountTypeName, getCurrencySymbol } from "@/types/transaction";
+import { getAccounts, getSettings } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -28,9 +29,10 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 interface AccountCardProps {
   account: Account;
   onPress: () => void;
+  selectedCurrency: string;
 }
 
-function AccountCard({ account, onPress }: AccountCardProps) {
+function AccountCard({ account, onPress, selectedCurrency }: AccountCardProps) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
 
@@ -89,15 +91,22 @@ function AccountCard({ account, onPress }: AccountCardProps) {
       </View>
 
       <View style={styles.accountBalance}>
-        <ThemedText
-          type="h4"
-          style={{ color: account.balance <= 0 ? theme.success : theme.error }}
-        >
-          {formatCurrency(Math.abs(account.balance), account.currency)}
-        </ThemedText>
-        <ThemedText type="small" style={{ color: theme.textSecondary }}>
-          {account.balance > 0 ? "عليه" : account.balance < 0 ? "له" : ""}
-        </ThemedText>
+        {(() => {
+          const bal = account.balances?.[selectedCurrency] ?? (account.currency === selectedCurrency ? account.balance : 0);
+          return (
+            <>
+              <ThemedText
+                type="h4"
+                style={{ color: bal <= 0 ? theme.success : theme.error }}
+              >
+                {Math.abs(bal).toLocaleString()}
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                {bal > 0 ? "عليه" : bal < 0 ? "له" : ""}
+              </ThemedText>
+            </>
+          );
+        })()}
       </View>
 
       <Feather name="chevron-left" size={20} color={theme.textSecondary} />
@@ -116,12 +125,19 @@ export default function AccountsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeCurrencies, setActiveCurrencies] = useState<string[]>(["USD"]);
+  const [selectedCurrency, setSelectedCurrency] = useState<string>("USD");
 
   const loadData = useCallback(async () => {
-    const accts = await getAccounts();
+    const [accts, settings] = await Promise.all([getAccounts(), getSettings()]);
     setAccounts(accts);
+    const currencies = settings.activeCurrencies || ["USD"];
+    setActiveCurrencies(currencies);
+    if (!currencies.includes(selectedCurrency)) {
+      setSelectedCurrency(currencies[0] || "USD");
+    }
     setLoading(false);
-  }, []);
+  }, [selectedCurrency]);
 
   useFocusEffect(
     useCallback(() => {
@@ -144,23 +160,44 @@ export default function AccountsScreen() {
   };
 
   const renderHeader = () => (
-    <View
-      style={[
-        styles.searchContainer,
-        {
-          backgroundColor: theme.backgroundSecondary,
-          borderColor: theme.border,
-        },
-      ]}
-    >
-      <Feather name="search" size={20} color={theme.textSecondary} />
-      <TextInput
-        style={[styles.searchInput, { color: theme.text }]}
-        placeholder="بحث عن حساب..."
-        placeholderTextColor={theme.textSecondary}
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-      />
+    <View>
+      <View
+        style={[
+          styles.searchContainer,
+          {
+            backgroundColor: theme.backgroundSecondary,
+            borderColor: theme.border,
+          },
+        ]}
+      >
+        <Feather name="search" size={20} color={theme.textSecondary} />
+        <TextInput
+          style={[styles.searchInput, { color: theme.text }]}
+          placeholder="بحث عن حساب..."
+          placeholderTextColor={theme.textSecondary}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
+      </View>
+
+      <View style={[styles.currencyFilterRow, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
+        <ThemedText type="small" style={{ color: theme.textSecondary }}>العملة:</ThemedText>
+        <View style={[styles.pickerContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+          <Picker
+            selectedValue={selectedCurrency}
+            onValueChange={(value: string) => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setSelectedCurrency(value);
+            }}
+            style={[styles.picker, { color: theme.text }]}
+            dropdownIconColor={theme.text}
+          >
+            {activeCurrencies.map((currency) => (
+              <Picker.Item key={currency} label={`${getCurrencySymbol(currency)} - ${currency}`} value={currency} />
+            ))}
+          </Picker>
+        </View>
+      </View>
     </View>
   );
 
@@ -196,7 +233,7 @@ export default function AccountsScreen() {
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={renderEmpty}
         renderItem={({ item }) => (
-          <AccountCard account={item} onPress={() => handleAccountPress(item)} />
+          <AccountCard account={item} onPress={() => handleAccountPress(item)} selectedCurrency={selectedCurrency} />
         )}
         refreshControl={
           <RefreshControl
@@ -260,5 +297,24 @@ const styles = StyleSheet.create({
   accountBalance: {
     alignItems: "flex-end",
     marginLeft: Spacing.md,
+  },
+  currencyFilterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginBottom: Spacing.lg,
+  },
+  pickerContainer: {
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    overflow: "hidden",
+    minWidth: 140,
+  },
+  picker: {
+    height: 44,
   },
 });
