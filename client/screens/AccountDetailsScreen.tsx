@@ -752,19 +752,19 @@ export default function AccountDetailsScreen() {
         type="small" 
         style={[styles.colDebit, { color: item.debit > 0 ? theme.error : theme.textSecondary }]}
       >
-        {item.debit > 0 ? formatCurrency(item.debit, account.currency) : "-"}
+        {item.debit > 0 ? item.debit.toLocaleString() : "-"}
       </ThemedText>
       <ThemedText 
         type="small" 
         style={[styles.colCredit, { color: item.credit > 0 ? theme.success : theme.textSecondary }]}
       >
-        {item.credit > 0 ? formatCurrency(item.credit, account.currency) : "-"}
+        {item.credit > 0 ? item.credit.toLocaleString() : "-"}
       </ThemedText>
       <ThemedText 
         type="small" 
         style={[styles.colBalance, { color: item.balance >= 0 ? theme.success : theme.error, fontWeight: "600" }]}
       >
-        {formatCurrency(Math.abs(item.balance), account.currency)}
+        {Math.abs(item.balance).toLocaleString()}
       </ThemedText>
       <ThemedText type="small" style={styles.colDesc} numberOfLines={2}>
         {item.description}
