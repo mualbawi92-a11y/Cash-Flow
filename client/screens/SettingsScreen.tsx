@@ -18,7 +18,7 @@ import { Button } from "@/components/Button";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
 import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, ThemesList, ThemeName } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -27,7 +27,8 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
-  const { theme } = useTheme();
+  const { theme, themeName, setThemeName } = useTheme();
+  const [showThemeModal, setShowThemeModal] = useState(false);
   const navigation = useNavigation<NavigationProp>();
 
   const [settings, setSettings] = useState<AppSettings>({
@@ -343,6 +344,13 @@ export default function SettingsScreen() {
         />
 
         <SettingsItem
+          icon="moon"
+          label="مظهر التطبيق"
+          value={ThemesList.find(t => t.id === themeName)?.name || "داكن"}
+          onPress={() => setShowThemeModal(true)}
+        />
+
+        <SettingsItem
           icon="dollar-sign"
           label="العملات المفعلة"
           value={`${settings.activeCurrencies.length} عملات`}
@@ -538,6 +546,66 @@ export default function SettingsScreen() {
                       />
                     </View>
                   </View>
+                );
+              })}
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal visible={showThemeModal} animationType="slide" presentationStyle="fullScreen">
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.modalHeader, { paddingTop: insets.top + Spacing.lg }]}>
+            <ThemedText type="h3">مظهر التطبيق</ThemedText>
+            <Pressable onPress={() => setShowThemeModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalContent}>
+            <View style={[styles.infoBox, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
+              <Feather name="info" size={16} color={theme.primary} />
+              <ThemedText type="small" style={{ color: theme.primary, flex: 1 }}>
+                اختر المظهر المناسب لك. التغيير يُطبق فوراً.
+              </ThemedText>
+            </View>
+
+            <View style={styles.themeGrid}>
+              {ThemesList.map((themeOption) => {
+                const isSelected = themeName === themeOption.id;
+                return (
+                  <Pressable
+                    key={themeOption.id}
+                    onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      setThemeName(themeOption.id);
+                    }}
+                    style={[
+                      styles.themeCard,
+                      { 
+                        backgroundColor: themeOption.preview.bg,
+                        borderColor: isSelected ? themeOption.preview.accent : theme.border,
+                        borderWidth: isSelected ? 3 : 1,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.themePreviewAccent, { backgroundColor: themeOption.preview.accent }]} />
+                    <ThemedText 
+                      type="body" 
+                      style={{ 
+                        color: themeOption.id === "light" ? "#1A1A1A" : "#FFFFFF",
+                        fontWeight: isSelected ? "700" : "500",
+                        marginTop: Spacing.sm,
+                      }}
+                    >
+                      {themeOption.name}
+                    </ThemedText>
+                    {isSelected ? (
+                      <View style={[styles.selectedBadge, { backgroundColor: themeOption.preview.accent }]}>
+                        <Feather name="check" size={14} color={themeOption.id === "ocean" ? "#0A192F" : "#FFFFFF"} />
+                      </View>
+                    ) : null}
+                  </Pressable>
                 );
               })}
             </View>
@@ -1136,5 +1204,35 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: Spacing["3xl"],
+  },
+  themeGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.md,
+    justifyContent: "space-between",
+  },
+  themeCard: {
+    width: "47%",
+    aspectRatio: 1.2,
+    borderRadius: BorderRadius.xl,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: Spacing.lg,
+    position: "relative",
+  },
+  themePreviewAccent: {
+    width: 50,
+    height: 50,
+    borderRadius: BorderRadius.full,
+  },
+  selectedBadge: {
+    position: "absolute",
+    top: Spacing.sm,
+    left: Spacing.sm,
+    width: 24,
+    height: 24,
+    borderRadius: BorderRadius.full,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
