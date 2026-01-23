@@ -185,22 +185,39 @@ export default function DashboardScreen() {
             <ThemedText type="body" style={{ fontWeight: "600" }}>رصيد الصندوق</ThemedText>
           </View>
           <View style={styles.cashBoxBalances}>
-            {cashAccounts.map((cashAccount) => (
-              <View key={cashAccount.id} style={styles.cashBoxItem}>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                  {cashAccount.name}
-                </ThemedText>
-                <ThemedText 
-                  type="body" 
-                  style={{ 
-                    fontWeight: "600", 
-                    color: cashAccount.balance >= 0 ? theme.success : theme.error 
-                  }}
-                >
-                  {formatCurrency(Math.abs(cashAccount.balance), cashAccount.currency)}
-                </ThemedText>
-              </View>
-            ))}
+            {cashAccounts.map((cashAccount) => {
+              const balances = cashAccount.balances || {};
+              const hasBalances = Object.keys(balances).length > 0;
+              const displayBalances = hasBalances 
+                ? Object.entries(balances).filter(([_, val]) => val !== 0)
+                : [[cashAccount.currency, cashAccount.balance] as const];
+              
+              return (
+                <View key={cashAccount.id} style={styles.cashBoxItem}>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                    {cashAccount.name}
+                  </ThemedText>
+                  <View style={{ alignItems: "flex-end" }}>
+                    {displayBalances.length > 0 ? displayBalances.map(([curr, bal]) => (
+                      <ThemedText 
+                        key={curr}
+                        type="body" 
+                        style={{ 
+                          fontWeight: "600", 
+                          color: (bal as number) >= 0 ? theme.success : theme.error 
+                        }}
+                      >
+                        {formatCurrency(Math.abs(bal as number), curr as string)}
+                      </ThemedText>
+                    )) : (
+                      <ThemedText type="body" style={{ fontWeight: "600", color: theme.success }}>
+                        {formatCurrency(0, cashAccount.currency)}
+                      </ThemedText>
+                    )}
+                  </View>
+                </View>
+              );
+            })}
           </View>
         </View>
       ) : null}
