@@ -324,9 +324,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 24,
   },
-  statCardHovered: {
-    transform: [{ translateY: -4 }],
-  },
   statIcon: {
     width: 56,
     height: 56,
