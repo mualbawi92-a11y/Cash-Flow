@@ -6,7 +6,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { GlassCard } from "../../components/web/GlassCard";
 import { WebColors, WebSpacing, WebTypography, WebBorderRadius } from "../../constants/webTheme";
 import { getTransactions, getAccounts, getCommissions, getSettings, AppSettings } from "../../lib/storage";
-import { Transaction, Account, Commission, CURRENCIES, getCurrencySymbol, getExchangeRate } from "../../types/transaction";
+import { Transaction, Account, Commission, getCurrencySymbol, getExchangeRate } from "../../types/transaction";
 
 type Props = {
   onNavigate?: (screen: string) => void;
@@ -183,12 +183,7 @@ function StatCardWeb({
       onHoverIn={() => setIsHovered(true)}
       onHoverOut={() => setIsHovered(false)}
     >
-      <GlassCard 
-        style={[
-          styles.statCard,
-          isHovered && styles.statCardHovered,
-        ]}
-      >
+      <GlassCard style={styles.statCard}>
         <View style={[styles.statIcon, { backgroundColor: `${color}20` }]}>
           <Feather name={icon} size={24} color={color} />
         </View>
@@ -246,14 +241,14 @@ function TransactionRowWeb({
       </View>
       <View style={styles.transactionInfo}>
         <Text style={styles.transactionType}>{getTypeLabel(transaction.type)}</Text>
-        <Text style={styles.transactionDescription}>{transaction.description || "بدون وصف"}</Text>
+        <Text style={styles.transactionDescription}>{transaction.notes || "بدون وصف"}</Text>
       </View>
       <View style={styles.transactionAmount}>
         <Text style={[styles.amountText, { color: getTypeColor(transaction.type) }]}>
           {getCurrencySymbol(transaction.currency)} {transaction.amount.toLocaleString()}
         </Text>
         <Text style={styles.transactionDate}>
-          {new Date(transaction.date).toLocaleDateString("ar-IQ")}
+          {new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}
         </Text>
       </View>
     </Pressable>

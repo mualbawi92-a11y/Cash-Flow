@@ -36,7 +36,7 @@ export default function WebTransfersScreen({ onNavigate }: Props) {
   ];
 
   const filteredTransfers = transactions.filter((t) => {
-    const matchesSearch = (t.description || "").toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = (t.notes || "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesType = selectedType === null || t.type === selectedType;
     return matchesSearch && matchesType;
   });
@@ -133,13 +133,13 @@ function TransferRowWeb({ transaction, isLast }: { transaction: Transaction; isL
       </View>
       <View style={styles.rowInfo}>
         <Text style={styles.rowTitle}>{isIncoming ? "حوالة واردة" : "حوالة صادرة"}</Text>
-        <Text style={styles.rowSubtitle}>{transaction.description || "بدون وصف"}</Text>
+        <Text style={styles.rowSubtitle}>{transaction.notes || "بدون وصف"}</Text>
       </View>
       <View style={styles.rowAmount}>
         <Text style={[styles.amountText, { color }]}>
           {getCurrencySymbol(transaction.currency)} {transaction.amount.toLocaleString()}
         </Text>
-        <Text style={styles.rowDate}>{new Date(transaction.date).toLocaleDateString("ar-IQ")}</Text>
+        <Text style={styles.rowDate}>{new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}</Text>
       </View>
     </Pressable>
   );

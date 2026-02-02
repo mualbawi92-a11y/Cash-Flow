@@ -77,13 +77,13 @@ function EntryRowWeb({ transaction, isLast }: { transaction: Transaction; isLast
       </View>
       <View style={styles.rowInfo}>
         <Text style={styles.rowTitle}>قيد مزدوج</Text>
-        <Text style={styles.rowSubtitle}>{transaction.description || "بدون وصف"}</Text>
+        <Text style={styles.rowSubtitle}>{transaction.notes || "بدون وصف"}</Text>
       </View>
       <View style={styles.rowAmount}>
         <Text style={[styles.amountText, { color: WebColors.primary }]}>
           {getCurrencySymbol(transaction.currency)} {transaction.amount.toLocaleString()}
         </Text>
-        <Text style={styles.rowDate}>{new Date(transaction.date).toLocaleDateString("ar-IQ")}</Text>
+        <Text style={styles.rowDate}>{new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}</Text>
       </View>
     </Pressable>
   );

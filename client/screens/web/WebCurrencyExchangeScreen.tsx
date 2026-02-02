@@ -65,8 +65,6 @@ export default function WebCurrencyExchangeScreen({ onNavigate }: Props) {
 
 function ExchangeRowWeb({ transaction, isLast }: { transaction: Transaction; isLast: boolean }) {
   const [isHovered, setIsHovered] = useState(false);
-  const isBuy = transaction.exchangeType === "buy";
-
   return (
     <Pressable
       style={[styles.row, !isLast && styles.rowBorder, isHovered && styles.rowHovered]}
@@ -77,16 +75,16 @@ function ExchangeRowWeb({ transaction, isLast }: { transaction: Transaction; isL
         <Feather name="repeat" size={20} color={WebColors.primaryLight} />
       </View>
       <View style={styles.rowInfo}>
-        <Text style={styles.rowTitle}>{isBuy ? "شراء" : "بيع"} {transaction.currency}</Text>
+        <Text style={styles.rowTitle}>صرف {transaction.currency}</Text>
         <Text style={styles.rowSubtitle}>
-          {transaction.paymentType === "cash" ? "نقدي" : "آجل"} - سعر: {transaction.exchangeRate?.toLocaleString()}
+          سعر: {transaction.exchangeRate?.toLocaleString() || "-"}
         </Text>
       </View>
       <View style={styles.rowAmount}>
         <Text style={[styles.amountText, { color: WebColors.primaryLight }]}>
           {getCurrencySymbol(transaction.currency)} {transaction.amount.toLocaleString()}
         </Text>
-        <Text style={styles.rowDate}>{new Date(transaction.date).toLocaleDateString("ar-IQ")}</Text>
+        <Text style={styles.rowDate}>{new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}</Text>
       </View>
     </Pressable>
   );
