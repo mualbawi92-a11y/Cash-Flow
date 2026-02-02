@@ -60,7 +60,7 @@ export default function CurrencyExchangeScreen() {
   const loadAccounts = async () => {
     const accts = await getAccounts();
     setAccounts(accts.filter((a) => a.type !== "system"));
-    
+
     // استخدام الصندوق الأساسي من حسابات النظام
     const systemCashBox = await getSystemAccount("cash_box");
     if (systemCashBox) {
@@ -194,7 +194,7 @@ export default function CurrencyExchangeScreen() {
 
   const renderAccountModal = () => {
     const filteredList = accounts.filter((a) => !accountSearch || a.name.includes(accountSearch));
-    
+
     return (
       <Modal visible={accountModalVisible} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { setAccountSearch(""); setAccountModalVisible(false); }}>
         <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>

@@ -24,11 +24,20 @@ interface CurrencyPickerProps {
   excludeCurrencies?: string[];
 }
 
-export function CurrencyPicker({ value, onChange, label, excludeCurrencies = [] }: CurrencyPickerProps) {
-  const { theme, isDark } = useTheme();
+export function CurrencyPicker({
+  value,
+  onChange,
+  label,
+  excludeCurrencies = [],
+}: CurrencyPickerProps) {
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const [modalVisible, setModalVisible] = useState(false);
-  const [activeCurrencies, setActiveCurrencies] = useState<string[]>(["USD", "IQD", "EUR"]);
+  const [activeCurrencies, setActiveCurrencies] = useState<string[]>([
+    "USD",
+    "IQD",
+    "EUR",
+  ]);
 
   useEffect(() => {
     getSettings().then((settings) => {
@@ -36,7 +45,12 @@ export function CurrencyPicker({ value, onChange, label, excludeCurrencies = [] 
     });
   }, [modalVisible]);
 
-  const filteredCurrencies = CURRENCIES.filter((c) => activeCurrencies.includes(c.code) && !excludeCurrencies.includes(c.code));
+  const filteredCurrencies = CURRENCIES.filter(
+    (c) =>
+      activeCurrencies.includes(c.code) &&
+      !excludeCurrencies.includes(c.code)
+  );
+
   const selectedCurrency = CURRENCIES.find((c) => c.code === value);
 
   const handleSelect = (code: string) => {
@@ -50,23 +64,27 @@ export function CurrencyPicker({ value, onChange, label, excludeCurrencies = [] 
       <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
         {label}
       </ThemedText>
+
       <Pressable
         onPress={() => setModalVisible(true)}
         style={[
           styles.selector,
           {
-            backgroundColor: theme.backgroundSecondary,
+            backgroundColor: "#FFFFFF", // ✅ خلفية بيضاء
             borderColor: theme.border,
           },
         ]}
       >
         <View style={styles.currencyInfo}>
-          <ThemedText type="h4">{selectedCurrency?.code || value}</ThemedText>
-          <ThemedText type="small" style={{ color: theme.textSecondary }}>
+          <ThemedText type="h4" style={{ color: "#000000" }}>
+            {selectedCurrency?.code || value}
+          </ThemedText>
+          <ThemedText type="small" style={{ color: "#000000" }}>
             {selectedCurrency?.name}
           </ThemedText>
         </View>
-        <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+
+        <Feather name="chevron-down" size={20} color="#000000" />
       </Pressable>
 
       <Modal
@@ -80,7 +98,10 @@ export function CurrencyPicker({ value, onChange, label, excludeCurrencies = [] 
             styles.modalContainer,
             {
               backgroundColor: theme.backgroundRoot,
-              paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl,
+              paddingTop:
+                Platform.OS === "ios"
+                  ? Spacing.xl
+                  : insets.top + Spacing.xl,
             },
           ]}
         >
@@ -109,7 +130,9 @@ export function CurrencyPicker({ value, onChange, label, excludeCurrencies = [] 
                         ? theme.primary + "15"
                         : theme.backgroundDefault,
                     borderColor:
-                      item.code === value ? theme.primary : theme.border,
+                      item.code === value
+                        ? theme.primary
+                        : theme.border,
                   },
                 ]}
               >
