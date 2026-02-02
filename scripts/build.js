@@ -495,6 +495,48 @@ function updateManifests(manifests, timestamp, baseUrl, assetsByHash) {
   console.log("Manifests updated");
 }
 
+async function buildWebApp(domain) {
+  console.log("Building web app...");
+  
+  const webBuildDir = path.join("static-build", "web");
+  
+  // Remove old web build if exists
+  if (fs.existsSync(webBuildDir)) {
+    fs.rmSync(webBuildDir, { recursive: true });
+  }
+  
+  return new Promise((resolve, reject) => {
+    const buildProcess = spawn("npx", [
+      "expo", "export", 
+      "--platform", "web", 
+      "--output-dir", webBuildDir
+    ], {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        EXPO_PUBLIC_DOMAIN: domain,
+      },
+    });
+    
+    buildProcess.stdout.on("data", (data) => {
+      console.log(`[Web Build] ${data.toString().trim()}`);
+    });
+    
+    buildProcess.stderr.on("data", (data) => {
+      console.error(`[Web Build Error] ${data.toString().trim()}`);
+    });
+    
+    buildProcess.on("close", (code) => {
+      if (code === 0) {
+        console.log("Web build complete");
+        resolve();
+      } else {
+        reject(new Error(`Web build failed with code ${code}`));
+      }
+    });
+  });
+}
+
 async function main() {
   console.log("Building static Expo Go deployment...");
 
@@ -506,6 +548,9 @@ async function main() {
 
   prepareDirectories(timestamp);
   clearMetroCache();
+  
+  // Build web app after prepareDirectories
+  await buildWebApp(domain);
 
   await startMetro(domain);
 
