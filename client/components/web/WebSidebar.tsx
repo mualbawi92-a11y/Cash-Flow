@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -30,7 +30,48 @@ type Props = {
   onTabChange: (tab: string) => void;
 };
 
+function NavItem({ 
+  item, 
+  isActive, 
+  onPress 
+}: { 
+  item: SidebarItem; 
+  isActive: boolean; 
+  onPress: () => void;
+}) {
+  const [isHovered, setIsHovered] = useState(false);
+
+  return (
+    <Pressable
+      style={[
+        styles.navItem,
+        isActive && styles.navItemActive,
+        isHovered && !isActive && styles.navItemHover,
+      ]}
+      onPress={onPress}
+      onHoverIn={() => setIsHovered(true)}
+      onHoverOut={() => setIsHovered(false)}
+    >
+      <Feather
+        name={item.icon}
+        size={20}
+        color={isActive ? WebColors.primary : WebColors.text.secondary}
+      />
+      <Text
+        style={[
+          styles.navLabel,
+          isActive && styles.navLabelActive,
+        ]}
+      >
+        {item.label}
+      </Text>
+    </Pressable>
+  );
+}
+
 export function WebSidebar({ activeTab, onTabChange }: Props) {
+  const [settingsHovered, setSettingsHovered] = useState(false);
+
   if (Platform.OS !== "web") return null;
 
   return (
@@ -43,42 +84,24 @@ export function WebSidebar({ activeTab, onTabChange }: Props) {
       </View>
 
       <View style={styles.nav}>
-        {sidebarItems.map((item) => {
-          const isActive = activeTab === item.key;
-          return (
-            <Pressable
-              key={item.key}
-              style={({ hovered }) => [
-                styles.navItem,
-                isActive && styles.navItemActive,
-                hovered && !isActive && styles.navItemHover,
-              ]}
-              onPress={() => onTabChange(item.key)}
-            >
-              <Feather
-                name={item.icon}
-                size={20}
-                color={isActive ? WebColors.primary : WebColors.text.secondary}
-              />
-              <Text
-                style={[
-                  styles.navLabel,
-                  isActive && styles.navLabelActive,
-                ]}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {sidebarItems.map((item) => (
+          <NavItem
+            key={item.key}
+            item={item}
+            isActive={activeTab === item.key}
+            onPress={() => onTabChange(item.key)}
+          />
+        ))}
       </View>
 
       <View style={styles.footer}>
         <Pressable
-          style={({ hovered }) => [
+          style={[
             styles.navItem,
-            hovered && styles.navItemHover,
+            settingsHovered && styles.navItemHover,
           ]}
+          onHoverIn={() => setSettingsHovered(true)}
+          onHoverOut={() => setSettingsHovered(false)}
         >
           <Feather name="settings" size={20} color={WebColors.text.secondary} />
           <Text style={styles.navLabel}>الإعدادات</Text>
