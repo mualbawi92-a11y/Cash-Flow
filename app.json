@@ -23,7 +23,18 @@
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/images/icon.png"
+      "favicon": "./assets/images/icon.png",
+      "name": "محاسب",
+      "shortName": "محاسب",
+      "description": "تطبيق محاسبي متكامل لإدارة الحسابات والحوالات وصرف العملات",
+      "lang": "ar",
+      "dir": "rtl",
+      "themeColor": "#0066FF",
+      "backgroundColor": "#000000",
+      "display": "standalone",
+      "orientation": "portrait",
+      "startUrl": "/",
+      "scope": "/"
     },
     "plugins": [
       [
