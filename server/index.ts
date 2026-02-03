@@ -195,7 +195,7 @@ function configureExpoAndLanding(app: express.Application) {
   
   // Fallback to index.html for SPA routing
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.path.startsWith("/api")) {
+    if (req.path.startsWith("/api") || req.path === "/admin") {
       return next();
     }
     if (req.method !== "GET") {
