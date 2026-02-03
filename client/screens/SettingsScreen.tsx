@@ -16,7 +16,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
-import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions } from "@/lib/storage";
+import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, ThemesList, ThemeName } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -369,6 +369,30 @@ export default function SettingsScreen() {
           label="النسخ الاحتياطي"
           value="حفظ واستعادة البيانات"
           onPress={() => setShowBackupModal(true)}
+        />
+
+        <SettingsItem
+          icon="refresh-cw"
+          label="إعادة حساب الأرصدة"
+          value="تصحيح الأرصدة من المعاملات"
+          onPress={async () => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            Alert.alert(
+              "إعادة حساب الأرصدة",
+              "سيتم إعادة حساب جميع أرصدة الحسابات من المعاملات. هل تريد المتابعة؟",
+              [
+                { text: "إلغاء", style: "cancel" },
+                {
+                  text: "متابعة",
+                  onPress: async () => {
+                    await recalculateAllBalances();
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                    Alert.alert("تم", "تم إعادة حساب جميع الأرصدة بنجاح");
+                  },
+                },
+              ]
+            );
+          }}
         />
 
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>إدارة الحسابات</ThemedText>

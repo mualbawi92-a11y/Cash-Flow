@@ -348,3 +348,204 @@ export async function reverseCommission(transactionId: string): Promise<void> {
 export function generateId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
 }
+
+export async function recalculateAllBalances(): Promise<void> {
+  const accounts = await getAccounts();
+  const transactions = await getTransactions();
+  const commissions = await getCommissions();
+
+  // Reset all balances
+  for (const acc of accounts) {
+    acc.balance = 0;
+    acc.balances = {};
+  }
+
+  // Process transactions (oldest first)
+  const sortedTxns = [...transactions].sort((a, b) => 
+    new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
+
+  for (const t of sortedTxns) {
+    if (t.status === "cancelled") continue;
+    const currency = t.currency || "USD";
+
+    if (t.type === "currency_exchange") {
+      // Currency exchange has special handling
+      const isSell = t.notes?.includes("بيع");
+      const isBuy = t.notes?.includes("شراء");
+      const isCash = t.notes?.includes("نقدي");
+
+      if (isCash) {
+        // Cash mode - affects cash_box
+        const cashBox = accounts.find(a => a.id === "cash_box");
+        const trading = accounts.find(a => a.id === "currency_trading");
+        if (cashBox && trading) {
+          if (isSell) {
+            // Sell: cash_box loses foreign, gains IQD
+            if (!cashBox.balances) cashBox.balances = {};
+            if (!trading.balances) trading.balances = {};
+            cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
+            trading.balances[currency] = (trading.balances[currency] || 0) - t.amount;
+            if (t.toAmount) {
+              cashBox.balances["IQD"] = (cashBox.balances["IQD"] || 0) + t.toAmount;
+              trading.balances["IQD"] = (trading.balances["IQD"] || 0) + t.toAmount;
+            }
+          } else if (isBuy) {
+            // Buy: cash_box gains foreign, loses IQD
+            if (!cashBox.balances) cashBox.balances = {};
+            if (!trading.balances) trading.balances = {};
+            cashBox.balances[currency] = (cashBox.balances[currency] || 0) + t.amount;
+            trading.balances[currency] = (trading.balances[currency] || 0) + t.amount;
+            if (t.toAmount) {
+              cashBox.balances["IQD"] = (cashBox.balances["IQD"] || 0) - t.toAmount;
+              trading.balances["IQD"] = (trading.balances["IQD"] || 0) - t.toAmount;
+            }
+          }
+        }
+      } else {
+        // Deferred mode - affects client account
+        const clientAcc = accounts.find(a => a.id === t.accountId);
+        const trading = accounts.find(a => a.id === "currency_trading");
+        if (clientAcc && trading) {
+          if (!clientAcc.balances) clientAcc.balances = {};
+          if (!trading.balances) trading.balances = {};
+          if (isSell) {
+            // Sell to client: client gets foreign (owes us), owes IQD
+            trading.balances[currency] = (trading.balances[currency] || 0) - t.amount;
+            clientAcc.balances[currency] = (clientAcc.balances[currency] || 0) + t.amount;
+            if (t.toAmount) {
+              clientAcc.balances["IQD"] = (clientAcc.balances["IQD"] || 0) - t.toAmount;
+              trading.balances["IQD"] = (trading.balances["IQD"] || 0) + t.toAmount;
+            }
+          } else if (isBuy) {
+            // Buy from client: client loses foreign, gets IQD
+            clientAcc.balances[currency] = (clientAcc.balances[currency] || 0) - t.amount;
+            trading.balances[currency] = (trading.balances[currency] || 0) + t.amount;
+            if (t.toAmount) {
+              trading.balances["IQD"] = (trading.balances["IQD"] || 0) - t.toAmount;
+              clientAcc.balances["IQD"] = (clientAcc.balances["IQD"] || 0) + t.toAmount;
+            }
+          }
+        }
+      }
+      continue;
+    }
+
+    // Handle cash transactions that affect cash_box
+    const isCashTransaction = t.senderName && !t.accountId;
+    
+    if (t.type === "bank_deposit" && isCashTransaction) {
+      // Cash bank deposit: subtract from cash_box
+      const cashBox = accounts.find(a => a.id === "cash_box");
+      if (cashBox) {
+        if (!cashBox.balances) cashBox.balances = {};
+        cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
+      }
+    }
+
+    if ((t.type === "transfer" || t.type === "outgoing_transfer") && isCashTransaction) {
+      // Cash transfer
+      const cashBox = accounts.find(a => a.id === "cash_box");
+      if (cashBox) {
+        if (!cashBox.balances) cashBox.balances = {};
+        if (t.type === "transfer") {
+          // Incoming cash: add to cash_box
+          cashBox.balances[currency] = (cashBox.balances[currency] || 0) + t.amount;
+        } else {
+          // Outgoing cash: subtract from cash_box
+          cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
+        }
+      }
+    }
+
+    if (t.type === "receipt") {
+      // Receipt: credit to accountId (we receive from them), debit from toAccountId (cash/bank)
+      const fromAcc = accounts.find(a => a.id === t.accountId);
+      const toAcc = accounts.find(a => a.id === t.toAccountId);
+      if (fromAcc) {
+        if (!fromAcc.balances) fromAcc.balances = {};
+        fromAcc.balances[currency] = (fromAcc.balances[currency] || 0) - t.amount; // They pay us, their debt decreases
+      }
+      if (toAcc) {
+        if (!toAcc.balances) toAcc.balances = {};
+        toAcc.balances[currency] = (toAcc.balances[currency] || 0) + t.amount; // Our cash increases
+      }
+    } else if (t.type === "payment") {
+      // Payment: debit to accountId (we pay them), credit to toAccountId
+      const fromAcc = accounts.find(a => a.id === t.accountId);
+      const toAcc = accounts.find(a => a.id === t.toAccountId);
+      if (fromAcc) {
+        if (!fromAcc.balances) fromAcc.balances = {};
+        fromAcc.balances[currency] = (fromAcc.balances[currency] || 0) - t.amount; // Our cash decreases
+      }
+      if (toAcc) {
+        if (!toAcc.balances) toAcc.balances = {};
+        toAcc.balances[currency] = (toAcc.balances[currency] || 0) + t.amount; // They receive, their credit increases
+      }
+    } else if (t.type === "journal_entry") {
+      // Journal entry: debit from accountId, credit to toAccountId
+      const debitAcc = accounts.find(a => a.id === t.accountId);
+      const creditAcc = accounts.find(a => a.id === t.toAccountId);
+      if (debitAcc) {
+        if (!debitAcc.balances) debitAcc.balances = {};
+        debitAcc.balances[currency] = (debitAcc.balances[currency] || 0) - t.amount;
+      }
+      if (creditAcc) {
+        if (!creditAcc.balances) creditAcc.balances = {};
+        creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
+      }
+    } else {
+      // Other transaction types: general debit/credit pattern
+      if (t.accountId) {
+        const debitAcc = accounts.find(a => a.id === t.accountId);
+        if (debitAcc) {
+          if (!debitAcc.balances) debitAcc.balances = {};
+          debitAcc.balances[currency] = (debitAcc.balances[currency] || 0) - t.amount;
+        }
+      }
+      if (t.toAccountId) {
+        const creditAcc = accounts.find(a => a.id === t.toAccountId);
+        if (creditAcc) {
+          if (!creditAcc.balances) creditAcc.balances = {};
+          creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
+        }
+      }
+    }
+  }
+
+  // Process commissions
+  for (const c of commissions) {
+    if (c.status !== "completed") continue;
+    const currency = c.currency || "USD";
+
+    if (c.type === "earned") {
+      // Earned commission: client pays us
+      const clientAcc = accounts.find(a => a.id === c.accountId);
+      const commAcc = accounts.find(a => a.id === c.commissionAccountId);
+      if (clientAcc) {
+        if (!clientAcc.balances) clientAcc.balances = {};
+        clientAcc.balances[currency] = (clientAcc.balances[currency] || 0) + c.amount; // Client owes more
+      }
+      if (commAcc) {
+        if (!commAcc.balances) commAcc.balances = {};
+        commAcc.balances[currency] = (commAcc.balances[currency] || 0) + c.amount; // Commission income
+      }
+    } else if (c.type === "paid") {
+      // Paid commission: we pay someone
+      const clientAcc = accounts.find(a => a.id === c.accountId);
+      const commAcc = accounts.find(a => a.id === c.commissionAccountId);
+      if (clientAcc) {
+        if (!clientAcc.balances) clientAcc.balances = {};
+        clientAcc.balances[currency] = (clientAcc.balances[currency] || 0) - c.amount;
+      }
+      if (commAcc) {
+        if (!commAcc.balances) commAcc.balances = {};
+        commAcc.balances[currency] = (commAcc.balances[currency] || 0) - c.amount;
+      }
+    }
+  }
+
+  // Save updated accounts
+  await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  console.log("=== BALANCES RECALCULATED ===");
+}
