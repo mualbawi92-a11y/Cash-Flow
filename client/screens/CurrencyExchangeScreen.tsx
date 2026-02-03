@@ -140,11 +140,9 @@ export default function CurrencyExchangeScreen() {
 
     await saveTransaction(transaction);
 
-    if (exchangeType === "sell") {
-      // بيع عملة للعميل: نسلم دولار ونستلم دينار
+    if (exchangeType === "buy") {
+      // شراء عملة = العميل يشتري عملة منا: نسلم دولار ونستلم دينار
       if (paymentMode === "deferred" && clientAccount && currencyTradingAccount) {
-        console.log("=== DEFERRED SELL - NO CASH BOX ===");
-        console.log("Updating ONLY: clientAccount.id=", clientAccount.id, "currencyTradingAccount.id=", currencyTradingAccount.id);
         // حساب التداول: سالب دولار (سلمنا دولار)
         await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, -foreignAmount);
         // حساب العميل: موجب دولار (استلم دولار - له علينا)
@@ -153,9 +151,7 @@ export default function CurrencyExchangeScreen() {
         await updateAccountCurrencyBalance(clientAccount.id, LOCAL_CURRENCY, -iqdAmount);
         // حساب التداول: موجب دينار (لنا دينار)
         await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, iqdAmount);
-        console.log("=== DEFERRED SELL COMPLETE ===");
       } else if (paymentMode === "cash" && cashBoxAccount && currencyTradingAccount) {
-        console.log("=== CASH SELL - UPDATING CASH BOX ===");
         // الصندوق: سالب دولار (خرج دولار)
         await updateAccountCurrencyBalance(cashBoxAccount.id, foreignCurrency, -foreignAmount);
         // حساب التداول: سالب دولار (سلمنا دولار)
@@ -166,7 +162,7 @@ export default function CurrencyExchangeScreen() {
         await updateAccountCurrencyBalance(cashBoxAccount.id, LOCAL_CURRENCY, iqdAmount);
       }
     } else {
-      // شراء عملة من العميل: نستلم دولار ونسلم دينار
+      // بيع عملة = العميل يبيع عملة لنا: نستلم دولار ونسلم دينار
       if (paymentMode === "deferred" && clientAccount && currencyTradingAccount) {
         // حساب العميل: سالب دولار (سلم دولار - عليه)
         await updateAccountCurrencyBalance(clientAccount.id, foreignCurrency, -foreignAmount);
@@ -423,9 +419,9 @@ export default function CurrencyExchangeScreen() {
       <View style={[styles.summaryCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
         <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>ملخص العملية:</ThemedText>
         <ThemedText type="body" style={{ color: theme.text }}>
-          {exchangeType === "sell" 
-            ? `تسليم ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} واستلام ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
-            : `استلام ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} وتسليم ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
+          {exchangeType === "buy" 
+            ? `العميل يشتري ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} ويدفع ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
+            : `العميل يبيع ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} ويستلم ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
           }
         </ThemedText>
       </View>
