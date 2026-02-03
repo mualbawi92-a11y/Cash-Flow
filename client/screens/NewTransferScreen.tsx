@@ -12,7 +12,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance, updateTransaction, reverseCommission, getSettings, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, getSettings, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -127,11 +127,12 @@ export default function NewTransferScreen() {
     const commAmount = parseFloat(commissionAmount) || 0;
 
     if (isEditing && editTransaction) {
+      const oldCurrency = editTransaction.currency || "USD";
       if (editTransaction.accountId) {
-        await updateAccountBalance(editTransaction.accountId, editTransaction.amount);
+        await updateAccountCurrencyBalance(editTransaction.accountId, oldCurrency, editTransaction.amount);
       }
       if (editTransaction.toAccountId) {
-        await updateAccountBalance(editTransaction.toAccountId, -editTransaction.amount);
+        await updateAccountCurrencyBalance(editTransaction.toAccountId, oldCurrency, -editTransaction.amount);
       }
       await reverseCommission(editTransaction.id);
 
@@ -152,7 +153,7 @@ export default function NewTransferScreen() {
           notes: notes.trim() || undefined,
         });
 
-        await updateAccountBalance(creditAccount!.id, amountValue);
+        await updateAccountCurrencyBalance(creditAccount!.id, currency, amountValue);
         
         // تحديث رصيد الصندوق للحوالات النقدية
         const cashBoxAccount = await getSystemAccount("cash_box");
@@ -200,8 +201,8 @@ export default function NewTransferScreen() {
           notes: notes.trim() || undefined,
         });
 
-        await updateAccountBalance(debitAccount!.id, -amountValue);
-        await updateAccountBalance(creditAccount!.id, amountValue);
+        await updateAccountCurrencyBalance(debitAccount!.id, currency, -amountValue);
+        await updateAccountCurrencyBalance(creditAccount!.id, currency, amountValue);
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";
@@ -242,7 +243,7 @@ export default function NewTransferScreen() {
         };
 
         await saveTransaction(transaction);
-        await updateAccountBalance(creditAccount!.id, amountValue);
+        await updateAccountCurrencyBalance(creditAccount!.id, currency, amountValue);
         
         // تحديث رصيد الصندوق للحوالات النقدية
         const cashBoxAccount = await getSystemAccount("cash_box");
@@ -293,8 +294,8 @@ export default function NewTransferScreen() {
         };
 
         await saveTransaction(transaction);
-        await updateAccountBalance(debitAccount!.id, -amountValue);
-        await updateAccountBalance(creditAccount!.id, amountValue);
+        await updateAccountCurrencyBalance(debitAccount!.id, currency, -amountValue);
+        await updateAccountCurrencyBalance(creditAccount!.id, currency, amountValue);
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";

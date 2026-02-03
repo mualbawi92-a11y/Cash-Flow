@@ -12,7 +12,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance, updateTransaction, reverseCommission, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -104,9 +104,10 @@ export default function NewBankDepositScreen() {
     const commAmount = parseFloat(commissionAmount) || 0;
 
     if (isEditing && editTransaction) {
-      await updateAccountBalance(editTransaction.toAccountId!, -editTransaction.amount);
+      const oldCurrency = editTransaction.currency || "USD";
+      await updateAccountCurrencyBalance(editTransaction.toAccountId!, oldCurrency, -editTransaction.amount);
       if (editTransaction.accountId) {
-        await updateAccountBalance(editTransaction.accountId, editTransaction.amount);
+        await updateAccountCurrencyBalance(editTransaction.accountId, oldCurrency, editTransaction.amount);
       }
       await reverseCommission(editTransaction.id);
 
@@ -125,7 +126,7 @@ export default function NewBankDepositScreen() {
           notes: notes.trim() || undefined,
         });
 
-        await updateAccountBalance(bankAccount.id, amountValue);
+        await updateAccountCurrencyBalance(bankAccount.id, currency, amountValue);
         
         // تحديث رصيد الصندوق - إيداع نقدي يخصم من الصندوق
         const cashBoxAccount = await getSystemAccount("cash_box");
@@ -163,8 +164,8 @@ export default function NewBankDepositScreen() {
           notes: notes.trim() || undefined,
         });
 
-        await updateAccountBalance(bankAccount.id, amountValue);
-        await updateAccountBalance(fromAccount!.id, -amountValue);
+        await updateAccountCurrencyBalance(bankAccount.id, currency, amountValue);
+        await updateAccountCurrencyBalance(fromAccount!.id, currency, -amountValue);
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";
@@ -202,7 +203,7 @@ export default function NewBankDepositScreen() {
         };
 
         await saveTransaction(transaction);
-        await updateAccountBalance(bankAccount.id, amountValue);
+        await updateAccountCurrencyBalance(bankAccount.id, currency, amountValue);
         
         // تحديث رصيد الصندوق - إيداع نقدي يخصم من الصندوق
         const cashBoxAccount = await getSystemAccount("cash_box");
@@ -244,8 +245,8 @@ export default function NewBankDepositScreen() {
         };
 
         await saveTransaction(transaction);
-        await updateAccountBalance(bankAccount.id, amountValue);
-        await updateAccountBalance(fromAccount!.id, -amountValue);
+        await updateAccountCurrencyBalance(bankAccount.id, currency, amountValue);
+        await updateAccountCurrencyBalance(fromAccount!.id, currency, -amountValue);
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";

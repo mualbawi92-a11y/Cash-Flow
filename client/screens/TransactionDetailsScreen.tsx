@@ -9,7 +9,7 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Transaction, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
-import { deleteTransaction, updateAccountBalance, reverseCommission, cancelTransaction } from "@/lib/storage";
+import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -114,11 +114,12 @@ export default function TransactionDetailsScreen() {
             setLoading(true);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
 
+            const txCurrency = transaction.currency || "USD";
             if (transaction.accountId) {
-              await updateAccountBalance(transaction.accountId, transaction.amount);
+              await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
             }
             if (transaction.toAccountId) {
-              await updateAccountBalance(transaction.toAccountId, -transaction.amount);
+              await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
             }
 
             await reverseCommission(transaction.id);
@@ -146,11 +147,12 @@ export default function TransactionDetailsScreen() {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
             if (transaction.status !== "cancelled") {
+              const txCurrency = transaction.currency || "USD";
               if (transaction.accountId) {
-                await updateAccountBalance(transaction.accountId, transaction.amount);
+                await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
               }
               if (transaction.toAccountId) {
-                await updateAccountBalance(transaction.toAccountId, -transaction.amount);
+                await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
               }
               await reverseCommission(transaction.id);
             }

@@ -12,7 +12,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, getAccountTypeName, formatCurrency } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountBalance } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -85,8 +85,8 @@ export default function NewJournalEntryScreen() {
 
     await saveTransaction(transaction);
 
-    await updateAccountBalance(fromAccount.id, -parseFloat(amount));
-    await updateAccountBalance(toAccount.id, parseFloat(amount));
+    await updateAccountCurrencyBalance(fromAccount.id, currency, -parseFloat(amount));
+    await updateAccountCurrencyBalance(toAccount.id, currency, parseFloat(amount));
 
     setLoading(false);
     navigation.goBack();
