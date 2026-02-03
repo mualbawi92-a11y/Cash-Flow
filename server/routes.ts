@@ -1,8 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import pg from "pg";
-import * as fs from "fs";
-import * as path from "path";
 
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
@@ -20,12 +18,6 @@ function generateCode(): string {
 export async function registerRoutes(app: Express): Promise<Server> {
   // Admin password for accessing admin panel
   const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
-
-  // Serve admin panel
-  app.get("/admin", (req, res) => {
-    const adminPath = path.resolve(process.cwd(), "server", "templates", "admin-panel.html");
-    res.sendFile(adminPath);
-  });
 
   // Verify admin password middleware
   const verifyAdmin = (req: any, res: any, next: any) => {

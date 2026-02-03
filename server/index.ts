@@ -172,6 +172,12 @@ function configureExpoAndLanding(app: express.Application) {
 
   log("Serving static Expo files with dynamic manifest routing");
 
+  // Serve admin panel BEFORE static files
+  app.get("/admin", (req: Request, res: Response) => {
+    const adminPath = path.resolve(process.cwd(), "server", "templates", "admin-panel.html");
+    res.sendFile(adminPath);
+  });
+
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (req.path.startsWith("/api")) {
       return next();
