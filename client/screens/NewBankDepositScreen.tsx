@@ -12,7 +12,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance, updateTransaction, reverseCommission } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateAccountBalance, updateTransaction, reverseCommission, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -126,6 +126,12 @@ export default function NewBankDepositScreen() {
         });
 
         await updateAccountBalance(bankAccount.id, amountValue);
+        
+        // تحديث رصيد الصندوق - إيداع نقدي يخصم من الصندوق
+        const cashBoxAccount = await getSystemAccount("cash_box");
+        if (cashBoxAccount) {
+          await updateAccountCurrencyBalance(cashBoxAccount.id, currency, -amountValue);
+        }
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";
@@ -197,6 +203,12 @@ export default function NewBankDepositScreen() {
 
         await saveTransaction(transaction);
         await updateAccountBalance(bankAccount.id, amountValue);
+        
+        // تحديث رصيد الصندوق - إيداع نقدي يخصم من الصندوق
+        const cashBoxAccount = await getSystemAccount("cash_box");
+        if (cashBoxAccount) {
+          await updateAccountCurrencyBalance(cashBoxAccount.id, currency, -amountValue);
+        }
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";
