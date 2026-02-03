@@ -97,14 +97,14 @@ export default function AccountDetailsScreen() {
           const isTradingAccount = t.toAccountId === initialAccount.id;
           
           if (isClientAccount) {
-            // شراء = العميل يشتري منا (يستلم عملة، يدفع دينار)
-            // بيع = العميل يبيع لنا (يسلم عملة، يستلم دينار)
-            if (isBuy) {
+            // بيع = نحن نبيع للزبون (الزبون يستلم عملة، يدفع دينار)
+            // شراء = نحن نشتري من الزبون (الزبون يسلم عملة، يستلم دينار)
+            if (isSell) {
               credit = t.amount;
-              description = `صرف عملات - شراء ${t.currency}`;
-            } else if (isSell) {
-              debit = t.amount;
               description = `صرف عملات - بيع ${t.currency}`;
+            } else if (isBuy) {
+              debit = t.amount;
+              description = `صرف عملات - شراء ${t.currency}`;
             }
             
             runningBalance = runningBalance - debit + credit;
@@ -128,12 +128,12 @@ export default function AccountDetailsScreen() {
               let iqd_credit = 0;
               let iqd_description = "";
               
-              if (isBuy) {
+              if (isSell) {
                 iqd_debit = t.toAmount;
-                iqd_description = `صرف عملات - مقابل شراء ${t.currency} (${t.toCurrency})`;
-              } else if (isSell) {
-                iqd_credit = t.toAmount;
                 iqd_description = `صرف عملات - مقابل بيع ${t.currency} (${t.toCurrency})`;
+              } else if (isBuy) {
+                iqd_credit = t.toAmount;
+                iqd_description = `صرف عملات - مقابل شراء ${t.currency} (${t.toCurrency})`;
               }
               
               runningBalance = runningBalance - iqd_debit + iqd_credit;
@@ -153,13 +153,13 @@ export default function AccountDetailsScreen() {
               });
             }
           } else if (isTradingAccount) {
-            // حساب التداول: عكس حساب العميل
-            if (isBuy) {
+            // حساب التداول: عكس حساب الزبون
+            if (isSell) {
               debit = t.amount;
-              description = `صرف عملات - شراء ${t.currency}`;
-            } else if (isSell) {
-              credit = t.amount;
               description = `صرف عملات - بيع ${t.currency}`;
+            } else if (isBuy) {
+              credit = t.amount;
+              description = `صرف عملات - شراء ${t.currency}`;
             }
             
             runningBalance = runningBalance - debit + credit;
@@ -183,13 +183,13 @@ export default function AccountDetailsScreen() {
               let iqd_credit = 0;
               let iqd_description = "";
               
-              // حساب التداول: عكس حساب العميل للدينار أيضاً
-              if (isBuy) {
+              // حساب التداول: عكس حساب الزبون للدينار أيضاً
+              if (isSell) {
                 iqd_credit = t.toAmount;
-                iqd_description = `صرف عملات - مقابل شراء ${t.currency} (${t.toCurrency})`;
-              } else if (isSell) {
-                iqd_debit = t.toAmount;
                 iqd_description = `صرف عملات - مقابل بيع ${t.currency} (${t.toCurrency})`;
+              } else if (isBuy) {
+                iqd_debit = t.toAmount;
+                iqd_description = `صرف عملات - مقابل شراء ${t.currency} (${t.toCurrency})`;
               }
               
               runningBalance = runningBalance - iqd_debit + iqd_credit;

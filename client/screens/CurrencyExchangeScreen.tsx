@@ -140,8 +140,8 @@ export default function CurrencyExchangeScreen() {
 
     await saveTransaction(transaction);
 
-    if (exchangeType === "buy") {
-      // شراء عملة = العميل يشتري عملة منا: نسلم دولار ونستلم دينار
+    if (exchangeType === "sell") {
+      // بيع عملة = نحن نبيع للزبون: نسلم دولار ونستلم دينار
       if (paymentMode === "deferred" && clientAccount && currencyTradingAccount) {
         // حساب التداول: سالب دولار (سلمنا دولار)
         await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, -foreignAmount);
@@ -162,7 +162,7 @@ export default function CurrencyExchangeScreen() {
         await updateAccountCurrencyBalance(cashBoxAccount.id, LOCAL_CURRENCY, iqdAmount);
       }
     } else {
-      // بيع عملة = العميل يبيع عملة لنا: نستلم دولار ونسلم دينار
+      // شراء عملة = نحن نشتري من الزبون: نستلم دولار ونسلم دينار
       if (paymentMode === "deferred" && clientAccount && currencyTradingAccount) {
         // حساب العميل: سالب دولار (سلم دولار - عليه)
         await updateAccountCurrencyBalance(clientAccount.id, foreignCurrency, -foreignAmount);
@@ -419,9 +419,9 @@ export default function CurrencyExchangeScreen() {
       <View style={[styles.summaryCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
         <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>ملخص العملية:</ThemedText>
         <ThemedText type="body" style={{ color: theme.text }}>
-          {exchangeType === "buy" 
-            ? `العميل يشتري ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} ويدفع ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
-            : `العميل يبيع ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} ويستلم ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
+          {exchangeType === "sell" 
+            ? `نبيع ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} للزبون مقابل ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
+            : `نشتري ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} من الزبون مقابل ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
           }
         </ThemedText>
       </View>
