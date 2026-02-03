@@ -97,12 +97,12 @@ function AccountCard({ account, onPress, selectedCurrency }: AccountCardProps) {
             <>
               <ThemedText
                 type="h4"
-                style={{ color: bal <= 0 ? theme.success : theme.error }}
+                style={{ color: bal > 0 ? theme.success : theme.error }}
               >
                 {Math.abs(bal).toLocaleString()}
               </ThemedText>
               <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                {bal > 0 ? "عليه" : bal < 0 ? "له" : ""}
+                {bal > 0 ? "له" : bal < 0 ? "عليه" : ""}
               </ThemedText>
             </>
           );
