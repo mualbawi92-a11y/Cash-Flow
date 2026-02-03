@@ -18,6 +18,7 @@ import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
 import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances } from "@/lib/storage";
+import { getSubscriptionStatus, activateSubscription, deactivateSubscription, resetTransactionCount, getFreeLimit, SubscriptionStatus } from "@/lib/subscription";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, ThemesList, ThemeName } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -51,10 +52,21 @@ export default function SettingsScreen() {
   const [lockedCurrencies, setLockedCurrencies] = useState<string[]>([]);
   const [showRecalculateDialog, setShowRecalculateDialog] = useState(false);
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus>({
+    isSubscribed: false,
+    transactionCount: 0,
+    remainingFree: getFreeLimit(),
+    isLimitReached: false,
+  });
 
   const loadSettings = useCallback(async () => {
     const s = await getSettings();
     setSettings(s);
+  }, []);
+
+  const loadSubscriptionStatus = useCallback(async () => {
+    const status = await getSubscriptionStatus();
+    setSubscriptionStatus(status);
   }, []);
 
   const loadAccounts = useCallback(async () => {
@@ -66,7 +78,8 @@ export default function SettingsScreen() {
     useCallback(() => {
       loadSettings();
       loadAccounts();
-    }, [loadSettings, loadAccounts])
+      loadSubscriptionStatus();
+    }, [loadSettings, loadAccounts, loadSubscriptionStatus])
   );
 
   const toggleAccountLock = async (account: Account) => {
@@ -383,6 +396,84 @@ export default function SettingsScreen() {
             setShowRecalculateDialog(true);
           }}
         />
+
+        <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>الاشتراك</ThemedText>
+
+        <View style={[styles.subscriptionCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.cardBorder }]}>
+          <View style={styles.subscriptionHeader}>
+            <View style={[styles.subscriptionIcon, { backgroundColor: subscriptionStatus.isSubscribed ? theme.success + "20" : theme.warning + "20" }]}>
+              <Feather 
+                name={subscriptionStatus.isSubscribed ? "check-circle" : "alert-circle"} 
+                size={24} 
+                color={subscriptionStatus.isSubscribed ? theme.success : theme.warning} 
+              />
+            </View>
+            <View style={styles.subscriptionInfo}>
+              <ThemedText type="h4">
+                {subscriptionStatus.isSubscribed ? "مشترك" : "نسخة تجريبية"}
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                {subscriptionStatus.isSubscribed 
+                  ? "لديك وصول غير محدود للتطبيق" 
+                  : `${subscriptionStatus.transactionCount} / ${getFreeLimit()} عملية مستخدمة`}
+              </ThemedText>
+            </View>
+          </View>
+
+          {!subscriptionStatus.isSubscribed && subscriptionStatus.remainingFree > 0 ? (
+            <View style={[styles.progressBar, { backgroundColor: theme.border }]}>
+              <View 
+                style={[
+                  styles.progressFill, 
+                  { 
+                    backgroundColor: subscriptionStatus.remainingFree < 20 ? theme.error : theme.primary,
+                    width: `${(subscriptionStatus.transactionCount / getFreeLimit()) * 100}%` 
+                  }
+                ]} 
+              />
+            </View>
+          ) : null}
+
+          <View style={styles.subscriptionActions}>
+            {subscriptionStatus.isSubscribed ? (
+              <Pressable
+                onPress={async () => {
+                  await deactivateSubscription();
+                  loadSubscriptionStatus();
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                }}
+                style={[styles.subscriptionButton, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
+              >
+                <Feather name="x-circle" size={16} color={theme.error} />
+                <ThemedText style={{ color: theme.error }}>إلغاء الاشتراك</ThemedText>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={async () => {
+                  await activateSubscription();
+                  loadSubscriptionStatus();
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                }}
+                style={[styles.subscriptionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
+              >
+                <Feather name="star" size={16} color={theme.primary} />
+                <ThemedText style={{ color: theme.primary }}>تفعيل الاشتراك</ThemedText>
+              </Pressable>
+            )}
+
+            <Pressable
+              onPress={async () => {
+                await resetTransactionCount();
+                loadSubscriptionStatus();
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              }}
+              style={[styles.subscriptionButton, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+            >
+              <Feather name="rotate-ccw" size={16} color={theme.textSecondary} />
+              <ThemedText style={{ color: theme.textSecondary }}>إعادة تعيين العداد</ThemedText>
+            </Pressable>
+          </View>
+        </View>
 
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>إدارة الحسابات</ThemedText>
 
@@ -1304,5 +1395,50 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
     alignItems: "center",
     justifyContent: "center",
+  },
+  subscriptionCard: {
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    gap: Spacing.md,
+  },
+  subscriptionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  subscriptionIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: BorderRadius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  subscriptionInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  progressBar: {
+    height: 8,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    borderRadius: 4,
+  },
+  subscriptionActions: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    flexWrap: "wrap",
+  },
+  subscriptionButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
   },
 });

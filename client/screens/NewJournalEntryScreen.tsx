@@ -11,9 +11,11 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { Transaction, Account, getAccountTypeName, formatCurrency } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -24,6 +26,7 @@ export default function NewJournalEntryScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
+  const { showModal, checkAndIncrement, subscribe, closeModal } = useSubscription();
 
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
@@ -46,6 +49,9 @@ export default function NewJournalEntryScreen() {
   };
 
   const handleSubmit = async () => {
+    const canProceed = await checkAndIncrement();
+    if (!canProceed) return;
+
     if (!amount || parseFloat(amount) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ صحيح");
       return;
@@ -271,6 +277,11 @@ export default function NewJournalEntryScreen() {
 
       {renderAccountModal(fromAccountModalVisible, () => setFromAccountModalVisible(false), setFromAccount, fromAccount, "اختر الحساب المدين")}
       {renderAccountModal(toAccountModalVisible, () => setToAccountModalVisible(false), setToAccount, toAccount, "اختر الحساب الدائن")}
+      <SubscriptionModal
+        visible={showModal}
+        onClose={closeModal}
+        onSubscribe={subscribe}
+      />
     </KeyboardAwareScrollViewCompat>
   );
 }
