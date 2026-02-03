@@ -16,8 +16,8 @@ import Animated, {
 
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
-import { Account, formatCurrency, getAccountTypeName, getCurrencySymbol } from "@/types/transaction";
-import { getAccounts, getSettings } from "@/lib/storage";
+import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getCurrencySymbol, getTransactionTypeName } from "@/types/transaction";
+import { getAccounts, getSettings, getTransactionsForAccount, getCommissionsForAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -30,9 +30,10 @@ interface AccountCardProps {
   account: Account;
   onPress: () => void;
   selectedCurrency: string;
+  calculatedBalance: number;
 }
 
-function AccountCard({ account, onPress, selectedCurrency }: AccountCardProps) {
+function AccountCard({ account, onPress, selectedCurrency, calculatedBalance }: AccountCardProps) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
 
@@ -91,22 +92,15 @@ function AccountCard({ account, onPress, selectedCurrency }: AccountCardProps) {
       </View>
 
       <View style={styles.accountBalance}>
-        {(() => {
-          const bal = account.balances?.[selectedCurrency] ?? (account.currency === selectedCurrency ? account.balance : 0);
-          return (
-            <>
-              <ThemedText
-                type="h4"
-                style={{ color: bal > 0 ? theme.success : theme.error }}
-              >
-                {Math.abs(bal).toLocaleString()}
-              </ThemedText>
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                {bal > 0 ? "له" : bal < 0 ? "عليه" : ""}
-              </ThemedText>
-            </>
-          );
-        })()}
+        <ThemedText
+          type="h4"
+          style={{ color: calculatedBalance > 0 ? theme.success : calculatedBalance < 0 ? theme.error : theme.textSecondary }}
+        >
+          {Math.abs(calculatedBalance).toLocaleString()}
+        </ThemedText>
+        <ThemedText type="small" style={{ color: theme.textSecondary }}>
+          {calculatedBalance > 0 ? "له" : calculatedBalance < 0 ? "عليه" : ""}
+        </ThemedText>
       </View>
 
       <Feather name="chevron-left" size={20} color={theme.textSecondary} />
@@ -122,11 +116,90 @@ export default function AccountsScreen() {
   const navigation = useNavigation<NavigationProp>();
 
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountBalances, setAccountBalances] = useState<Record<string, Record<string, number>>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCurrencies, setActiveCurrencies] = useState<string[]>(["USD"]);
   const [selectedCurrency, setSelectedCurrency] = useState<string>("USD");
+
+  const calculateAccountBalances = async (accountId: string): Promise<Record<string, number>> => {
+    const [txns, comms] = await Promise.all([
+      getTransactionsForAccount(accountId),
+      getCommissionsForAccount(accountId),
+    ]);
+    
+    const balances: Record<string, number> = {};
+    
+    txns.filter(t => t.status !== "cancelled").forEach(t => {
+      if (t.type === "currency_exchange") {
+        const isSell = t.notes?.includes("بيع");
+        const isBuy = t.notes?.includes("شراء");
+        const isClientAccount = t.accountId === accountId;
+        const isTradingAccount = t.toAccountId === accountId;
+        
+        if (isClientAccount) {
+          if (!balances[t.currency]) balances[t.currency] = 0;
+          if (isSell) {
+            balances[t.currency] += t.amount;
+          } else if (isBuy) {
+            balances[t.currency] -= t.amount;
+          }
+          if (t.toAmount && t.toCurrency) {
+            if (!balances[t.toCurrency]) balances[t.toCurrency] = 0;
+            if (isSell) {
+              balances[t.toCurrency] -= t.toAmount;
+            } else if (isBuy) {
+              balances[t.toCurrency] += t.toAmount;
+            }
+          }
+        } else if (isTradingAccount) {
+          if (!balances[t.currency]) balances[t.currency] = 0;
+          if (isSell) {
+            balances[t.currency] -= t.amount;
+          } else if (isBuy) {
+            balances[t.currency] += t.amount;
+          }
+          if (t.toAmount && t.toCurrency) {
+            if (!balances[t.toCurrency]) balances[t.toCurrency] = 0;
+            if (isSell) {
+              balances[t.toCurrency] += t.toAmount;
+            } else if (isBuy) {
+              balances[t.toCurrency] -= t.toAmount;
+            }
+          }
+        }
+      } else {
+        const currency = t.currency || "USD";
+        if (!balances[currency]) balances[currency] = 0;
+        
+        if (t.type === "receipt") {
+          if (t.accountId === accountId) balances[currency] += t.amount;
+          else if (t.toAccountId === accountId) balances[currency] -= t.amount;
+        } else if (t.type === "payment") {
+          if (t.accountId === accountId) balances[currency] += t.amount;
+          else if (t.toAccountId === accountId) balances[currency] -= t.amount;
+        } else {
+          if (t.accountId === accountId) balances[currency] -= t.amount;
+          else if (t.toAccountId === accountId) balances[currency] += t.amount;
+        }
+      }
+    });
+    
+    comms.filter(c => c.status === "completed").forEach(c => {
+      const currency = c.currency || "USD";
+      if (!balances[currency]) balances[currency] = 0;
+      
+      if (c.accountId === accountId) {
+        if (c.type === "earned") balances[currency] -= c.amount;
+        else balances[currency] += c.amount;
+      } else if (c.commissionAccountId === accountId) {
+        balances[currency] += c.amount;
+      }
+    });
+    
+    return balances;
+  };
 
   const loadData = useCallback(async () => {
     const [accts, settings] = await Promise.all([getAccounts(), getSettings()]);
@@ -136,6 +209,13 @@ export default function AccountsScreen() {
     if (!currencies.includes(selectedCurrency)) {
       setSelectedCurrency(currencies[0] || "USD");
     }
+    
+    const allBalances: Record<string, Record<string, number>> = {};
+    await Promise.all(accts.map(async (acc) => {
+      allBalances[acc.id] = await calculateAccountBalances(acc.id);
+    }));
+    setAccountBalances(allBalances);
+    
     setLoading(false);
   }, [selectedCurrency]);
 
@@ -233,7 +313,12 @@ export default function AccountsScreen() {
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={renderEmpty}
         renderItem={({ item }) => (
-          <AccountCard account={item} onPress={() => handleAccountPress(item)} selectedCurrency={selectedCurrency} />
+          <AccountCard 
+            account={item} 
+            onPress={() => handleAccountPress(item)} 
+            selectedCurrency={selectedCurrency}
+            calculatedBalance={accountBalances[item.id]?.[selectedCurrency] ?? 0}
+          />
         )}
         refreshControl={
           <RefreshControl
