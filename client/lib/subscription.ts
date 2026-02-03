@@ -1,8 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Application from "expo-application";
+import { Platform } from "react-native";
+import { getApiUrl } from "./query-client";
 
 const TRANSACTION_COUNT_KEY = "app_transaction_count";
 const SUBSCRIPTION_KEY = "app_subscription";
 const ACTIVATION_CODE_KEY = "app_activation_code";
+const DEVICE_ID_KEY = "app_device_id";
 const FREE_LIMIT = 100;
 
 export const CONTACT_INFO = {
@@ -16,6 +20,32 @@ export interface SubscriptionStatus {
   remainingFree: number;
   isLimitReached: boolean;
   activationCode?: string;
+}
+
+async function getDeviceId(): Promise<string> {
+  try {
+    const cached = await AsyncStorage.getItem(DEVICE_ID_KEY);
+    if (cached) return cached;
+
+    let deviceId: string | null = null;
+
+    if (Platform.OS === "android") {
+      deviceId = Application.getAndroidId();
+    } else if (Platform.OS === "ios") {
+      deviceId = await Application.getIosIdForVendorAsync();
+    }
+
+    if (!deviceId) {
+      deviceId = `web-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    }
+
+    await AsyncStorage.setItem(DEVICE_ID_KEY, deviceId);
+    return deviceId;
+  } catch {
+    const fallback = `fallback-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    await AsyncStorage.setItem(DEVICE_ID_KEY, fallback);
+    return fallback;
+  }
 }
 
 export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
@@ -39,6 +69,29 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
   };
 }
 
+export async function checkServerActivation(): Promise<boolean> {
+  try {
+    const deviceId = await getDeviceId();
+    const response = await fetch(new URL("/api/check-activation", getApiUrl()).toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device_id: deviceId }),
+    });
+    const data = await response.json();
+    
+    if (data.activated) {
+      await AsyncStorage.setItem(SUBSCRIPTION_KEY, "true");
+      if (data.code) {
+        await AsyncStorage.setItem(ACTIVATION_CODE_KEY, data.code);
+      }
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export async function incrementTransactionCount(): Promise<SubscriptionStatus> {
   const status = await getSubscriptionStatus();
   
@@ -57,23 +110,33 @@ export async function incrementTransactionCount(): Promise<SubscriptionStatus> {
   };
 }
 
-export function validateActivationCode(code: string): boolean {
-  if (!code || code.length < 6) return false;
-  const cleanCode = code.toUpperCase().trim();
-  if (cleanCode.startsWith("MHA") && cleanCode.length >= 8) {
-    return true;
-  }
-  return false;
-}
-
 export async function activateWithCode(code: string): Promise<boolean> {
-  if (!validateActivationCode(code)) {
+  if (!code || code.trim().length < 6) {
     return false;
   }
-  
-  await AsyncStorage.setItem(SUBSCRIPTION_KEY, "true");
-  await AsyncStorage.setItem(ACTIVATION_CODE_KEY, code.toUpperCase().trim());
-  return true;
+
+  try {
+    const deviceId = await getDeviceId();
+    const cleanCode = code.toUpperCase().trim();
+    
+    const response = await fetch(new URL("/api/activate", getApiUrl()).toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: cleanCode, device_id: deviceId }),
+    });
+
+    const data = await response.json();
+    
+    if (data.success) {
+      await AsyncStorage.setItem(SUBSCRIPTION_KEY, "true");
+      await AsyncStorage.setItem(ACTIVATION_CODE_KEY, cleanCode);
+      return true;
+    }
+    
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 export async function deactivateSubscription(): Promise<void> {
