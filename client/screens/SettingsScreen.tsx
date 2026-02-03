@@ -15,6 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
 import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
@@ -48,6 +49,8 @@ export default function SettingsScreen() {
   const [showEditAccountModal, setShowEditAccountModal] = useState(false);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [lockedCurrencies, setLockedCurrencies] = useState<string[]>([]);
+  const [showRecalculateDialog, setShowRecalculateDialog] = useState(false);
+  const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
 
   const loadSettings = useCallback(async () => {
     const s = await getSettings();
@@ -375,23 +378,9 @@ export default function SettingsScreen() {
           icon="refresh-cw"
           label="إعادة حساب الأرصدة"
           value="تصحيح الأرصدة من المعاملات"
-          onPress={async () => {
+          onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            Alert.alert(
-              "إعادة حساب الأرصدة",
-              "سيتم إعادة حساب جميع أرصدة الحسابات من المعاملات. هل تريد المتابعة؟",
-              [
-                { text: "إلغاء", style: "cancel" },
-                {
-                  text: "متابعة",
-                  onPress: async () => {
-                    await recalculateAllBalances();
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                    Alert.alert("تم", "تم إعادة حساب جميع الأرصدة بنجاح");
-                  },
-                },
-              ]
-            );
+            setShowRecalculateDialog(true);
           }}
         />
 
@@ -746,30 +735,8 @@ export default function SettingsScreen() {
 
             <Pressable
               onPress={() => {
-                Alert.alert(
-                  "حذف جميع البيانات",
-                  "هل أنت متأكد من حذف جميع البيانات؟ سيتم حذف كل الحسابات والمعاملات والإعدادات. هذا الإجراء لا يمكن التراجع عنه!",
-                  [
-                    { text: "إلغاء", style: "cancel" },
-                    {
-                      text: "حذف الكل",
-                      style: "destructive",
-                      onPress: async () => {
-                        try {
-                          await AsyncStorage.clear();
-                          const { initializeSystemAccounts } = await import("@/lib/storage");
-                          await initializeSystemAccounts();
-                          Alert.alert("تم", "تم حذف جميع البيانات وإعادة إنشاء الحسابات الأساسية.");
-                          setShowBackupModal(false);
-                          loadSettings();
-                          loadAccounts();
-                        } catch (error) {
-                          Alert.alert("خطأ", "فشل حذف البيانات");
-                        }
-                      },
-                    },
-                  ]
-                );
+                setShowBackupModal(false);
+                setShowDeleteDataDialog(true);
               }}
               style={[styles.backupOption, { backgroundColor: theme.error + "10", borderColor: theme.error }]}
             >
@@ -1003,6 +970,44 @@ export default function SettingsScreen() {
           ) : null}
         </View>
       </Modal>
+
+      <ConfirmDialog
+        visible={showRecalculateDialog}
+        title="إعادة حساب الأرصدة"
+        message="سيتم إعادة حساب جميع أرصدة الحسابات من المعاملات. هل تريد المتابعة؟"
+        confirmText="متابعة"
+        cancelText="إلغاء"
+        onCancel={() => setShowRecalculateDialog(false)}
+        onConfirm={async () => {
+          setShowRecalculateDialog(false);
+          await recalculateAllBalances();
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }}
+      />
+
+      <ConfirmDialog
+        visible={showDeleteDataDialog}
+        title="تحذير"
+        message="سيتم حذف جميع البيانات بشكل نهائي. هل أنت متأكد؟"
+        confirmText="نعم، حذف"
+        cancelText="إلغاء"
+        destructive
+        onCancel={() => setShowDeleteDataDialog(false)}
+        onConfirm={async () => {
+          setShowDeleteDataDialog(false);
+          try {
+            const keys = await AsyncStorage.getAllKeys();
+            await AsyncStorage.multiRemove(keys);
+            const { initializeSystemAccounts } = await import("@/lib/storage");
+            await initializeSystemAccounts();
+            loadSettings();
+            loadAccounts();
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          } catch (error) {
+            console.error("Failed to delete data:", error);
+          }
+        }}
+      />
     </View>
   );
 }
