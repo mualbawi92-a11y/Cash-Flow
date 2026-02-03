@@ -97,12 +97,14 @@ export default function AccountDetailsScreen() {
           const isTradingAccount = t.toAccountId === initialAccount.id;
           
           if (isClientAccount) {
-            if (isSell) {
+            // شراء = العميل يشتري منا (يستلم عملة، يدفع دينار)
+            // بيع = العميل يبيع لنا (يسلم عملة، يستلم دينار)
+            if (isBuy) {
               credit = t.amount;
-              description = `صرف عملات - بيع ${t.currency}`;
-            } else if (isBuy) {
-              debit = t.amount;
               description = `صرف عملات - شراء ${t.currency}`;
+            } else if (isSell) {
+              debit = t.amount;
+              description = `صرف عملات - بيع ${t.currency}`;
             }
             
             runningBalance = runningBalance - debit + credit;
@@ -126,12 +128,12 @@ export default function AccountDetailsScreen() {
               let iqd_credit = 0;
               let iqd_description = "";
               
-              if (isSell) {
+              if (isBuy) {
                 iqd_debit = t.toAmount;
-                iqd_description = `صرف عملات - مقابل بيع ${t.currency} (${t.toCurrency})`;
-              } else if (isBuy) {
-                iqd_credit = t.toAmount;
                 iqd_description = `صرف عملات - مقابل شراء ${t.currency} (${t.toCurrency})`;
+              } else if (isSell) {
+                iqd_credit = t.toAmount;
+                iqd_description = `صرف عملات - مقابل بيع ${t.currency} (${t.toCurrency})`;
               }
               
               runningBalance = runningBalance - iqd_debit + iqd_credit;
@@ -151,12 +153,13 @@ export default function AccountDetailsScreen() {
               });
             }
           } else if (isTradingAccount) {
-            if (isSell) {
+            // حساب التداول: عكس حساب العميل
+            if (isBuy) {
               debit = t.amount;
-              description = `صرف عملات - بيع ${t.currency}`;
-            } else if (isBuy) {
-              credit = t.amount;
               description = `صرف عملات - شراء ${t.currency}`;
+            } else if (isSell) {
+              credit = t.amount;
+              description = `صرف عملات - بيع ${t.currency}`;
             }
             
             runningBalance = runningBalance - debit + credit;
@@ -180,12 +183,13 @@ export default function AccountDetailsScreen() {
               let iqd_credit = 0;
               let iqd_description = "";
               
-              if (isSell) {
+              // حساب التداول: عكس حساب العميل للدينار أيضاً
+              if (isBuy) {
                 iqd_credit = t.toAmount;
-                iqd_description = `صرف عملات - مقابل بيع ${t.currency} (${t.toCurrency})`;
-              } else if (isBuy) {
-                iqd_debit = t.toAmount;
                 iqd_description = `صرف عملات - مقابل شراء ${t.currency} (${t.toCurrency})`;
+              } else if (isSell) {
+                iqd_debit = t.toAmount;
+                iqd_description = `صرف عملات - مقابل بيع ${t.currency} (${t.toCurrency})`;
               }
               
               runningBalance = runningBalance - iqd_debit + iqd_credit;
@@ -350,17 +354,33 @@ export default function AccountDetailsScreen() {
     return recalculated.reverse();
   }, [allStatements, selectedCurrency, startDate, endDate, selectedTypes]);
 
+  // Calculate balances per currency from all statements (not filtered)
+  const calculatedBalances = useMemo(() => {
+    const balances: Record<string, number> = {};
+    
+    // Process statements in chronological order (oldest first)
+    const chronological = [...allStatements].reverse();
+    
+    chronological.forEach(s => {
+      const currency = s.transaction?.currency || s.commission?.currency || selectedCurrency;
+      if (!balances[currency]) balances[currency] = 0;
+      balances[currency] = balances[currency] - s.debit + s.credit;
+    });
+    
+    return balances;
+  }, [allStatements, selectedCurrency]);
+
   // Get the current balance for the selected currency
   const selectedCurrencyBalance = useMemo(() => {
     if (filteredStatements.length > 0) {
       return filteredStatements[0].balance; // First item is most recent due to reverse
     }
-    // Fallback to account.balances if no statements
-    if (account.balances && account.balances[selectedCurrency] !== undefined) {
-      return account.balances[selectedCurrency];
+    // Fallback to calculated balances
+    if (calculatedBalances[selectedCurrency] !== undefined) {
+      return calculatedBalances[selectedCurrency];
     }
     return 0;
-  }, [filteredStatements, account.balances, selectedCurrency]);
+  }, [filteredStatements, calculatedBalances, selectedCurrency]);
 
   const generatePDF = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -606,9 +626,9 @@ export default function AccountDetailsScreen() {
 
         <View style={styles.balanceSection}>
           <ThemedText type="body" style={{ color: theme.textSecondary }}>الأرصدة</ThemedText>
-          {account.balances && Object.keys(account.balances).length > 0 ? (
+          {Object.keys(calculatedBalances).length > 0 ? (
             <View style={styles.multiCurrencyBalances}>
-              {Object.entries(account.balances)
+              {Object.entries(calculatedBalances)
                 .filter(([_, bal]) => bal !== 0)
                 .map(([currency, bal]) => (
                   <View key={currency} style={[styles.currencyBalanceItem, { backgroundColor: theme.backgroundSecondary }]}>
@@ -621,7 +641,7 @@ export default function AccountDetailsScreen() {
                     </ThemedText>
                   </View>
                 ))}
-              {Object.values(account.balances).every(bal => bal === 0) ? (
+              {Object.values(calculatedBalances).every(bal => bal === 0) ? (
                 <ThemedText type="h2" style={{ color: theme.success }}>
                   {formatCurrency(0, selectedCurrency)}
                 </ThemedText>
