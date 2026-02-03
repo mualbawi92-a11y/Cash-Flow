@@ -63,17 +63,43 @@
 ## Subscription System (نظام الاشتراك)
 - **النسخة التجريبية**: 100 عملية مجانية
 - **بعد انتهاء الحد**: يظهر نافذة الاشتراك ولا يمكن إضافة عمليات جديدة
-- **تفعيل الاشتراك**: من الإعدادات → قسم "الاشتراك"
-- **الملفات**:
-  - `client/lib/subscription.ts`: منطق الاشتراك وتتبع العمليات
-  - `client/hooks/useSubscription.ts`: Hook للاستخدام في الشاشات
-  - `client/components/SubscriptionModal.tsx`: نافذة طلب الاشتراك
-- **ملاحظة**: حالياً التفعيل يتم محلياً من الإعدادات (بدون دفع حقيقي). يمكن ربطه بـ Stripe لاحقاً.
+- **تفعيل الاشتراك**: من الإعدادات → قسم "الاشتراك" → إدخال كود التفعيل
+
+### لوحة تحكم الأكواد (Admin Panel)
+- **الرابط**: `/admin` (مثال: https://your-domain.replit.app/admin)
+- **كلمة المرور الافتراضية**: `admin123`
+- **تغيير كلمة المرور**: أضف متغير البيئة `ADMIN_PASSWORD` بالقيمة المطلوبة
+
+### آلية التفعيل:
+1. **توليد كود**: من لوحة التحكم → "توليد كود" → يمكن إضافة اسم العميل وملاحظات
+2. **إرسال الكود**: أرسل الكود للمستخدم عبر واتساب أو اتصال
+3. **التفعيل**: المستخدم يدخل الكود في التطبيق → يتم ربط الكود بمعرف الجهاز
+4. **الحماية**: الكود لا يمكن استخدامه على جهاز آخر بعد التفعيل
+5. **إعادة التعيين**: يمكن إلغاء ربط الكود بالجهاز من لوحة التحكم (لنقله لجهاز جديد)
+
+### الملفات:
+- `client/lib/subscription.ts`: منطق الاشتراك وتتبع العمليات والتواصل مع السيرفر
+- `client/hooks/useSubscription.ts`: Hook للاستخدام في الشاشات
+- `client/components/SubscriptionModal.tsx`: نافذة طلب الاشتراك
+- `server/routes.ts`: API endpoints للأكواد
+- `server/templates/admin-panel.html`: لوحة التحكم
+
+### قاعدة البيانات:
+جدول `activation_codes`:
+- `id`: معرف فريد
+- `code`: كود التفعيل (يبدأ بـ MHA)
+- `device_id`: معرف الجهاز المربوط
+- `customer_name`: اسم العميل
+- `is_used`: هل الكود مستخدم
+- `created_at`: تاريخ الإنشاء
+- `activated_at`: تاريخ التفعيل
+- `notes`: ملاحظات
 
 ## Tech Stack
 - **Frontend**: React Native with Expo
 - **Backend**: Express.js (for API serving)
-- **Storage**: AsyncStorage (local)
+- **Database**: PostgreSQL (for activation codes)
+- **Storage**: AsyncStorage (local app data)
 - **Navigation**: React Navigation 7+
 - **UI**: Custom components with iOS liquid glass design
 - **Icons**: Feather icons from @expo/vector-icons
