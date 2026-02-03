@@ -30,7 +30,7 @@ export default function NewTransferScreen() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ScreenRouteProp>();
   const editTransaction = route.params?.transaction;
-  const { showModal, checkAndIncrement, subscribe, closeModal } = useSubscription();
+  const { showModal, checkAndIncrement, closeModal } = useSubscription();
 
   const [type, setType] = useState<"transfer" | "outgoing_transfer">(editTransaction?.type === "outgoing_transfer" ? "outgoing_transfer" : "transfer");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>(editTransaction?.senderName ? "cash" : "deferred");
@@ -765,7 +765,7 @@ export default function NewTransferScreen() {
       <SubscriptionModal
         visible={showModal}
         onClose={closeModal}
-        onSubscribe={subscribe}
+        onActivated={closeModal}
       />
     </KeyboardAwareScrollViewCompat>
   );

@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, ScrollView, Pressable, Switch, TextInput, Modal, Image, Alert, Platform, FlatList } from "react-native";
+import { View, StyleSheet, ScrollView, Pressable, Switch, TextInput, Modal, Image, Alert, Platform, FlatList, Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -18,7 +18,7 @@ import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
 import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances } from "@/lib/storage";
-import { getSubscriptionStatus, activateSubscription, deactivateSubscription, resetTransactionCount, getFreeLimit, SubscriptionStatus } from "@/lib/subscription";
+import { getSubscriptionStatus, activateWithCode, deactivateSubscription, resetTransactionCount, getFreeLimit, SubscriptionStatus, CONTACT_INFO } from "@/lib/subscription";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, ThemesList, ThemeName } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -58,6 +58,7 @@ export default function SettingsScreen() {
     remainingFree: getFreeLimit(),
     isLimitReached: false,
   });
+  const [activationCode, setActivationCode] = useState("");
 
   const loadSettings = useCallback(async () => {
     const s = await getSettings();
@@ -434,8 +435,11 @@ export default function SettingsScreen() {
             </View>
           ) : null}
 
-          <View style={styles.subscriptionActions}>
-            {subscriptionStatus.isSubscribed ? (
+          {subscriptionStatus.isSubscribed ? (
+            <View style={styles.subscriptionActions}>
+              <ThemedText type="small" style={{ color: theme.success }}>
+                الكود: {subscriptionStatus.activationCode || "مفعل"}
+              </ThemedText>
               <Pressable
                 onPress={async () => {
                   await deactivateSubscription();
@@ -447,32 +451,64 @@ export default function SettingsScreen() {
                 <Feather name="x-circle" size={16} color={theme.error} />
                 <ThemedText style={{ color: theme.error }}>إلغاء الاشتراك</ThemedText>
               </Pressable>
-            ) : (
-              <Pressable
-                onPress={async () => {
-                  await activateSubscription();
-                  loadSubscriptionStatus();
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                }}
-                style={[styles.subscriptionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
-              >
-                <Feather name="star" size={16} color={theme.primary} />
-                <ThemedText style={{ color: theme.primary }}>تفعيل الاشتراك</ThemedText>
-              </Pressable>
-            )}
+            </View>
+          ) : (
+            <View style={{ gap: Spacing.md }}>
+              <View style={[styles.contactInfo, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
+                  للحصول على كود التفعيل، تواصل معنا:
+                </ThemedText>
+                <View style={styles.subscriptionActions}>
+                  <Pressable
+                    onPress={() => Linking.openURL(`tel:${CONTACT_INFO.phone}`)}
+                    style={[styles.subscriptionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
+                  >
+                    <Feather name="phone" size={16} color={theme.primary} />
+                    <ThemedText style={{ color: theme.primary }}>اتصال</ThemedText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => Linking.openURL(`https://wa.me/${CONTACT_INFO.whatsapp.replace(/^0/, "964")}`)}
+                    style={[styles.subscriptionButton, { backgroundColor: "#25D36620", borderColor: "#25D366" }]}
+                  >
+                    <Feather name="message-circle" size={16} color="#25D366" />
+                    <ThemedText style={{ color: "#25D366" }}>واتساب</ThemedText>
+                  </Pressable>
+                </View>
+              </View>
 
-            <Pressable
-              onPress={async () => {
-                await resetTransactionCount();
-                loadSubscriptionStatus();
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              }}
-              style={[styles.subscriptionButton, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
-            >
-              <Feather name="rotate-ccw" size={16} color={theme.textSecondary} />
-              <ThemedText style={{ color: theme.textSecondary }}>إعادة تعيين العداد</ThemedText>
-            </Pressable>
-          </View>
+              <View style={styles.codeInputRow}>
+                <TextInput
+                  value={activationCode}
+                  onChangeText={setActivationCode}
+                  placeholder="أدخل كود التفعيل"
+                  placeholderTextColor={theme.textSecondary}
+                  style={[styles.codeInput, { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text }]}
+                  autoCapitalize="characters"
+                />
+                <Pressable
+                  onPress={async () => {
+                    if (!activationCode.trim()) {
+                      Alert.alert("خطأ", "الرجاء إدخال كود التفعيل");
+                      return;
+                    }
+                    const success = await activateWithCode(activationCode);
+                    if (success) {
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                      Alert.alert("تم التفعيل", "تم تفعيل الاشتراك بنجاح!");
+                      setActivationCode("");
+                      loadSubscriptionStatus();
+                    } else {
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+                      Alert.alert("خطأ", "كود التفعيل غير صحيح");
+                    }
+                  }}
+                  style={[styles.activateButton, { backgroundColor: theme.success }]}
+                >
+                  <Feather name="check" size={20} color="#FFFFFF" />
+                </Pressable>
+              </View>
+            </View>
+          )}
         </View>
 
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>إدارة الحسابات</ThemedText>
@@ -1440,5 +1476,31 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
+  },
+  contactInfo: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  codeInputRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    alignItems: "center",
+  },
+  codeInput: {
+    flex: 1,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    padding: Spacing.md,
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  activateButton: {
+    width: 48,
+    height: 48,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

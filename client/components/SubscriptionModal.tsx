@@ -1,25 +1,52 @@
-import React from "react";
-import { View, StyleSheet, Modal, Pressable, Linking, Platform } from "react-native";
+import React, { useState } from "react";
+import { View, StyleSheet, Modal, Pressable, Linking, TextInput, Alert, Platform } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { getFreeLimit } from "@/lib/subscription";
+import { getFreeLimit, CONTACT_INFO, activateWithCode } from "@/lib/subscription";
 
 interface SubscriptionModalProps {
   visible: boolean;
   onClose: () => void;
-  onSubscribe?: () => void;
+  onActivated?: () => void;
 }
 
-export function SubscriptionModal({ visible, onClose, onSubscribe }: SubscriptionModalProps) {
+export function SubscriptionModal({ visible, onClose, onActivated }: SubscriptionModalProps) {
   const { theme } = useTheme();
   const freeLimit = getFreeLimit();
+  const [activationCode, setActivationCode] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubscribe = () => {
-    if (onSubscribe) {
-      onSubscribe();
+  const handleActivate = async () => {
+    if (!activationCode.trim()) {
+      Alert.alert("خطأ", "الرجاء إدخال كود التفعيل");
+      return;
     }
+
+    setLoading(true);
+    const success = await activateWithCode(activationCode);
+    setLoading(false);
+
+    if (success) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert("تم التفعيل", "تم تفعيل الاشتراك بنجاح! يمكنك الآن استخدام التطبيق بدون قيود.");
+      setActivationCode("");
+      if (onActivated) onActivated();
+      onClose();
+    } else {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert("خطأ", "كود التفعيل غير صحيح. تأكد من الكود وحاول مرة أخرى.");
+    }
+  };
+
+  const handleCall = () => {
+    Linking.openURL(`tel:${CONTACT_INFO.phone}`);
+  };
+
+  const handleWhatsApp = () => {
+    Linking.openURL(`https://wa.me/${CONTACT_INFO.whatsapp.replace(/^0/, "964")}`);
   };
 
   return (
@@ -44,37 +71,55 @@ export function SubscriptionModal({ visible, onClose, onSubscribe }: Subscriptio
           </ThemedText>
 
           <ThemedText style={[styles.message, { color: theme.textSecondary }]}>
-            للاستمرار في استخدام التطبيق، يرجى الاشتراك للحصول على وصول غير محدود.
+            للاستمرار في استخدام التطبيق، تواصل معنا للحصول على كود التفعيل:
           </ThemedText>
 
-          <View style={styles.featuresContainer}>
-            <View style={styles.featureRow}>
-              <Feather name="check-circle" size={20} color={theme.success} />
-              <ThemedText style={[styles.featureText, { color: theme.text }]}>
-                عمليات غير محدودة
-              </ThemedText>
-            </View>
-            <View style={styles.featureRow}>
-              <Feather name="check-circle" size={20} color={theme.success} />
-              <ThemedText style={[styles.featureText, { color: theme.text }]}>
-                جميع الميزات متاحة
-              </ThemedText>
-            </View>
-            <View style={styles.featureRow}>
-              <Feather name="check-circle" size={20} color={theme.success} />
-              <ThemedText style={[styles.featureText, { color: theme.text }]}>
-                دعم فني
-              </ThemedText>
-            </View>
+          <View style={styles.contactButtons}>
+            <Pressable
+              onPress={handleCall}
+              style={[styles.contactButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
+            >
+              <Feather name="phone" size={20} color={theme.primary} />
+              <ThemedText style={{ color: theme.primary }}>اتصال</ThemedText>
+            </Pressable>
+
+            <Pressable
+              onPress={handleWhatsApp}
+              style={[styles.contactButton, { backgroundColor: "#25D36620", borderColor: "#25D366" }]}
+            >
+              <Feather name="message-circle" size={20} color="#25D366" />
+              <ThemedText style={{ color: "#25D366" }}>واتساب</ThemedText>
+            </Pressable>
           </View>
 
+          <View style={[styles.divider, { backgroundColor: theme.border }]} />
+
+          <ThemedText type="body" style={[styles.codeLabel, { color: theme.text }]}>
+            أدخل كود التفعيل:
+          </ThemedText>
+
+          <TextInput
+            value={activationCode}
+            onChangeText={setActivationCode}
+            placeholder="MHAXXXXX"
+            placeholderTextColor={theme.textSecondary}
+            style={[styles.codeInput, { 
+              backgroundColor: theme.backgroundSecondary, 
+              borderColor: theme.border,
+              color: theme.text 
+            }]}
+            autoCapitalize="characters"
+            autoCorrect={false}
+          />
+
           <Pressable
-            style={[styles.subscribeButton, { backgroundColor: theme.primary }]}
-            onPress={handleSubscribe}
+            onPress={handleActivate}
+            disabled={loading}
+            style={[styles.activateButton, { backgroundColor: theme.success }]}
           >
-            <Feather name="star" size={20} color="#FFFFFF" />
-            <ThemedText style={styles.subscribeButtonText}>
-              اشترك الآن
+            <Feather name="check-circle" size={20} color="#FFFFFF" />
+            <ThemedText style={styles.activateButtonText}>
+              {loading ? "جاري التحقق..." : "تفعيل"}
             </ThemedText>
           </Pressable>
 
@@ -124,23 +169,43 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
     lineHeight: 24,
   },
-  featuresContainer: {
-    width: "100%",
-    marginTop: Spacing.lg,
-    marginBottom: Spacing.xl,
+  contactButtons: {
+    flexDirection: "row",
+    gap: Spacing.md,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.lg,
   },
-  featureRow: {
-    flexDirection: "row-reverse",
+  contactButton: {
+    flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+  },
+  divider: {
+    width: "100%",
+    height: 1,
+    marginVertical: Spacing.lg,
+  },
+  codeLabel: {
+    alignSelf: "flex-start",
     marginBottom: Spacing.sm,
   },
-  featureText: {
-    flex: 1,
-    textAlign: "right",
+  codeInput: {
+    width: "100%",
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    padding: Spacing.md,
+    fontSize: 18,
+    fontWeight: "600",
+    textAlign: "center",
+    letterSpacing: 2,
+    marginBottom: Spacing.md,
   },
-  subscribeButton: {
-    flexDirection: "row-reverse",
+  activateButton: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: Spacing.sm,
@@ -149,7 +214,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     marginBottom: Spacing.md,
   },
-  subscribeButtonText: {
+  activateButtonText: {
     color: "#FFFFFF",
     fontWeight: "600",
     fontSize: 16,

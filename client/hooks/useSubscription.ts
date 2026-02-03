@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from "react";
 import { 
   getSubscriptionStatus, 
   incrementTransactionCount, 
-  activateSubscription,
+  activateWithCode,
   SubscriptionStatus 
 } from "@/lib/subscription";
 
@@ -49,10 +49,13 @@ export function useSubscription() {
     return true;
   }, []);
 
-  const subscribe = useCallback(async () => {
-    await activateSubscription();
-    await loadStatus();
-    setShowModal(false);
+  const activateCode = useCallback(async (code: string): Promise<boolean> => {
+    const success = await activateWithCode(code);
+    if (success) {
+      await loadStatus();
+      setShowModal(false);
+    }
+    return success;
   }, [loadStatus]);
 
   const closeModal = useCallback(() => {
@@ -68,7 +71,7 @@ export function useSubscription() {
     loading,
     showModal,
     checkAndIncrement,
-    subscribe,
+    activateCode,
     closeModal,
     openModal,
     refresh: loadStatus,

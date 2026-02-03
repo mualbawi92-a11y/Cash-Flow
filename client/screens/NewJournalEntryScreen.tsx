@@ -26,7 +26,7 @@ export default function NewJournalEntryScreen() {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
-  const { showModal, checkAndIncrement, subscribe, closeModal } = useSubscription();
+  const { showModal, checkAndIncrement, closeModal } = useSubscription();
 
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
@@ -280,7 +280,7 @@ export default function NewJournalEntryScreen() {
       <SubscriptionModal
         visible={showModal}
         onClose={closeModal}
-        onSubscribe={subscribe}
+        onActivated={closeModal}
       />
     </KeyboardAwareScrollViewCompat>
   );

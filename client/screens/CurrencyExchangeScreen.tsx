@@ -31,7 +31,7 @@ export default function CurrencyExchangeScreen() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ScreenRouteProp>();
   const editTransaction = route.params?.transaction;
-  const { showModal, checkAndIncrement, subscribe, closeModal } = useSubscription();
+  const { showModal, checkAndIncrement, closeModal } = useSubscription();
 
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   const [exchangeType, setExchangeType] = useState<ExchangeType>("sell");
@@ -460,7 +460,7 @@ export default function CurrencyExchangeScreen() {
       <SubscriptionModal
         visible={showModal}
         onClose={closeModal}
-        onSubscribe={subscribe}
+        onActivated={closeModal}
       />
     </KeyboardAwareScrollViewCompat>
   );
