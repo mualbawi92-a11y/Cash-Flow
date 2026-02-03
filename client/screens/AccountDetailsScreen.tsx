@@ -290,9 +290,6 @@ export default function AccountDetailsScreen() {
       }
     });
 
-    const finalBalance = entries.length > 0 ? entries[entries.length - 1].balance : 0;
-    setAccount(prev => ({ ...prev, balance: finalBalance }));
-    updateAccount(initialAccount.id, { balance: finalBalance });
     setAllStatements(entries.reverse());
   }, [initialAccount.id]);
 
