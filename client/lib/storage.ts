@@ -736,7 +736,7 @@ export async function importBalanceSheet(): Promise<{ accountsCreated: number; b
     return id;
   };
 
-  const openingBalanceAccountId = getOrCreateAccount("رصيد افتتاحي");
+  const cashBoxId = "sys_cash_box";
 
   for (const item of json.data) {
     const name = item.name?.trim();
@@ -756,9 +756,9 @@ export async function importBalanceSheet(): Promise<{ accountsCreated: number; b
 
     if (balance < 0) {
       debitAccId = accountId;
-      creditAccId = openingBalanceAccountId;
+      creditAccId = cashBoxId;
     } else {
-      debitAccId = openingBalanceAccountId;
+      debitAccId = cashBoxId;
       creditAccId = accountId;
     }
 
