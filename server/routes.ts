@@ -286,6 +286,72 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/import/balance-sheet", async (req, res) => {
+    try {
+      const excelDir = path.resolve(process.cwd(), "attached_assets");
+      const files = fs.readdirSync(excelDir).filter(f => f.endsWith(".xlsx"));
+      
+      if (files.length === 0) {
+        return res.status(404).json({ error: "No Excel files found" });
+      }
+
+      const balanceData: any[] = [];
+
+      for (const file of files) {
+        const filePath = path.join(excelDir, file);
+        const workbook = XLSX.readFile(filePath);
+        
+        for (const sheetName of workbook.SheetNames) {
+          const sheet = workbook.Sheets[sheetName];
+          const data: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+          
+          if (data.length < 2) continue;
+
+          const header = data[0];
+          if (!header || !Array.isArray(header)) continue;
+          const headerStr = header.map(h => String(h || "").trim());
+          
+          const hasBalanceHeader = headerStr.some(h => h.includes("الرصيد")) && headerStr.some(h => h.includes("الاسم"));
+          if (!hasBalanceHeader) continue;
+
+          const nameIdx = headerStr.findIndex(h => h.includes("الاسم"));
+          const balanceIdx = headerStr.findIndex(h => h.includes("الرصيد"));
+          const lastPayIdx = headerStr.findIndex(h => h.includes("سداد"));
+
+          for (let i = 1; i < data.length; i++) {
+            const row = data[i];
+            if (!row || !row[nameIdx]) continue;
+            
+            const name = String(row[nameIdx]).trim();
+            const balance = Number(row[balanceIdx]) || 0;
+            let lastPayment = "";
+            if (lastPayIdx >= 0 && row[lastPayIdx]) {
+              lastPayment = String(row[lastPayIdx]);
+            }
+
+            if (!name) continue;
+
+            balanceData.push({
+              name,
+              balance,
+              lastPayment,
+              fileName: file,
+            });
+          }
+        }
+      }
+
+      res.json({ 
+        success: true, 
+        data: balanceData,
+        totalAccounts: balanceData.length,
+      });
+    } catch (error: any) {
+      console.error("Error parsing balance sheet:", error);
+      res.status(500).json({ error: "Failed to parse balance sheet", details: error.message });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

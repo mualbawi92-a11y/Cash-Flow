@@ -11,11 +11,9 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, getSettings, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
-import { useSubscription } from "@/hooks/useSubscription";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -30,7 +28,6 @@ export default function NewTransferScreen() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ScreenRouteProp>();
   const editTransaction = route.params?.transaction;
-  const { showModal, checkAndIncrement, closeModal } = useSubscription();
 
   const [type, setType] = useState<"transfer" | "outgoing_transfer">(editTransaction?.type === "outgoing_transfer" ? "outgoing_transfer" : "transfer");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>(editTransaction?.senderName ? "cash" : "deferred");
@@ -84,11 +81,6 @@ export default function NewTransferScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!isEditing) {
-      const canProceed = await checkAndIncrement();
-      if (!canProceed) return;
-    }
-
     if (!amount || parseFloat(amount) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ صحيح");
       return;
@@ -762,11 +754,6 @@ export default function NewTransferScreen() {
         </View>
       </Modal>
 
-      <SubscriptionModal
-        visible={showModal}
-        onClose={closeModal}
-        onActivated={closeModal}
-      />
     </KeyboardAwareScrollViewCompat>
   );
 }

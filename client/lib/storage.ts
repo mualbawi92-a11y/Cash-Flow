@@ -553,13 +553,15 @@ export async function recalculateAllBalances(): Promise<void> {
 
 const SYSTEM_ACCOUNT_NAME_MAP: Record<string, string> = {
   "عمولات محققه": "sys_commission_earned",
+  "عمولات مدفوعه": "sys_commission_paid",
   "بيع و شراء": "sys_currency_trading",
 };
 
 function getAccountTypeForName(name: string): Account["type"] {
   if (name.startsWith("صندوق")) return "cash";
-  if (name === "سوبر كي") return "bank";
-  if (name === "عطاء فرع كربلاء" || name === "عطاء" || name.startsWith("عطاء")) return "supplier";
+  if (name === "سوبر كي" || name === "زين كاش" || name === "بطاقة نيو") return "bank";
+  if (name.startsWith("عطاء")) return "supplier";
+  if (name === "نقد في الطريق") return "cash";
   return "client";
 }
 
@@ -684,4 +686,102 @@ export async function importExcelData(): Promise<{ accountsCreated: number; tran
   await recalculateAllBalances();
 
   return { accountsCreated, transactionsImported };
+}
+
+export async function importBalanceSheet(): Promise<{ accountsCreated: number; balancesSet: number }> {
+  const baseUrl = getApiUrl();
+  const url = new URL("/api/import/balance-sheet", baseUrl);
+  const res = await fetch(url.href);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch balance sheet: ${res.status}`);
+  }
+  const json = await res.json();
+  if (!json.success || !json.data) {
+    throw new Error("Invalid response from server");
+  }
+
+  const existingAccounts = await getAccounts();
+  const allTransactions = await getTransactions();
+  let accountsCreated = 0;
+  let balancesSet = 0;
+
+  const findAccountByName = (name: string): Account | undefined => {
+    const trimmed = name.trim();
+    return existingAccounts.find(a => a.name.trim().toLowerCase() === trimmed.toLowerCase());
+  };
+
+  const getOrCreateAccount = (name: string): string => {
+    const systemId = SYSTEM_ACCOUNT_NAME_MAP[name.trim()];
+    if (systemId) return systemId;
+
+    const existing = findAccountByName(name);
+    if (existing) return existing.id;
+
+    const id = generateId();
+    const acctType = getAccountTypeForName(name);
+    const newAccount: Account = {
+      id,
+      name: name.trim(),
+      type: acctType,
+      currency: "IQD",
+      currencies: ["IQD"],
+      balance: 0,
+      balances: {},
+      phone: "",
+      address: "",
+      createdAt: new Date().toISOString(),
+    };
+    existingAccounts.push(newAccount);
+    accountsCreated++;
+    return id;
+  };
+
+  const openingBalanceAccountId = getOrCreateAccount("رصيد افتتاحي");
+
+  for (const item of json.data) {
+    const name = item.name?.trim();
+    if (!name) continue;
+
+    const balance = Number(item.balance) || 0;
+    if (balance === 0) {
+      getOrCreateAccount(name);
+      continue;
+    }
+
+    const accountId = getOrCreateAccount(name);
+    const absBalance = Math.abs(balance);
+
+    let debitAccId: string;
+    let creditAccId: string;
+
+    if (balance < 0) {
+      debitAccId = accountId;
+      creditAccId = openingBalanceAccountId;
+    } else {
+      debitAccId = openingBalanceAccountId;
+      creditAccId = accountId;
+    }
+
+    const transaction: Transaction = {
+      id: generateId(),
+      type: "journal_entry",
+      amount: absBalance,
+      currency: "IQD",
+      accountId: debitAccId,
+      toAccountId: creditAccId,
+      notes: `رصيد افتتاحي - ${name}`,
+      status: "completed",
+      createdAt: new Date().toISOString(),
+    };
+
+    allTransactions.unshift(transaction);
+    balancesSet++;
+  }
+
+  await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(existingAccounts));
+  await AsyncStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(allTransactions));
+
+  await recalculateAllBalances();
+
+  return { accountsCreated, balancesSet };
 }

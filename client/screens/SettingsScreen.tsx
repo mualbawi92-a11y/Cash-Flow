@@ -17,8 +17,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
-import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances, importExcelData } from "@/lib/storage";
-import { getSubscriptionStatus, activateWithCode, deactivateSubscription, resetTransactionCount, getFreeLimit, SubscriptionStatus, CONTACT_INFO } from "@/lib/subscription";
+import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances, importExcelData, importBalanceSheet } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, ThemesList, ThemeName } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -54,22 +53,12 @@ export default function SettingsScreen() {
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
-  const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus>({
-    isSubscribed: false,
-    transactionCount: 0,
-    remainingFree: getFreeLimit(),
-    isLimitReached: false,
-  });
-  const [activationCode, setActivationCode] = useState("");
+  const [showImportTypeDialog, setShowImportTypeDialog] = useState(false);
+  const [showBalanceImportDialog, setShowBalanceImportDialog] = useState(false);
 
   const loadSettings = useCallback(async () => {
     const s = await getSettings();
     setSettings(s);
-  }, []);
-
-  const loadSubscriptionStatus = useCallback(async () => {
-    const status = await getSubscriptionStatus();
-    setSubscriptionStatus(status);
   }, []);
 
   const loadAccounts = useCallback(async () => {
@@ -81,8 +70,7 @@ export default function SettingsScreen() {
     useCallback(() => {
       loadSettings();
       loadAccounts();
-      loadSubscriptionStatus();
-    }, [loadSettings, loadAccounts, loadSubscriptionStatus])
+    }, [loadSettings, loadAccounts])
   );
 
   const toggleAccountLock = async (account: Account) => {
@@ -400,129 +388,28 @@ export default function SettingsScreen() {
           }}
         />
 
-        <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>الاشتراك</ThemedText>
-
-        <View style={[styles.subscriptionCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.cardBorder }]}>
-          <View style={styles.subscriptionHeader}>
-            <View style={[styles.subscriptionIcon, { backgroundColor: subscriptionStatus.isSubscribed ? theme.success + "20" : theme.warning + "20" }]}>
-              <Feather 
-                name={subscriptionStatus.isSubscribed ? "check-circle" : "alert-circle"} 
-                size={24} 
-                color={subscriptionStatus.isSubscribed ? theme.success : theme.warning} 
-              />
-            </View>
-            <View style={styles.subscriptionInfo}>
-              <ThemedText type="h4">
-                {subscriptionStatus.isSubscribed ? "مشترك" : "نسخة تجريبية"}
-              </ThemedText>
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                {subscriptionStatus.isSubscribed 
-                  ? "لديك وصول غير محدود للتطبيق" 
-                  : `${subscriptionStatus.transactionCount} / ${getFreeLimit()} عملية مستخدمة`}
-              </ThemedText>
-            </View>
-          </View>
-
-          {!subscriptionStatus.isSubscribed && subscriptionStatus.remainingFree > 0 ? (
-            <View style={[styles.progressBar, { backgroundColor: theme.border }]}>
-              <View 
-                style={[
-                  styles.progressFill, 
-                  { 
-                    backgroundColor: subscriptionStatus.remainingFree < 20 ? theme.error : theme.primary,
-                    width: `${(subscriptionStatus.transactionCount / getFreeLimit()) * 100}%` 
-                  }
-                ]} 
-              />
-            </View>
-          ) : null}
-
-          {subscriptionStatus.isSubscribed ? (
-            <View style={styles.subscriptionActions}>
-              <ThemedText type="small" style={{ color: theme.success }}>
-                الكود: {subscriptionStatus.activationCode || "مفعل"}
-              </ThemedText>
-              <Pressable
-                onPress={async () => {
-                  await deactivateSubscription();
-                  loadSubscriptionStatus();
-                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                }}
-                style={[styles.subscriptionButton, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
-              >
-                <Feather name="x-circle" size={16} color={theme.error} />
-                <ThemedText style={{ color: theme.error }}>إلغاء الاشتراك</ThemedText>
-              </Pressable>
-            </View>
-          ) : (
-            <View style={{ gap: Spacing.md }}>
-              <View style={[styles.contactInfo, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
-                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-                  للحصول على كود التفعيل، تواصل معنا:
-                </ThemedText>
-                <View style={styles.subscriptionActions}>
-                  <Pressable
-                    onPress={() => Linking.openURL(`tel:${CONTACT_INFO.phone}`)}
-                    style={[styles.subscriptionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
-                  >
-                    <Feather name="phone" size={16} color={theme.primary} />
-                    <ThemedText style={{ color: theme.primary }}>اتصال</ThemedText>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => Linking.openURL(`https://wa.me/${CONTACT_INFO.whatsapp.replace(/^0/, "964")}`)}
-                    style={[styles.subscriptionButton, { backgroundColor: "#25D36620", borderColor: "#25D366" }]}
-                  >
-                    <Feather name="message-circle" size={16} color="#25D366" />
-                    <ThemedText style={{ color: "#25D366" }}>واتساب</ThemedText>
-                  </Pressable>
-                </View>
-              </View>
-
-              <View style={styles.codeInputRow}>
-                <TextInput
-                  value={activationCode}
-                  onChangeText={setActivationCode}
-                  placeholder="أدخل كود التفعيل"
-                  placeholderTextColor={theme.textSecondary}
-                  style={[styles.codeInput, { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text }]}
-                  autoCapitalize="characters"
-                />
-                <Pressable
-                  onPress={async () => {
-                    if (!activationCode.trim()) {
-                      Alert.alert("خطأ", "الرجاء إدخال كود التفعيل");
-                      return;
-                    }
-                    const success = await activateWithCode(activationCode);
-                    if (success) {
-                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                      Alert.alert("تم التفعيل", "تم تفعيل الاشتراك بنجاح!");
-                      setActivationCode("");
-                      loadSubscriptionStatus();
-                    } else {
-                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-                      Alert.alert("خطأ", "كود التفعيل غير صحيح");
-                    }
-                  }}
-                  style={[styles.activateButton, { backgroundColor: theme.success }]}
-                >
-                  <Feather name="check" size={20} color="#FFFFFF" />
-                </Pressable>
-              </View>
-            </View>
-          )}
-        </View>
-
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>إدارة الحسابات</ThemedText>
 
         <SettingsItem
           icon="download"
-          label="استيراد بيانات"
-          value={importLoading ? "جاري الاستيراد..." : "استيراد من ملف إكسل"}
+          label="استيراد معاملات"
+          value={importLoading ? "جاري الاستيراد..." : "استيراد قيود من إكسل"}
           onPress={() => {
             if (!importLoading) {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               setShowImportDialog(true);
+            }
+          }}
+        />
+
+        <SettingsItem
+          icon="file-text"
+          label="استيراد أرصدة"
+          value={importLoading ? "جاري الاستيراد..." : "استيراد أرصدة من إكسل"}
+          onPress={() => {
+            if (!importLoading) {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setShowBalanceImportDialog(true);
             }
           }}
         />
@@ -1154,6 +1041,33 @@ export default function SettingsScreen() {
       />
 
       <ConfirmDialog
+        visible={showBalanceImportDialog}
+        title="استيراد أرصدة"
+        message="سيتم استيراد الأرصدة من ملف إكسل وإنشاء الحسابات مع أرصدتها الافتتاحية. هل تريد المتابعة؟"
+        confirmText="استيراد"
+        cancelText="إلغاء"
+        onCancel={() => setShowBalanceImportDialog(false)}
+        onConfirm={async () => {
+          setShowBalanceImportDialog(false);
+          setImportLoading(true);
+          try {
+            const stats = await importBalanceSheet();
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            Alert.alert(
+              "تم الاستيراد",
+              `تم إنشاء ${stats.accountsCreated} حساب وتعيين ${stats.balancesSet} رصيد بنجاح`
+            );
+            loadAccounts();
+          } catch (error) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            Alert.alert("خطأ", "فشل استيراد الأرصدة. الرجاء المحاولة مرة أخرى.");
+          } finally {
+            setImportLoading(false);
+          }
+        }}
+      />
+
+      <ConfirmDialog
         visible={showDeleteDataDialog}
         title="تحذير"
         message="سيتم حذف جميع البيانات بشكل نهائي. هل أنت متأكد؟"
@@ -1470,77 +1384,6 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: BorderRadius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  subscriptionCard: {
-    padding: Spacing.lg,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    gap: Spacing.md,
-  },
-  subscriptionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  subscriptionIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: BorderRadius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  subscriptionInfo: {
-    flex: 1,
-    gap: 4,
-  },
-  progressBar: {
-    height: 8,
-    borderRadius: 4,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: 4,
-  },
-  subscriptionActions: {
-    flexDirection: "row",
-    gap: Spacing.sm,
-    flexWrap: "wrap",
-  },
-  subscriptionButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.xs,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-  },
-  contactInfo: {
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    gap: Spacing.sm,
-  },
-  codeInputRow: {
-    flexDirection: "row",
-    gap: Spacing.sm,
-    alignItems: "center",
-  },
-  codeInput: {
-    flex: 1,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    padding: Spacing.md,
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  activateButton: {
-    width: 48,
-    height: 48,
-    borderRadius: BorderRadius.lg,
     alignItems: "center",
     justifyContent: "center",
   },
