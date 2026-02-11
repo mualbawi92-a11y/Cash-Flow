@@ -1,6 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import pg from "pg";
+import * as XLSX from "xlsx";
+import * as path from "path";
+import * as fs from "fs";
 
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
@@ -170,6 +173,116 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error checking activation:", error);
       res.json({ activated: false });
+    }
+  });
+
+  app.get("/api/import/excel-data", async (req, res) => {
+    try {
+      const excelDir = path.resolve(process.cwd(), "attached_assets");
+      const files = fs.readdirSync(excelDir).filter(f => f.endsWith(".xlsx"));
+      
+      if (files.length === 0) {
+        return res.status(404).json({ error: "No Excel files found" });
+      }
+
+      const allImportData: any[] = [];
+
+      for (const file of files) {
+        const filePath = path.join(excelDir, file);
+        const workbook = XLSX.readFile(filePath);
+        
+        for (const sheetName of workbook.SheetNames) {
+          const sheet = workbook.Sheets[sheetName];
+          const data: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+          
+          if (data.length < 5) continue;
+
+          const accountNameRow = String(data[0]?.[0] || "");
+          const dateRow = String(data[1]?.[0] || "");
+          const phoneRow = String(data[2]?.[0] || "");
+          const addressRow = String(data[3]?.[0] || "");
+
+          const accountName = accountNameRow.replace("اسم الحساب :", "").replace("اسم الحساب:", "").trim();
+          const openDate = dateRow.replace("تاريخ فتح الحساب :-", "").replace("تاريخ فتح الحساب:", "").trim();
+          const phone = phoneRow.replace("الهاتف :", "").replace("الهاتف:", "").trim();
+          const address = addressRow.replace("العنوان :", "").replace("العنوان:", "").trim();
+
+          const transactions: any[] = [];
+          const referencedAccounts = new Set<string>();
+
+          for (let i = 5; i < data.length; i++) {
+            const row = data[i];
+            if (!row || row.length < 6) continue;
+            
+            const dateVal = row[0];
+            const debit = Number(row[2]) || 0;
+            const credit = Number(row[3]) || 0;
+            const balance = Number(row[4]) || 0;
+            const details = String(row[5] || "");
+
+            if (typeof dateVal === "string" && (dateVal.includes("إجمالي") || dateVal.includes("الرصيد الحالي"))) {
+              continue;
+            }
+
+            let dateStr = "";
+            if (typeof dateVal === "number") {
+              const excelDate = new Date((dateVal - 25569) * 86400 * 1000);
+              dateStr = excelDate.toISOString();
+            }
+
+            let counterParty = "";
+            let transferDirection = "";
+            const transferToMatch = details.match(/\(تحويل إلى\s*:?\s*-?\s*(.+?)\)/);
+            const transferFromMatch = details.match(/\(تحويل من\s*:?\s*-?\s*(.+?)\)/);
+            
+            if (transferToMatch) {
+              counterParty = transferToMatch[1].trim();
+              transferDirection = "to";
+              referencedAccounts.add(counterParty);
+            } else if (transferFromMatch) {
+              counterParty = transferFromMatch[1].trim();
+              transferDirection = "from";
+              referencedAccounts.add(counterParty);
+            }
+
+            const cleanDetails = details
+              .replace(/\(تحويل إلى\s*:?\s*-?\s*.+?\)\s*/, "")
+              .replace(/\(تحويل من\s*:?\s*-?\s*.+?\)\s*/, "")
+              .trim();
+
+            transactions.push({
+              date: dateStr,
+              debit,
+              credit,
+              balance,
+              details: cleanDetails,
+              fullDetails: details,
+              counterParty,
+              transferDirection,
+            });
+          }
+
+          allImportData.push({
+            fileName: file,
+            accountName,
+            openDate,
+            phone,
+            address,
+            referencedAccounts: Array.from(referencedAccounts),
+            transactions,
+            totalTransactions: transactions.length,
+          });
+        }
+      }
+
+      res.json({ 
+        success: true, 
+        data: allImportData,
+        totalFiles: files.length,
+      });
+    } catch (error: any) {
+      console.error("Error parsing Excel:", error);
+      res.status(500).json({ error: "Failed to parse Excel file", details: error.message });
     }
   });
 
