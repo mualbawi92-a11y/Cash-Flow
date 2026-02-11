@@ -1,12 +1,11 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, TextInput, ActivityIndicator, Pressable, Alert, Platform } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, TextInput, ActivityIndicator, Pressable, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 import * as Haptics from "expo-haptics";
 import Animated, {
   useAnimatedStyle,
@@ -262,20 +261,33 @@ export default function AccountsScreen() {
 
       <View style={[styles.currencyFilterRow, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
         <ThemedText type="small" style={{ color: theme.textSecondary }}>العملة:</ThemedText>
-        <View style={[styles.pickerContainer, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-          <Picker
-            selectedValue={selectedCurrency}
-            onValueChange={(value: string) => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setSelectedCurrency(value);
-            }}
-            style={[styles.picker, { color: theme.text }]}
-            dropdownIconColor={theme.text}
-          >
-            {activeCurrencies.map((currency) => (
-              <Picker.Item key={currency} label={`${getCurrencySymbol(currency)} - ${currency}`} value={currency} color={Platform.OS === "ios" ? "#000000" : theme.text} style={{ fontSize: 16 }} />
-            ))}
-          </Picker>
+        <View style={styles.currencyChips}>
+          {activeCurrencies.map((cur) => {
+            const isSelected = cur === selectedCurrency;
+            return (
+              <Pressable
+                key={cur}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedCurrency(cur);
+                }}
+                style={[
+                  styles.currencyChip,
+                  {
+                    backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
+                    borderColor: isSelected ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <ThemedText
+                  type="small"
+                  style={{ color: isSelected ? "#FFFFFF" : theme.text, fontWeight: isSelected ? "700" : "400" }}
+                >
+                  {getCurrencySymbol(cur)} {cur}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
     </View>
@@ -393,13 +405,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: Spacing.lg,
   },
-  pickerContainer: {
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    overflow: "hidden",
-    minWidth: 140,
+  currencyChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.xs,
   },
-  picker: {
-    height: 44,
+  currencyChip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
   },
 });
