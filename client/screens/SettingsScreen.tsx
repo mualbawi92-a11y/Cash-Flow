@@ -52,9 +52,6 @@ export default function SettingsScreen() {
   const [showRecalculateDialog, setShowRecalculateDialog] = useState(false);
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
-  const [showImportDialog, setShowImportDialog] = useState(false);
-  const [showImportTypeDialog, setShowImportTypeDialog] = useState(false);
-  const [showBalanceImportDialog, setShowBalanceImportDialog] = useState(false);
 
   const loadSettings = useCallback(async () => {
     const s = await getSettings();
@@ -393,11 +390,27 @@ export default function SettingsScreen() {
         <SettingsItem
           icon="download"
           label="استيراد معاملات"
-          value={importLoading ? "جاري الاستيراد..." : "استيراد قيود من إكسل"}
-          onPress={() => {
-            if (!importLoading) {
+          value={importLoading ? "جاري الاستيراد..." : "اختر ملف إكسل"}
+          onPress={async () => {
+            if (importLoading) return;
+            try {
+              const result = await DocumentPicker.getDocumentAsync({
+                type: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"],
+                copyToCacheDirectory: true,
+              });
+              if (result.canceled || !result.assets?.length) return;
+              const file = result.assets[0];
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              setShowImportDialog(true);
+              setImportLoading(true);
+              const stats = await importExcelData(file.uri, file.name);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              Alert.alert("تم الاستيراد", `تم إنشاء ${stats.accountsCreated} حساب واستيراد ${stats.transactionsImported} قيد بنجاح`);
+              loadAccounts();
+            } catch (error) {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              Alert.alert("خطأ", "فشل استيراد البيانات. تأكد من صيغة الملف.");
+            } finally {
+              setImportLoading(false);
             }
           }}
         />
@@ -405,11 +418,27 @@ export default function SettingsScreen() {
         <SettingsItem
           icon="file-text"
           label="استيراد أرصدة"
-          value={importLoading ? "جاري الاستيراد..." : "استيراد أرصدة من إكسل"}
-          onPress={() => {
-            if (!importLoading) {
+          value={importLoading ? "جاري الاستيراد..." : "اختر ملف إكسل"}
+          onPress={async () => {
+            if (importLoading) return;
+            try {
+              const result = await DocumentPicker.getDocumentAsync({
+                type: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"],
+                copyToCacheDirectory: true,
+              });
+              if (result.canceled || !result.assets?.length) return;
+              const file = result.assets[0];
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              setShowBalanceImportDialog(true);
+              setImportLoading(true);
+              const stats = await importBalanceSheet(file.uri, file.name);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              Alert.alert("تم الاستيراد", `تم إنشاء ${stats.accountsCreated} حساب وتعيين ${stats.balancesSet} رصيد بنجاح`);
+              loadAccounts();
+            } catch (error) {
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+              Alert.alert("خطأ", "فشل استيراد الأرصدة. تأكد من صيغة الملف.");
+            } finally {
+              setImportLoading(false);
             }
           }}
         />
@@ -1013,59 +1042,6 @@ export default function SettingsScreen() {
         }}
       />
 
-      <ConfirmDialog
-        visible={showImportDialog}
-        title="استيراد بيانات"
-        message="سيتم استيراد البيانات من ملف إكسل وإنشاء الحسابات والقيود. هل تريد المتابعة؟"
-        confirmText="استيراد"
-        cancelText="إلغاء"
-        onCancel={() => setShowImportDialog(false)}
-        onConfirm={async () => {
-          setShowImportDialog(false);
-          setImportLoading(true);
-          try {
-            const stats = await importExcelData();
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            Alert.alert(
-              "تم الاستيراد",
-              `تم إنشاء ${stats.accountsCreated} حساب واستيراد ${stats.transactionsImported} قيد بنجاح`
-            );
-            loadAccounts();
-          } catch (error) {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert("خطأ", "فشل استيراد البيانات. الرجاء المحاولة مرة أخرى.");
-          } finally {
-            setImportLoading(false);
-          }
-        }}
-      />
-
-      <ConfirmDialog
-        visible={showBalanceImportDialog}
-        title="استيراد أرصدة"
-        message="سيتم استيراد الأرصدة من ملف إكسل وإنشاء الحسابات مع أرصدتها الافتتاحية. هل تريد المتابعة؟"
-        confirmText="استيراد"
-        cancelText="إلغاء"
-        onCancel={() => setShowBalanceImportDialog(false)}
-        onConfirm={async () => {
-          setShowBalanceImportDialog(false);
-          setImportLoading(true);
-          try {
-            const stats = await importBalanceSheet();
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            Alert.alert(
-              "تم الاستيراد",
-              `تم إنشاء ${stats.accountsCreated} حساب وتعيين ${stats.balancesSet} رصيد بنجاح`
-            );
-            loadAccounts();
-          } catch (error) {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-            Alert.alert("خطأ", "فشل استيراد الأرصدة. الرجاء المحاولة مرة أخرى.");
-          } finally {
-            setImportLoading(false);
-          }
-        }}
-      />
 
       <ConfirmDialog
         visible={showDeleteDataDialog}

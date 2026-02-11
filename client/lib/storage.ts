@@ -565,12 +565,23 @@ function getAccountTypeForName(name: string): Account["type"] {
   return "client";
 }
 
-export async function importExcelData(): Promise<{ accountsCreated: number; transactionsImported: number }> {
+export async function importExcelData(fileUri: string, fileName: string): Promise<{ accountsCreated: number; transactionsImported: number }> {
   const baseUrl = getApiUrl();
   const url = new URL("/api/import/excel-data", baseUrl);
-  const res = await fetch(url.href);
+
+  const formData = new FormData();
+  formData.append("file", {
+    uri: fileUri,
+    name: fileName,
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  } as any);
+
+  const res = await fetch(url.href, {
+    method: "POST",
+    body: formData,
+  });
   if (!res.ok) {
-    throw new Error(`Failed to fetch Excel data: ${res.status}`);
+    throw new Error(`Failed to upload Excel data: ${res.status}`);
   }
   const json = await res.json();
   if (!json.success || !json.data) {
@@ -688,12 +699,23 @@ export async function importExcelData(): Promise<{ accountsCreated: number; tran
   return { accountsCreated, transactionsImported };
 }
 
-export async function importBalanceSheet(): Promise<{ accountsCreated: number; balancesSet: number }> {
+export async function importBalanceSheet(fileUri: string, fileName: string): Promise<{ accountsCreated: number; balancesSet: number }> {
   const baseUrl = getApiUrl();
   const url = new URL("/api/import/balance-sheet", baseUrl);
-  const res = await fetch(url.href);
+
+  const formData = new FormData();
+  formData.append("file", {
+    uri: fileUri,
+    name: fileName,
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  } as any);
+
+  const res = await fetch(url.href, {
+    method: "POST",
+    body: formData,
+  });
   if (!res.ok) {
-    throw new Error(`Failed to fetch balance sheet: ${res.status}`);
+    throw new Error(`Failed to upload balance sheet: ${res.status}`);
   }
   const json = await res.json();
   if (!json.success || !json.data) {

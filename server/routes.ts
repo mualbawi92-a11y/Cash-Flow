@@ -4,6 +4,9 @@ import pg from "pg";
 import * as XLSX from "xlsx";
 import * as path from "path";
 import * as fs from "fs";
+import multer from "multer";
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
@@ -176,109 +179,102 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/import/excel-data", async (req, res) => {
+  app.post("/api/import/excel-data", upload.single("file"), async (req, res) => {
     try {
-      const excelDir = path.resolve(process.cwd(), "attached_assets");
-      const files = fs.readdirSync(excelDir).filter(f => f.endsWith(".xlsx"));
-      
-      if (files.length === 0) {
-        return res.status(404).json({ error: "No Excel files found" });
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
       }
 
+      const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
       const allImportData: any[] = [];
 
-      for (const file of files) {
-        const filePath = path.join(excelDir, file);
-        const workbook = XLSX.readFile(filePath);
+      for (const sheetName of workbook.SheetNames) {
+        const sheet = workbook.Sheets[sheetName];
+        const data: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
         
-        for (const sheetName of workbook.SheetNames) {
-          const sheet = workbook.Sheets[sheetName];
-          const data: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+        if (data.length < 5) continue;
+
+        const accountNameRow = String(data[0]?.[0] || "");
+        const dateRow = String(data[1]?.[0] || "");
+        const phoneRow = String(data[2]?.[0] || "");
+        const addressRow = String(data[3]?.[0] || "");
+
+        const accountName = accountNameRow.replace("اسم الحساب :", "").replace("اسم الحساب:", "").trim();
+        const openDate = dateRow.replace("تاريخ فتح الحساب :-", "").replace("تاريخ فتح الحساب:", "").trim();
+        const phone = phoneRow.replace("الهاتف :", "").replace("الهاتف:", "").trim();
+        const address = addressRow.replace("العنوان :", "").replace("العنوان:", "").trim();
+
+        const transactions: any[] = [];
+        const referencedAccounts = new Set<string>();
+
+        for (let i = 5; i < data.length; i++) {
+          const row = data[i];
+          if (!row || row.length < 6) continue;
           
-          if (data.length < 5) continue;
+          const dateVal = row[0];
+          const debit = Number(row[2]) || 0;
+          const credit = Number(row[3]) || 0;
+          const balance = Number(row[4]) || 0;
+          const details = String(row[5] || "");
 
-          const accountNameRow = String(data[0]?.[0] || "");
-          const dateRow = String(data[1]?.[0] || "");
-          const phoneRow = String(data[2]?.[0] || "");
-          const addressRow = String(data[3]?.[0] || "");
-
-          const accountName = accountNameRow.replace("اسم الحساب :", "").replace("اسم الحساب:", "").trim();
-          const openDate = dateRow.replace("تاريخ فتح الحساب :-", "").replace("تاريخ فتح الحساب:", "").trim();
-          const phone = phoneRow.replace("الهاتف :", "").replace("الهاتف:", "").trim();
-          const address = addressRow.replace("العنوان :", "").replace("العنوان:", "").trim();
-
-          const transactions: any[] = [];
-          const referencedAccounts = new Set<string>();
-
-          for (let i = 5; i < data.length; i++) {
-            const row = data[i];
-            if (!row || row.length < 6) continue;
-            
-            const dateVal = row[0];
-            const debit = Number(row[2]) || 0;
-            const credit = Number(row[3]) || 0;
-            const balance = Number(row[4]) || 0;
-            const details = String(row[5] || "");
-
-            if (typeof dateVal === "string" && (dateVal.includes("إجمالي") || dateVal.includes("الرصيد الحالي"))) {
-              continue;
-            }
-
-            let dateStr = "";
-            if (typeof dateVal === "number") {
-              const excelDate = new Date((dateVal - 25569) * 86400 * 1000);
-              dateStr = excelDate.toISOString();
-            }
-
-            let counterParty = "";
-            let transferDirection = "";
-            const transferToMatch = details.match(/\(تحويل إلى\s*:?\s*-?\s*(.+?)\)/);
-            const transferFromMatch = details.match(/\(تحويل من\s*:?\s*-?\s*(.+?)\)/);
-            
-            if (transferToMatch) {
-              counterParty = transferToMatch[1].trim();
-              transferDirection = "to";
-              referencedAccounts.add(counterParty);
-            } else if (transferFromMatch) {
-              counterParty = transferFromMatch[1].trim();
-              transferDirection = "from";
-              referencedAccounts.add(counterParty);
-            }
-
-            const cleanDetails = details
-              .replace(/\(تحويل إلى\s*:?\s*-?\s*.+?\)\s*/, "")
-              .replace(/\(تحويل من\s*:?\s*-?\s*.+?\)\s*/, "")
-              .trim();
-
-            transactions.push({
-              date: dateStr,
-              debit,
-              credit,
-              balance,
-              details: cleanDetails,
-              fullDetails: details,
-              counterParty,
-              transferDirection,
-            });
+          if (typeof dateVal === "string" && (dateVal.includes("إجمالي") || dateVal.includes("الرصيد الحالي"))) {
+            continue;
           }
 
-          allImportData.push({
-            fileName: file,
-            accountName,
-            openDate,
-            phone,
-            address,
-            referencedAccounts: Array.from(referencedAccounts),
-            transactions,
-            totalTransactions: transactions.length,
+          let dateStr = "";
+          if (typeof dateVal === "number") {
+            const excelDate = new Date((dateVal - 25569) * 86400 * 1000);
+            dateStr = excelDate.toISOString();
+          }
+
+          let counterParty = "";
+          let transferDirection = "";
+          const transferToMatch = details.match(/\(تحويل إلى\s*:?\s*-?\s*(.+?)\)/);
+          const transferFromMatch = details.match(/\(تحويل من\s*:?\s*-?\s*(.+?)\)/);
+          
+          if (transferToMatch) {
+            counterParty = transferToMatch[1].trim();
+            transferDirection = "to";
+            referencedAccounts.add(counterParty);
+          } else if (transferFromMatch) {
+            counterParty = transferFromMatch[1].trim();
+            transferDirection = "from";
+            referencedAccounts.add(counterParty);
+          }
+
+          const cleanDetails = details
+            .replace(/\(تحويل إلى\s*:?\s*-?\s*.+?\)\s*/, "")
+            .replace(/\(تحويل من\s*:?\s*-?\s*.+?\)\s*/, "")
+            .trim();
+
+          transactions.push({
+            date: dateStr,
+            debit,
+            credit,
+            balance,
+            details: cleanDetails,
+            fullDetails: details,
+            counterParty,
+            transferDirection,
           });
         }
+
+        allImportData.push({
+          fileName: req.file.originalname,
+          accountName,
+          openDate,
+          phone,
+          address,
+          referencedAccounts: Array.from(referencedAccounts),
+          transactions,
+          totalTransactions: transactions.length,
+        });
       }
 
       res.json({ 
         success: true, 
         data: allImportData,
-        totalFiles: files.length,
+        totalFiles: 1,
       });
     } catch (error: any) {
       console.error("Error parsing Excel:", error);
@@ -286,58 +282,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get("/api/import/balance-sheet", async (req, res) => {
+  app.post("/api/import/balance-sheet", upload.single("file"), async (req, res) => {
     try {
-      const excelDir = path.resolve(process.cwd(), "attached_assets");
-      const files = fs.readdirSync(excelDir).filter(f => f.endsWith(".xlsx"));
-      
-      if (files.length === 0) {
-        return res.status(404).json({ error: "No Excel files found" });
+      if (!req.file) {
+        return res.status(400).json({ error: "No file uploaded" });
       }
 
+      const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
       const balanceData: any[] = [];
 
-      for (const file of files) {
-        const filePath = path.join(excelDir, file);
-        const workbook = XLSX.readFile(filePath);
+      for (const sheetName of workbook.SheetNames) {
+        const sheet = workbook.Sheets[sheetName];
+        const data: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
         
-        for (const sheetName of workbook.SheetNames) {
-          const sheet = workbook.Sheets[sheetName];
-          const data: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+        if (data.length < 2) continue;
+
+        const header = data[0];
+        if (!header || !Array.isArray(header)) continue;
+        const headerStr = header.map(h => String(h || "").trim());
+        
+        const hasBalanceHeader = headerStr.some(h => h.includes("الرصيد")) && headerStr.some(h => h.includes("الاسم"));
+        if (!hasBalanceHeader) continue;
+
+        const nameIdx = headerStr.findIndex(h => h.includes("الاسم"));
+        const balanceIdx = headerStr.findIndex(h => h.includes("الرصيد"));
+        const lastPayIdx = headerStr.findIndex(h => h.includes("سداد"));
+
+        for (let i = 1; i < data.length; i++) {
+          const row = data[i];
+          if (!row || !row[nameIdx]) continue;
           
-          if (data.length < 2) continue;
-
-          const header = data[0];
-          if (!header || !Array.isArray(header)) continue;
-          const headerStr = header.map(h => String(h || "").trim());
-          
-          const hasBalanceHeader = headerStr.some(h => h.includes("الرصيد")) && headerStr.some(h => h.includes("الاسم"));
-          if (!hasBalanceHeader) continue;
-
-          const nameIdx = headerStr.findIndex(h => h.includes("الاسم"));
-          const balanceIdx = headerStr.findIndex(h => h.includes("الرصيد"));
-          const lastPayIdx = headerStr.findIndex(h => h.includes("سداد"));
-
-          for (let i = 1; i < data.length; i++) {
-            const row = data[i];
-            if (!row || !row[nameIdx]) continue;
-            
-            const name = String(row[nameIdx]).trim();
-            const balance = Number(row[balanceIdx]) || 0;
-            let lastPayment = "";
-            if (lastPayIdx >= 0 && row[lastPayIdx]) {
-              lastPayment = String(row[lastPayIdx]);
-            }
-
-            if (!name) continue;
-
-            balanceData.push({
-              name,
-              balance,
-              lastPayment,
-              fileName: file,
-            });
+          const name = String(row[nameIdx]).trim();
+          const balance = Number(row[balanceIdx]) || 0;
+          let lastPayment = "";
+          if (lastPayIdx >= 0 && row[lastPayIdx]) {
+            lastPayment = String(row[lastPayIdx]);
           }
+
+          if (!name) continue;
+
+          balanceData.push({
+            name,
+            balance,
+            lastPayment,
+            fileName: req.file.originalname,
+          });
         }
       }
 
