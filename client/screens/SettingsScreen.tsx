@@ -395,14 +395,14 @@ export default function SettingsScreen() {
             if (importLoading) return;
             try {
               const result = await DocumentPicker.getDocumentAsync({
-                type: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"],
+                type: "*/*",
                 copyToCacheDirectory: true,
               });
               if (result.canceled || !result.assets?.length) return;
               const file = result.assets[0];
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               setImportLoading(true);
-              const stats = await importExcelData(file.uri, file.name);
+              const stats = await importExcelData(file.uri, file.name, file.mimeType || undefined);
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               Alert.alert("تم الاستيراد", `تم إنشاء ${stats.accountsCreated} حساب واستيراد ${stats.transactionsImported} قيد بنجاح`);
               loadAccounts();
@@ -423,14 +423,14 @@ export default function SettingsScreen() {
             if (importLoading) return;
             try {
               const result = await DocumentPicker.getDocumentAsync({
-                type: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel"],
+                type: "*/*",
                 copyToCacheDirectory: true,
               });
               if (result.canceled || !result.assets?.length) return;
               const file = result.assets[0];
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               setImportLoading(true);
-              const stats = await importBalanceSheet(file.uri, file.name);
+              const stats = await importBalanceSheet(file.uri, file.name, file.mimeType || undefined);
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               Alert.alert("تم الاستيراد", `تم إنشاء ${stats.accountsCreated} حساب وتعيين ${stats.balancesSet} رصيد بنجاح`);
               loadAccounts();

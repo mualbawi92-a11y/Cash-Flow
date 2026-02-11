@@ -181,11 +181,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/import/excel-data", upload.single("file"), async (req, res) => {
     try {
-      if (!req.file) {
+      let buffer: Buffer;
+      if (req.file) {
+        console.log("File received via multer:", req.file.originalname, "size:", req.file.size);
+        buffer = req.file.buffer;
+      } else if (req.body?.fileData) {
+        console.log("File received via base64 JSON, fileName:", req.body.fileName);
+        buffer = Buffer.from(req.body.fileData, "base64");
+      } else {
+        console.log("No file in request. Content-Type:", req.headers["content-type"]);
         return res.status(400).json({ error: "No file uploaded" });
       }
 
-      const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
+      const workbook = XLSX.read(buffer, { type: "buffer" });
       const allImportData: any[] = [];
 
       for (const sheetName of workbook.SheetNames) {
@@ -284,11 +292,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/import/balance-sheet", upload.single("file"), async (req, res) => {
     try {
-      if (!req.file) {
+      let buffer: Buffer;
+      if (req.file) {
+        console.log("Balance file received via multer:", req.file.originalname, "size:", req.file.size);
+        buffer = req.file.buffer;
+      } else if (req.body?.fileData) {
+        console.log("Balance file received via base64 JSON, fileName:", req.body.fileName);
+        buffer = Buffer.from(req.body.fileData, "base64");
+      } else {
+        console.log("No file in balance-sheet request. Content-Type:", req.headers["content-type"]);
         return res.status(400).json({ error: "No file uploaded" });
       }
 
-      const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
+      const workbook = XLSX.read(buffer, { type: "buffer" });
       const balanceData: any[] = [];
 
       for (const sheetName of workbook.SheetNames) {

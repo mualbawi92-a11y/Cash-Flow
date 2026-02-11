@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as FileSystem from "expo-file-system";
 import { Transaction, UserProfile, AccountBalance, Account, Commission, SYSTEM_ACCOUNTS } from "@/types/transaction";
 import { getApiUrl } from "@/lib/query-client";
 
@@ -565,20 +566,18 @@ function getAccountTypeForName(name: string): Account["type"] {
   return "client";
 }
 
-export async function importExcelData(fileUri: string, fileName: string): Promise<{ accountsCreated: number; transactionsImported: number }> {
+export async function importExcelData(fileUri: string, fileName: string, mimeType?: string): Promise<{ accountsCreated: number; transactionsImported: number }> {
   const baseUrl = getApiUrl();
   const url = new URL("/api/import/excel-data", baseUrl);
 
-  const formData = new FormData();
-  formData.append("file", {
-    uri: fileUri,
-    name: fileName,
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  } as any);
+  const base64 = await FileSystem.readAsStringAsync(fileUri, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
 
   const res = await fetch(url.href, {
     method: "POST",
-    body: formData,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileData: base64, fileName }),
   });
   if (!res.ok) {
     throw new Error(`Failed to upload Excel data: ${res.status}`);
@@ -699,20 +698,18 @@ export async function importExcelData(fileUri: string, fileName: string): Promis
   return { accountsCreated, transactionsImported };
 }
 
-export async function importBalanceSheet(fileUri: string, fileName: string): Promise<{ accountsCreated: number; balancesSet: number }> {
+export async function importBalanceSheet(fileUri: string, fileName: string, mimeType?: string): Promise<{ accountsCreated: number; balancesSet: number }> {
   const baseUrl = getApiUrl();
   const url = new URL("/api/import/balance-sheet", baseUrl);
 
-  const formData = new FormData();
-  formData.append("file", {
-    uri: fileUri,
-    name: fileName,
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  } as any);
+  const base64 = await FileSystem.readAsStringAsync(fileUri, {
+    encoding: FileSystem.EncodingType.Base64,
+  });
 
   const res = await fetch(url.href, {
     method: "POST",
-    body: formData,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileData: base64, fileName }),
   });
   if (!res.ok) {
     throw new Error(`Failed to upload balance sheet: ${res.status}`);
