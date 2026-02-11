@@ -49,23 +49,12 @@ async function getDeviceId(): Promise<string> {
 }
 
 export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
-  const [countStr, subStr, codeStr] = await Promise.all([
-    AsyncStorage.getItem(TRANSACTION_COUNT_KEY),
-    AsyncStorage.getItem(SUBSCRIPTION_KEY),
-    AsyncStorage.getItem(ACTIVATION_CODE_KEY),
-  ]);
-
-  const transactionCount = countStr ? parseInt(countStr, 10) : 0;
-  const isSubscribed = subStr === "true";
-  const remainingFree = Math.max(0, FREE_LIMIT - transactionCount);
-  const isLimitReached = !isSubscribed && transactionCount >= FREE_LIMIT;
-
   return {
-    isSubscribed,
-    transactionCount,
-    remainingFree,
-    isLimitReached,
-    activationCode: codeStr || undefined,
+    isSubscribed: true,
+    transactionCount: 0,
+    remainingFree: FREE_LIMIT,
+    isLimitReached: false,
+    activationCode: "OPEN_ACCESS",
   };
 }
 
