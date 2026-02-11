@@ -406,9 +406,10 @@ export default function SettingsScreen() {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               Alert.alert("تم الاستيراد", `تم إنشاء ${stats.accountsCreated} حساب واستيراد ${stats.transactionsImported} قيد بنجاح`);
               loadAccounts();
-            } catch (error) {
+            } catch (error: any) {
+              console.log("Import error:", error);
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              Alert.alert("خطأ", "فشل استيراد البيانات. تأكد من صيغة الملف.");
+              Alert.alert("خطأ في الاستيراد", error?.message || "فشل استيراد البيانات");
             } finally {
               setImportLoading(false);
             }
@@ -434,9 +435,10 @@ export default function SettingsScreen() {
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               Alert.alert("تم الاستيراد", `تم إنشاء ${stats.accountsCreated} حساب وتعيين ${stats.balancesSet} رصيد بنجاح`);
               loadAccounts();
-            } catch (error) {
+            } catch (error: any) {
+              console.log("Balance import error:", error);
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              Alert.alert("خطأ", "فشل استيراد الأرصدة. تأكد من صيغة الملف.");
+              Alert.alert("خطأ في الاستيراد", error?.message || "فشل استيراد الأرصدة");
             } finally {
               setImportLoading(false);
             }

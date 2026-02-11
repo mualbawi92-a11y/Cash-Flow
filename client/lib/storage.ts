@@ -570,9 +570,18 @@ export async function importExcelData(fileUri: string, fileName: string, mimeTyp
   const baseUrl = getApiUrl();
   const url = new URL("/api/import/excel-data", baseUrl);
 
-  const base64 = await FileSystem.readAsStringAsync(fileUri, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
+  let base64: string;
+  try {
+    base64 = await FileSystem.readAsStringAsync(fileUri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  } catch (readErr: any) {
+    throw new Error("فشل قراءة الملف: " + (readErr?.message || "خطأ غير معروف"));
+  }
+
+  if (!base64 || base64.length === 0) {
+    throw new Error("الملف فارغ");
+  }
 
   const res = await fetch(url.href, {
     method: "POST",
@@ -580,11 +589,12 @@ export async function importExcelData(fileUri: string, fileName: string, mimeTyp
     body: JSON.stringify({ fileData: base64, fileName }),
   });
   if (!res.ok) {
-    throw new Error(`Failed to upload Excel data: ${res.status}`);
+    const errBody = await res.text().catch(() => "");
+    throw new Error(`فشل رفع الملف (${res.status}): ${errBody}`);
   }
   const json = await res.json();
   if (!json.success || !json.data) {
-    throw new Error("Invalid response from server");
+    throw new Error(json.error || "استجابة غير صالحة من السيرفر");
   }
 
   const existingAccounts = await getAccounts();
@@ -702,9 +712,18 @@ export async function importBalanceSheet(fileUri: string, fileName: string, mime
   const baseUrl = getApiUrl();
   const url = new URL("/api/import/balance-sheet", baseUrl);
 
-  const base64 = await FileSystem.readAsStringAsync(fileUri, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
+  let base64: string;
+  try {
+    base64 = await FileSystem.readAsStringAsync(fileUri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  } catch (readErr: any) {
+    throw new Error("فشل قراءة الملف: " + (readErr?.message || "خطأ غير معروف"));
+  }
+
+  if (!base64 || base64.length === 0) {
+    throw new Error("الملف فارغ");
+  }
 
   const res = await fetch(url.href, {
     method: "POST",
@@ -712,11 +731,12 @@ export async function importBalanceSheet(fileUri: string, fileName: string, mime
     body: JSON.stringify({ fileData: base64, fileName }),
   });
   if (!res.ok) {
-    throw new Error(`Failed to upload balance sheet: ${res.status}`);
+    const errBody = await res.text().catch(() => "");
+    throw new Error(`فشل رفع الملف (${res.status}): ${errBody}`);
   }
   const json = await res.json();
   if (!json.success || !json.data) {
-    throw new Error("Invalid response from server");
+    throw new Error(json.error || "استجابة غير صالحة من السيرفر");
   }
 
   const existingAccounts = await getAccounts();
