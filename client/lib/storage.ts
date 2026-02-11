@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Transaction, UserProfile, AccountBalance, Account, Commission, SYSTEM_ACCOUNTS } from "@/types/transaction";
+import { getApiUrl } from "@/lib/query-client";
 
 const TRANSACTIONS_KEY = "@mohaseb_transactions";
 const PROFILE_KEY = "@mohaseb_profile";
@@ -548,4 +549,139 @@ export async function recalculateAllBalances(): Promise<void> {
   // Save updated accounts
   await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
   console.log("=== BALANCES RECALCULATED ===");
+}
+
+const SYSTEM_ACCOUNT_NAME_MAP: Record<string, string> = {
+  "عمولات محققه": "sys_commission_earned",
+  "بيع و شراء": "sys_currency_trading",
+};
+
+function getAccountTypeForName(name: string): Account["type"] {
+  if (name.startsWith("صندوق")) return "cash";
+  if (name === "سوبر كي") return "bank";
+  if (name === "عطاء فرع كربلاء" || name === "عطاء" || name.startsWith("عطاء")) return "supplier";
+  return "client";
+}
+
+export async function importExcelData(): Promise<{ accountsCreated: number; transactionsImported: number }> {
+  const baseUrl = getApiUrl();
+  const url = new URL("/api/import/excel-data", baseUrl);
+  const res = await fetch(url.href);
+  if (!res.ok) {
+    throw new Error(`Failed to fetch Excel data: ${res.status}`);
+  }
+  const json = await res.json();
+  if (!json.success || !json.data) {
+    throw new Error("Invalid response from server");
+  }
+
+  const existingAccounts = await getAccounts();
+  let accountsCreated = 0;
+  let transactionsImported = 0;
+
+  const findAccountByName = (name: string): Account | undefined => {
+    const trimmed = name.trim();
+    return existingAccounts.find(a => a.name.trim().toLowerCase() === trimmed.toLowerCase());
+  };
+
+  const getOrCreateAccount = (name: string, type: Account["type"], phone?: string, address?: string): string => {
+    const systemId = SYSTEM_ACCOUNT_NAME_MAP[name.trim()];
+    if (systemId) return systemId;
+
+    const existing = findAccountByName(name);
+    if (existing) return existing.id;
+
+    const id = generateId();
+    const newAccount: Account = {
+      id,
+      name: name.trim(),
+      type,
+      currency: "IQD",
+      currencies: ["IQD"],
+      balance: 0,
+      balances: {},
+      phone: phone || "",
+      address: address || "",
+      createdAt: new Date().toISOString(),
+    };
+    existingAccounts.push(newAccount);
+    accountsCreated++;
+    return id;
+  };
+
+  const allTransactions = await getTransactions();
+
+  for (const accountData of json.data) {
+    const mainAccountId = getOrCreateAccount(
+      accountData.accountName,
+      "client",
+      accountData.phone,
+      accountData.address
+    );
+
+    for (const refName of accountData.referencedAccounts || []) {
+      if (!refName.trim()) continue;
+      const systemId = SYSTEM_ACCOUNT_NAME_MAP[refName.trim()];
+      if (systemId) continue;
+      getOrCreateAccount(refName, getAccountTypeForName(refName));
+    }
+
+    for (const txn of accountData.transactions || []) {
+      const amount = txn.debit > 0 ? txn.debit : txn.credit;
+      if (amount <= 0) continue;
+
+      const isDebit = txn.debit > 0;
+      const details = txn.fullDetails || txn.details || "";
+      const counterPartyName = (txn.counterParty || "").trim();
+
+      let accountId: string;
+      let toAccountId: string;
+
+      if (isDebit) {
+        accountId = mainAccountId;
+        if (counterPartyName) {
+          const cpSystemId = SYSTEM_ACCOUNT_NAME_MAP[counterPartyName];
+          toAccountId = cpSystemId || getOrCreateAccount(counterPartyName, getAccountTypeForName(counterPartyName));
+        } else if (details.includes("آجل#")) {
+          toAccountId = "sys_currency_trading";
+        } else if (details.includes("تسديد") || details.includes("باليد") || details.includes("سحب")) {
+          toAccountId = "sys_cash_box";
+        } else {
+          toAccountId = "sys_cash_box";
+        }
+      } else {
+        toAccountId = mainAccountId;
+        if (counterPartyName) {
+          const cpSystemId = SYSTEM_ACCOUNT_NAME_MAP[counterPartyName];
+          accountId = cpSystemId || getOrCreateAccount(counterPartyName, getAccountTypeForName(counterPartyName));
+        } else if (details.includes("تسديد") || details.includes("باليد") || details.includes("ايداع")) {
+          accountId = "sys_cash_box";
+        } else {
+          accountId = "sys_cash_box";
+        }
+      }
+
+      const transaction: Transaction = {
+        id: generateId(),
+        type: "journal_entry",
+        amount,
+        currency: "IQD",
+        accountId,
+        toAccountId,
+        notes: details,
+        status: "completed",
+        createdAt: txn.date || new Date().toISOString(),
+      };
+
+      allTransactions.unshift(transaction);
+      transactionsImported++;
+    }
+  }
+
+  await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(existingAccounts));
+  await AsyncStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(allTransactions));
+
+  await recalculateAllBalances();
+
+  return { accountsCreated, transactionsImported };
 }

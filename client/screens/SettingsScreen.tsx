@@ -17,7 +17,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
-import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances } from "@/lib/storage";
+import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances, importExcelData } from "@/lib/storage";
 import { getSubscriptionStatus, activateWithCode, deactivateSubscription, resetTransactionCount, getFreeLimit, SubscriptionStatus, CONTACT_INFO } from "@/lib/subscription";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, ThemesList, ThemeName } from "@/constants/theme";
@@ -52,6 +52,8 @@ export default function SettingsScreen() {
   const [lockedCurrencies, setLockedCurrencies] = useState<string[]>([]);
   const [showRecalculateDialog, setShowRecalculateDialog] = useState(false);
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
+  const [importLoading, setImportLoading] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus>({
     isSubscribed: false,
     transactionCount: 0,
@@ -512,6 +514,18 @@ export default function SettingsScreen() {
         </View>
 
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>إدارة الحسابات</ThemedText>
+
+        <SettingsItem
+          icon="download"
+          label="استيراد بيانات"
+          value={importLoading ? "جاري الاستيراد..." : "استيراد من ملف إكسل"}
+          onPress={() => {
+            if (!importLoading) {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setShowImportDialog(true);
+            }
+          }}
+        />
 
         <SettingsItem
           icon="users"
@@ -1109,6 +1123,33 @@ export default function SettingsScreen() {
           setShowRecalculateDialog(false);
           await recalculateAllBalances();
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }}
+      />
+
+      <ConfirmDialog
+        visible={showImportDialog}
+        title="استيراد بيانات"
+        message="سيتم استيراد البيانات من ملف إكسل وإنشاء الحسابات والقيود. هل تريد المتابعة؟"
+        confirmText="استيراد"
+        cancelText="إلغاء"
+        onCancel={() => setShowImportDialog(false)}
+        onConfirm={async () => {
+          setShowImportDialog(false);
+          setImportLoading(true);
+          try {
+            const stats = await importExcelData();
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            Alert.alert(
+              "تم الاستيراد",
+              `تم إنشاء ${stats.accountsCreated} حساب واستيراد ${stats.transactionsImported} قيد بنجاح`
+            );
+            loadAccounts();
+          } catch (error) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            Alert.alert("خطأ", "فشل استيراد البيانات. الرجاء المحاولة مرة أخرى.");
+          } finally {
+            setImportLoading(false);
+          }
         }}
       />
 
