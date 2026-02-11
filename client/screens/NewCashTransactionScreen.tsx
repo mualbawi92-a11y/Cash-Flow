@@ -11,7 +11,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { Transaction, Account, getAccountTypeName } from "@/types/transaction";
+import { Transaction, Account, getAccountTypeName, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getSystemAccount, getAccountById } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -45,7 +45,7 @@ export default function NewCashTransactionScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!amount || parseFloat(amount) <= 0) {
+    if (!amount || parseFloat(parseAmountInput(amount)) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ صحيح");
       return;
     }
@@ -55,7 +55,7 @@ export default function NewCashTransactionScreen() {
       return;
     }
 
-    const amountValue = parseFloat(amount);
+    const amountValue = parseFloat(parseAmountInput(amount));
     const cashBox = await getSystemAccount("cash_box");
     
     if (type === "payment" && cashBox) {
@@ -182,7 +182,7 @@ export default function NewCashTransactionScreen() {
             placeholderTextColor={theme.textSecondary}
             keyboardType="decimal-pad"
             value={amount}
-            onChangeText={setAmount}
+            onChangeText={(t) => setAmount(formatAmountInput(t))}
             textAlign="right"
           />
         </View>

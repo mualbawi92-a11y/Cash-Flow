@@ -11,7 +11,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency } from "@/types/transaction";
+import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, getSettings, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -31,7 +31,7 @@ export default function NewTransferScreen() {
 
   const [type, setType] = useState<"transfer" | "outgoing_transfer">(editTransaction?.type === "outgoing_transfer" ? "outgoing_transfer" : "transfer");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>(editTransaction?.senderName ? "cash" : "deferred");
-  const [amount, setAmount] = useState(editTransaction?.amount?.toString() || "");
+  const [amount, setAmount] = useState(editTransaction?.amount ? formatAmountInput(editTransaction.amount.toString()) : "");
   const [currency, setCurrency] = useState(editTransaction?.currency || "USD");
   const [senderName, setSenderName] = useState(editTransaction?.senderName || "");
   const [beneficiaryName, setBeneficiaryName] = useState(editTransaction?.beneficiaryName || "");
@@ -40,7 +40,7 @@ export default function NewTransferScreen() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [cashAccounts, setCashAccounts] = useState<Account[]>([]);
   const [commissionType, setCommissionType] = useState<CommissionType>(editTransaction?.commissionType || "none");
-  const [commissionAmount, setCommissionAmount] = useState(editTransaction?.commissionAmount?.toString() || "");
+  const [commissionAmount, setCommissionAmount] = useState(editTransaction?.commissionAmount ? formatAmountInput(editTransaction.commissionAmount.toString()) : "");
   const [notes, setNotes] = useState(editTransaction?.notes || "");
   const [receivingCity, setReceivingCity] = useState(editTransaction?.receivingCity || "");
   const [cities, setCities] = useState<string[]>([]);
@@ -81,7 +81,7 @@ export default function NewTransferScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!amount || parseFloat(amount) <= 0) {
+    if (!amount || parseFloat(parseAmountInput(amount)) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ صحيح");
       return;
     }
@@ -115,7 +115,7 @@ export default function NewTransferScreen() {
       }
     }
 
-    if (commissionType !== "none" && (!commissionAmount || parseFloat(commissionAmount) <= 0)) {
+    if (commissionType !== "none" && (!commissionAmount || parseFloat(parseAmountInput(commissionAmount)) <= 0)) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ العمولة");
       return;
     }
@@ -123,8 +123,8 @@ export default function NewTransferScreen() {
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-    const amountValue = parseFloat(amount);
-    const commAmount = parseFloat(commissionAmount) || 0;
+    const amountValue = parseFloat(parseAmountInput(amount));
+    const commAmount = parseFloat(parseAmountInput(commissionAmount)) || 0;
 
     if (isEditing && editTransaction) {
       const oldCurrency = editTransaction.currency || "USD";
@@ -480,7 +480,7 @@ export default function NewTransferScreen() {
             placeholderTextColor={theme.textSecondary}
             keyboardType="decimal-pad"
             value={amount}
-            onChangeText={setAmount}
+            onChangeText={(t) => setAmount(formatAmountInput(t))}
             textAlign="right"
           />
         </View>
@@ -691,7 +691,7 @@ export default function NewTransferScreen() {
             placeholder="0.00"
             placeholderTextColor={theme.textSecondary}
             value={commissionAmount}
-            onChangeText={setCommissionAmount}
+            onChangeText={(t) => setCommissionAmount(formatAmountInput(t))}
             keyboardType="decimal-pad"
             textAlign="right"
           />

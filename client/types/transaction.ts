@@ -134,6 +134,21 @@ export function formatCurrency(amount: number, currency: string): string {
   return `${symbol} ${formatted}`;
 }
 
+export function formatAmountInput(text: string): string {
+  const cleaned = text.replace(/[^0-9.]/g, "");
+  const parts = cleaned.split(".");
+  const intPart = parts[0] || "";
+  const formatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  if (parts.length > 1) {
+    return `${formatted}.${parts[1]}`;
+  }
+  return formatted;
+}
+
+export function parseAmountInput(text: string): string {
+  return text.replace(/,/g, "");
+}
+
 export function getExchangeRate(from: string, to: string): number {
   if (from === to) return 1;
   return EXCHANGE_RATES[from]?.[to] || 1;

@@ -11,7 +11,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { Transaction, Account, getAccountTypeName, formatCurrency, getCurrencySymbol } from "@/types/transaction";
+import { Transaction, Account, getAccountTypeName, formatCurrency, getCurrencySymbol, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -33,7 +33,7 @@ export default function CurrencyExchangeScreen() {
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   const [exchangeType, setExchangeType] = useState<ExchangeType>("sell");
   const [foreignCurrency, setForeignCurrency] = useState("USD");
-  const [amount, setAmount] = useState(editTransaction?.amount?.toString() || "");
+  const [amount, setAmount] = useState(editTransaction?.amount ? formatAmountInput(editTransaction.amount.toString()) : "");
   const [exchangeRate, setExchangeRate] = useState("");
   const [clientAccount, setClientAccount] = useState<Account | null>(null);
   const [cashBoxAccount, setCashBoxAccount] = useState<Account | null>(null);
@@ -69,18 +69,17 @@ export default function CurrencyExchangeScreen() {
   };
 
   const calculatedIQDAmount = () => {
-    const amountVal = parseFloat(amount) || 0;
-    const rateVal = parseFloat(exchangeRate) || 0;
+    const amountVal = parseFloat(parseAmountInput(amount)) || 0;
+    const rateVal = parseFloat(parseAmountInput(exchangeRate)) || 0;
     return amountVal * rateVal;
   };
 
   const handleSubmit = async () => {
-    // منع الضغط المزدوج
     if (loading) {
       return;
     }
 
-    if (!amount || parseFloat(amount) <= 0) {
+    if (!amount || parseFloat(parseAmountInput(amount)) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال كمية صحيحة");
       return;
     }
@@ -95,7 +94,7 @@ export default function CurrencyExchangeScreen() {
       return;
     }
 
-    if (!exchangeRate || parseFloat(exchangeRate) <= 0) {
+    if (!exchangeRate || parseFloat(parseAmountInput(exchangeRate)) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال سعر الصرف بالدينار");
       return;
     }
@@ -103,8 +102,8 @@ export default function CurrencyExchangeScreen() {
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-    const foreignAmount = parseFloat(amount);
-    const rateValue = parseFloat(exchangeRate);
+    const foreignAmount = parseFloat(parseAmountInput(amount));
+    const rateValue = parseFloat(parseAmountInput(exchangeRate));
     const iqdAmount = foreignAmount * rateValue;
 
     const currencyTradingAccount = await getSystemAccount("currency_trading");
@@ -388,7 +387,7 @@ export default function CurrencyExchangeScreen() {
             placeholderTextColor={theme.textSecondary}
             keyboardType="decimal-pad"
             value={amount}
-            onChangeText={setAmount}
+            onChangeText={(t) => setAmount(formatAmountInput(t))}
             textAlign="right"
           />
         </View>
@@ -403,7 +402,7 @@ export default function CurrencyExchangeScreen() {
           placeholder="مثال: 1300"
           placeholderTextColor={theme.textSecondary}
           value={exchangeRate}
-          onChangeText={setExchangeRate}
+          onChangeText={(t) => setExchangeRate(formatAmountInput(t))}
           keyboardType="decimal-pad"
           textAlign="right"
         />

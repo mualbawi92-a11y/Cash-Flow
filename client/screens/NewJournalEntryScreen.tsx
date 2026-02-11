@@ -11,7 +11,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { Transaction, Account, getAccountTypeName, formatCurrency } from "@/types/transaction";
+import { Transaction, Account, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -46,7 +46,7 @@ export default function NewJournalEntryScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!amount || parseFloat(amount) <= 0) {
+    if (!amount || parseFloat(parseAmountInput(amount)) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ صحيح");
       return;
     }
@@ -72,7 +72,7 @@ export default function NewJournalEntryScreen() {
     const transaction: Transaction = {
       id: generateId(),
       type: "journal_entry",
-      amount: parseFloat(amount),
+      amount: parseFloat(parseAmountInput(amount)),
       currency,
       accountId: fromAccount.id,
       accountName: fromAccount.name,
@@ -85,8 +85,8 @@ export default function NewJournalEntryScreen() {
 
     await saveTransaction(transaction);
 
-    await updateAccountCurrencyBalance(fromAccount.id, currency, -parseFloat(amount));
-    await updateAccountCurrencyBalance(toAccount.id, currency, parseFloat(amount));
+    await updateAccountCurrencyBalance(fromAccount.id, currency, -parseFloat(parseAmountInput(amount)));
+    await updateAccountCurrencyBalance(toAccount.id, currency, parseFloat(parseAmountInput(amount)));
 
     setLoading(false);
     navigation.goBack();
@@ -186,7 +186,7 @@ export default function NewJournalEntryScreen() {
             placeholderTextColor={theme.textSecondary}
             keyboardType="decimal-pad"
             value={amount}
-            onChangeText={setAmount}
+            onChangeText={(t) => setAmount(formatAmountInput(t))}
             textAlign="right"
           />
         </View>

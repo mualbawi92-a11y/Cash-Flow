@@ -11,7 +11,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { Commission, Account, getAccountTypeName } from "@/types/transaction";
+import { Commission, Account, getAccountTypeName, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveCommission, getAccounts, generateId } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -46,7 +46,7 @@ export default function NewCommissionScreen() {
   };
 
   const handleSubmit = async () => {
-    if (!amount || parseFloat(amount) <= 0) {
+    if (!amount || parseFloat(parseAmountInput(amount)) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ صحيح");
       return;
     }
@@ -62,7 +62,7 @@ export default function NewCommissionScreen() {
     const commission: Commission = {
       id: generateId(),
       type,
-      amount: parseFloat(amount),
+      amount: parseFloat(parseAmountInput(amount)),
       currency,
       description: description.trim(),
       accountId: selectedAccount?.id,
@@ -158,7 +158,7 @@ export default function NewCommissionScreen() {
             placeholderTextColor={theme.textSecondary}
             keyboardType="decimal-pad"
             value={amount}
-            onChangeText={setAmount}
+            onChangeText={(t) => setAmount(formatAmountInput(t))}
             textAlign="right"
           />
         </View>
