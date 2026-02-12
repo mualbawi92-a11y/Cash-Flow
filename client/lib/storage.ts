@@ -573,7 +573,7 @@ export async function importExcelData(fileUri: string, fileName: string, mimeTyp
   let base64: string;
   try {
     base64 = await FileSystem.readAsStringAsync(fileUri, {
-      encoding: FileSystem.EncodingType.Base64,
+      encoding: "base64" as any,
     });
   } catch (readErr: any) {
     throw new Error("فشل قراءة الملف: " + (readErr?.message || "خطأ غير معروف"));
@@ -715,7 +715,7 @@ export async function importBalanceSheet(fileUri: string, fileName: string, mime
   let base64: string;
   try {
     base64 = await FileSystem.readAsStringAsync(fileUri, {
-      encoding: FileSystem.EncodingType.Base64,
+      encoding: "base64" as any,
     });
   } catch (readErr: any) {
     throw new Error("فشل قراءة الملف: " + (readErr?.message || "خطأ غير معروف"));
