@@ -35,7 +35,7 @@ export default function MainTabNavigator() {
           position: "absolute",
           backgroundColor: Platform.select({
             ios: "transparent",
-            android: theme.backgroundRoot,
+            android: theme.backgroundRoot + "EE",
           }),
           borderTopWidth: 0,
           elevation: 0,
