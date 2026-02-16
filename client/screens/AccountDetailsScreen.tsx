@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, Pressable, Modal, Platform, Alert, ScrollView } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, Pressable, Modal, Platform, Alert, ScrollView, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -743,11 +743,11 @@ export default function AccountDetailsScreen() {
           </View>
           
           <View style={[styles.tableHeader, { backgroundColor: theme.primary }]}>
-            <ThemedText type="small" style={[styles.colDebit, styles.headerText]}>مدين</ThemedText>
-            <ThemedText type="small" style={[styles.colCredit, styles.headerText]}>دائن</ThemedText>
-            <ThemedText type="small" style={[styles.colBalance, styles.headerText]}>الرصيد</ThemedText>
-            <ThemedText type="small" style={[styles.colDesc, styles.headerText]}>التفاصيل</ThemedText>
-            <ThemedText type="small" style={[styles.colDate, styles.headerText]}>التاريخ</ThemedText>
+            <ThemedText style={[styles.colAmount, styles.headerText]}>مدين</ThemedText>
+            <ThemedText style={[styles.colAmount, styles.headerText]}>دائن</ThemedText>
+            <ThemedText style={[styles.colAmount, styles.headerText]}>الرصيد</ThemedText>
+            <ThemedText style={[styles.colDesc, styles.headerText]}>التفاصيل</ThemedText>
+            <ThemedText style={[styles.colDate, styles.headerText]}>التاريخ</ThemedText>
           </View>
         </>
       ) : null}
@@ -781,30 +781,30 @@ export default function AccountDetailsScreen() {
       ]}
     >
       <ThemedText 
-        type="small" 
-        style={[styles.colDebit, { color: item.debit > 0 ? theme.error : theme.textSecondary }]}
+        style={[styles.colAmount, styles.cellText, { color: item.debit > 0 ? theme.error : theme.textSecondary }]}
+        numberOfLines={1}
       >
         {item.debit > 0 ? item.debit.toLocaleString("en-US") : "-"}
       </ThemedText>
       <ThemedText 
-        type="small" 
-        style={[styles.colCredit, { color: item.credit > 0 ? theme.success : theme.textSecondary }]}
+        style={[styles.colAmount, styles.cellText, { color: item.credit > 0 ? theme.success : theme.textSecondary }]}
+        numberOfLines={1}
       >
         {item.credit > 0 ? item.credit.toLocaleString("en-US") : "-"}
       </ThemedText>
       <ThemedText 
-        type="small" 
-        style={[styles.colBalance, { color: item.balance >= 0 ? theme.success : theme.error, fontWeight: "600" }]}
+        style={[styles.colAmount, styles.cellText, { color: item.balance >= 0 ? theme.success : theme.error, fontWeight: "600" }]}
+        numberOfLines={1}
       >
         {Math.abs(item.balance).toLocaleString("en-US")}
       </ThemedText>
-      <ThemedText type="small" style={styles.colDesc} numberOfLines={2}>
+      <ThemedText style={[styles.colDesc, styles.cellText]} numberOfLines={2}>
         {item.description}
       </ThemedText>
-      <ThemedText type="small" style={[styles.colDate, { color: theme.textSecondary }]}>
+      <ThemedText style={[styles.colDate, styles.cellText, { color: theme.textSecondary }]} numberOfLines={1}>
         {item.date}
       </ThemedText>
-      <Feather name="chevron-left" size={12} color={theme.textSecondary} style={styles.colChevron} />
+      <Feather name="chevron-left" size={10} color={theme.textSecondary} />
     </Pressable>
   );
 
@@ -815,7 +815,7 @@ export default function AccountDetailsScreen() {
         contentContainerStyle={{
           paddingTop: 48,
           paddingBottom: insets.bottom + Spacing.xl,
-          paddingHorizontal: Spacing.lg,
+          paddingHorizontal: Spacing.sm,
           flexGrow: 1,
         }}
         scrollIndicatorInsets={{ bottom: insets.bottom }}
@@ -974,15 +974,13 @@ const styles = StyleSheet.create({
   activeFiltersRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.xs, marginBottom: Spacing.sm },
   filterTag: { paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: BorderRadius.sm },
   statementTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.xs },
-  tableHeader: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs, borderRadius: BorderRadius.sm, marginBottom: 1 },
-  headerText: { color: "#FFFFFF", fontWeight: "600", textAlign: "center", fontSize: 11 },
-  tableRow: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "center" },
-  colDebit: { width: 65, textAlign: "center" },
-  colCredit: { width: 65, textAlign: "center" },
-  colBalance: { width: 70, textAlign: "center" },
-  colDesc: { flex: 1, paddingHorizontal: 2 },
-  colDate: { width: 68, textAlign: "center" },
-  colChevron: { width: 14 },
+  tableHeader: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: 2, borderRadius: BorderRadius.sm, marginBottom: 1 },
+  headerText: { color: "#FFFFFF", fontWeight: "600", textAlign: "center", fontSize: 10 },
+  cellText: { fontSize: 11 },
+  tableRow: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: 2, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "center" },
+  colAmount: { flex: 2, textAlign: "center", paddingHorizontal: 1 },
+  colDesc: { flex: 3, paddingHorizontal: 2 },
+  colDate: { flex: 2, textAlign: "center", paddingHorizontal: 1 },
   modalContainer: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
   modalContent: { flex: 1, paddingHorizontal: Spacing.lg },
