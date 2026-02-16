@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Pressable, ScrollView } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Pressable, ScrollView, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -9,11 +9,9 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
-import { BalanceCard } from "@/components/BalanceCard";
 import { StatCard } from "@/components/StatCard";
 import { TransactionCard } from "@/components/TransactionCard";
 import { EmptyState } from "@/components/EmptyState";
-import { FAB } from "@/components/FAB";
 import { Transaction, AccountBalance, getExchangeRate, Commission, CURRENCIES, getCurrencySymbol, Account } from "@/types/transaction";
 import { getTransactions, getAccounts, getCommissions, getSettings, AppSettings } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
@@ -22,6 +20,21 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+const TEAL_GRADIENT = {
+  light: "#8ECFB5",
+  medium: "#6BBF9E",
+  dark: "#4DAF88",
+};
+
+const QUICK_ACTIONS = [
+  { key: "transfer", label: "إرسال", icon: "send" as const, screen: "NewTransfer" as const },
+  { key: "deposit", label: "إيداع", icon: "download" as const, screen: "NewBankDeposit" as const },
+  { key: "journal", label: "قيد مزدوج", icon: "file-text" as const, screen: "NewJournalEntry" as const },
+  { key: "exchange", label: "صيرفة", icon: "repeat" as const, screen: "CurrencyExchange" as const },
+  { key: "receipt", label: "قبض", icon: "arrow-down-left" as const, screen: "NewCashTransaction" as const },
+  { key: "payment", label: "صرف", icon: "arrow-up-right" as const, screen: "NewCashTransaction" as const },
+];
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
@@ -34,7 +47,9 @@ export default function DashboardScreen() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [settings, setSettings] = useState<AppSettings>({ activeCurrencies: ["USD"], defaultCurrency: "USD", company: { name: "", address: "", phone: "" }, cities: [] });
-  const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
+  const [selectedCurrency, setSelectedCurrency] = useState<string>("IQD");
+  const [balanceVisible, setBalanceVisible] = useState(true);
+  const [currencyPickerVisible, setCurrencyPickerVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -64,31 +79,16 @@ export default function DashboardScreen() {
     setRefreshing(false);
   };
 
-  const activeCurrencies = settings.activeCurrencies || ["USD"];
-  
-  // عرض رصيد الصندوق النقدي فقط (لا علاقة له بالآجل)
   const systemCashBox = accounts.find((a) => a.type === "system" && a.systemType === "cash_box");
-  
-  // أرصدة الصندوق النقدي فقط
-  const cashBalances: AccountBalance[] = activeCurrencies.map((currency) => {
-    const cashAmount = systemCashBox?.balances?.[currency] || 0;
-    return { currency, amount: cashAmount };
-  });
-  
-  const filteredBalances = selectedCurrency
-    ? cashBalances.filter((b) => b.currency === selectedCurrency)
-    : cashBalances;
+  const currentBalance = systemCashBox?.balances?.[selectedCurrency] || 0;
+  const currencyInfo = CURRENCIES.find((c) => c.code === selectedCurrency);
 
-  const totalUSD = filteredBalances.reduce((sum, bal) => {
-    const rate = getExchangeRate(bal.currency, "USD");
-    return sum + bal.amount * rate;
-  }, 0);
+  const activeCurrencies = settings.activeCurrencies || ["USD"];
 
+  const allCurrencies = ["IQD", ...activeCurrencies.filter(c => c !== "IQD")];
+
+  const filteredTransactions = transactions;
   const recentTransactions = transactions.slice(0, 5);
-
-  const filteredTransactions = selectedCurrency
-    ? transactions.filter((t) => t.currency === selectedCurrency)
-    : transactions;
 
   const receiptsTotal = filteredTransactions
     .filter((t) => t.type === "receipt" && t.status === "completed")
@@ -98,15 +98,11 @@ export default function DashboardScreen() {
     .filter((t) => t.type === "payment" && t.status === "completed")
     .reduce((sum, t) => sum + t.amount, 0);
 
-  const filteredCommissions = selectedCurrency
-    ? commissions.filter((c) => c.currency === selectedCurrency)
-    : commissions;
-
-  const earnedCommissions = filteredCommissions
+  const earnedCommissions = commissions
     .filter((c) => c.type === "earned" && c.status === "completed")
     .reduce((sum, c) => sum + c.amount, 0);
 
-  const paidCommissions = filteredCommissions
+  const paidCommissions = commissions
     .filter((c) => c.type === "paid" && c.status === "completed")
     .reduce((sum, c) => sum + c.amount, 0);
 
@@ -114,68 +110,112 @@ export default function DashboardScreen() {
     navigation.navigate("TransactionDetails", { transaction });
   };
 
-  const handleCurrencyFilter = (currency: string | null) => {
+  const handleQuickAction = (action: typeof QUICK_ACTIONS[0]) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedCurrency(currency);
+    navigation.navigate(action.screen as any);
   };
+
+  const toggleBalanceVisibility = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setBalanceVisible(!balanceVisible);
+  };
+
+  const selectCurrency = (code: string) => {
+    setSelectedCurrency(code);
+    setCurrencyPickerVisible(false);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const formatBalance = (amount: number): { whole: string; decimal: string } => {
+    const abs = Math.abs(amount);
+    const parts = abs.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 3 }).split(".");
+    return {
+      whole: (amount < 0 ? "-" : "") + parts[0],
+      decimal: parts[1] ? "." + parts[1] : "",
+    };
+  };
+
+  const balanceParts = formatBalance(currentBalance);
+
+  const renderBalanceCard = () => (
+    <View style={styles.balanceCard}>
+      <View style={styles.balanceCardInner}>
+        <View style={styles.balanceTopRow}>
+          <ThemedText style={styles.balanceTitle}>رصيد الحساب</ThemedText>
+          <Pressable
+            onPress={() => setCurrencyPickerVisible(true)}
+            style={styles.currencySelector}
+            testID="currency-selector"
+          >
+            <ThemedText style={styles.currencySelectorText}>
+              {currencyInfo?.name || selectedCurrency}
+            </ThemedText>
+            <Feather name="chevron-down" size={14} color="#FFFFFF" />
+          </Pressable>
+        </View>
+
+        <View style={styles.balanceRow}>
+          <Pressable
+            onPress={toggleBalanceVisibility}
+            style={styles.eyeButton}
+            testID="toggle-balance"
+            accessibilityLabel={balanceVisible ? "إخفاء الرصيد" : "إظهار الرصيد"}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          >
+            <Feather
+              name={balanceVisible ? "eye" : "eye-off"}
+              size={20}
+              color="rgba(255,255,255,0.7)"
+            />
+          </Pressable>
+          <View style={styles.balanceAmountContainer}>
+            {balanceVisible ? (
+              <View style={styles.balanceNumbers}>
+                <ThemedText style={styles.balanceCurrencyCode}>{selectedCurrency}</ThemedText>
+                <ThemedText style={styles.balanceWhole}>{balanceParts.whole}</ThemedText>
+                <ThemedText style={styles.balanceDecimal}>{balanceParts.decimal}</ThemedText>
+              </View>
+            ) : (
+              <View style={styles.balanceNumbers}>
+                <ThemedText style={styles.balanceCurrencyCode}>{selectedCurrency}</ThemedText>
+                <ThemedText style={styles.balanceWhole}>***</ThemedText>
+              </View>
+            )}
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+
+  const renderQuickActions = () => (
+    <View style={styles.quickActionsContainer}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.quickActionsScroll}
+      >
+        {QUICK_ACTIONS.map((action) => (
+          <Pressable
+            key={action.key}
+            onPress={() => handleQuickAction(action)}
+            style={styles.quickActionItem}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name={action.icon} size={22} color={TEAL_GRADIENT.dark} />
+            </View>
+            <ThemedText style={[styles.quickActionLabel, { color: theme.text }]}>
+              {action.label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
 
   const renderHeader = () => (
     <View>
-      <View style={styles.filterSection}>
-        <ThemedText type="small" style={[styles.filterLabel, { color: theme.textSecondary }]}>
-          فلتر العملات
-        </ThemedText>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
-        >
-          <Pressable
-            onPress={() => handleCurrencyFilter(null)}
-            style={[
-              styles.filterChip,
-              {
-                backgroundColor: selectedCurrency === null ? theme.primary : theme.backgroundSecondary,
-                borderColor: selectedCurrency === null ? theme.primary : theme.border,
-              },
-            ]}
-          >
-            <ThemedText
-              type="small"
-              style={{ color: selectedCurrency === null ? "#FFFFFF" : theme.text }}
-            >
-              الكل
-            </ThemedText>
-          </Pressable>
-          {activeCurrencies.map((code) => {
-            const currency = CURRENCIES.find((c) => c.code === code);
-            const isSelected = selectedCurrency === code;
-            return (
-              <Pressable
-                key={code}
-                onPress={() => handleCurrencyFilter(code)}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
-                    borderColor: isSelected ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <ThemedText
-                  type="small"
-                  style={{ color: isSelected ? "#FFFFFF" : theme.text }}
-                >
-                  {getCurrencySymbol(code)} {currency?.name || code}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      <BalanceCard balances={filteredBalances} totalUSD={totalUSD} />
-
+      {renderBalanceCard()}
+      {renderQuickActions()}
 
       <View style={styles.statsRow}>
         <StatCard
@@ -240,8 +280,8 @@ export default function DashboardScreen() {
       <FlatList
         style={styles.list}
         contentContainerStyle={{
-          paddingTop: headerHeight + Spacing.xl,
-          paddingBottom: tabBarHeight + Spacing.fabSize + Spacing["3xl"],
+          paddingTop: headerHeight + Spacing.sm,
+          paddingBottom: tabBarHeight + Spacing["3xl"],
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,
         }}
@@ -264,18 +304,59 @@ export default function DashboardScreen() {
           />
         }
       />
-      <FAB
-        onPress={() => navigation.navigate("NewTransaction")}
-        bottom={tabBarHeight + Spacing.lg}
-      />
+
+      <Modal
+        visible={currencyPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCurrencyPickerVisible(false)}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => setCurrencyPickerVisible(false)}
+        >
+          <View style={[styles.currencyModal, { backgroundColor: theme.backgroundDefault }]}>
+            <ThemedText type="h4" style={styles.modalTitle}>اختر العملة</ThemedText>
+            <FlatList
+              data={allCurrencies}
+              keyExtractor={(item) => item}
+              renderItem={({ item: code }) => {
+                const curr = CURRENCIES.find((c) => c.code === code);
+                const isSelected = selectedCurrency === code;
+                return (
+                  <Pressable
+                    onPress={() => selectCurrency(code)}
+                    style={[
+                      styles.currencyItem,
+                      {
+                        backgroundColor: isSelected ? TEAL_GRADIENT.light + "30" : "transparent",
+                        borderColor: theme.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.currencyItemContent}>
+                      <ThemedText style={[styles.currencyItemCode, { color: theme.text }]}>
+                        {getCurrencySymbol(code)} {code}
+                      </ThemedText>
+                      <ThemedText style={[styles.currencyItemName, { color: theme.textSecondary }]}>
+                        {curr?.name || code}
+                      </ThemedText>
+                    </View>
+                    {isSelected ? (
+                      <Feather name="check" size={18} color={TEAL_GRADIENT.dark} />
+                    ) : null}
+                  </Pressable>
+                );
+              }}
+            />
+          </View>
+        </Pressable>
+      </Modal>
     </GradientBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
   loadingContainer: {
     flex: 1,
     alignItems: "center",
@@ -284,21 +365,98 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
-  filterSection: {
+  balanceCard: {
+    borderRadius: BorderRadius.xl,
+    overflow: "hidden",
     marginBottom: Spacing.lg,
   },
-  filterLabel: {
-    marginBottom: Spacing.sm,
+  balanceCardInner: {
+    backgroundColor: TEAL_GRADIENT.medium,
+    borderRadius: BorderRadius.xl,
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.lg,
   },
-  filterRow: {
+  balanceTopRow: {
     flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.lg,
+  },
+  balanceTitle: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  currencySelector: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255,255,255,0.2)",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.lg,
+    gap: Spacing.xs,
+  },
+  currencySelectorText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "500",
+  },
+  balanceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  eyeButton: {
+    padding: Spacing.sm,
+  },
+  balanceAmountContainer: {
+    flex: 1,
+    alignItems: "flex-end",
+  },
+  balanceNumbers: {
+    flexDirection: "row",
+    alignItems: "baseline",
     gap: Spacing.sm,
   },
-  filterChip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
+  balanceCurrencyCode: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 16,
+    fontWeight: "500",
+  },
+  balanceWhole: {
+    color: "#FFFFFF",
+    fontSize: 36,
+    fontWeight: "700",
+  },
+  balanceDecimal: {
+    color: "rgba(255,255,255,0.8)",
+    fontSize: 18,
+    fontWeight: "500",
+  },
+  quickActionsContainer: {
+    marginBottom: Spacing.lg,
+  },
+  quickActionsScroll: {
+    flexDirection: "row",
+    gap: Spacing.md,
+    paddingVertical: Spacing.xs,
+  },
+  quickActionItem: {
+    alignItems: "center",
+    width: 70,
+  },
+  quickActionIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: BorderRadius["2xl"],
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.sm,
+  },
+  quickActionLabel: {
+    fontSize: 11,
+    fontWeight: "500",
+    textAlign: "center",
   },
   statsRow: {
     flexDirection: "row",
@@ -307,5 +465,43 @@ const styles = StyleSheet.create({
   sectionTitle: {
     marginTop: Spacing.md,
     marginBottom: Spacing.md,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+  },
+  currencyModal: {
+    width: "100%",
+    maxHeight: 400,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+  },
+  modalTitle: {
+    textAlign: "center",
+    marginBottom: Spacing.lg,
+  },
+  currencyItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    marginBottom: Spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  currencyItemContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  currencyItemCode: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  currencyItemName: {
+    fontSize: 13,
   },
 });
