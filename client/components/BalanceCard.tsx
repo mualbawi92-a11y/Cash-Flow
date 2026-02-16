@@ -5,7 +5,8 @@ import { Feather } from "@expo/vector-icons";
 
 import { ThemedText } from "@/components/ThemedText";
 import { AccountBalance, formatCurrency, getCurrencySymbol } from "@/types/transaction";
-import { Spacing, BorderRadius, Typography } from "@/constants/theme";
+import { Spacing, BorderRadius, GradientColors } from "@/constants/theme";
+import { useTheme } from "@/hooks/useTheme";
 
 interface BalanceCardProps {
   balances: AccountBalance[];
@@ -13,11 +14,13 @@ interface BalanceCardProps {
 }
 
 export function BalanceCard({ balances }: BalanceCardProps) {
+  const { themeName } = useTheme();
+  const gradientColors = GradientColors[themeName]?.card || GradientColors.dark.card;
   const nonZeroBalances = balances.filter((b) => b.amount !== 0);
   
   return (
     <LinearGradient
-      colors={["#0066FF", "#0052CC"]}
+      colors={[...gradientColors]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={styles.card}
@@ -58,8 +61,8 @@ export function BalanceCard({ balances }: BalanceCardProps) {
 const styles = StyleSheet.create({
   card: {
     borderRadius: BorderRadius.xl,
-    padding: Spacing.xl,
-    marginBottom: Spacing.xl,
+    padding: Spacing.lg,
+    marginBottom: Spacing.lg,
   },
   header: {
     flexDirection: "row",
@@ -87,7 +90,7 @@ const styles = StyleSheet.create({
   balanceCard: {
     backgroundColor: "rgba(255, 255, 255, 0.15)",
     borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
+    padding: Spacing.md,
     alignItems: "center",
     minWidth: 100,
   },
@@ -103,7 +106,7 @@ const styles = StyleSheet.create({
   },
   emptyBalances: {
     alignItems: "center",
-    padding: Spacing.lg,
+    padding: Spacing.md,
   },
   emptyText: {
     color: "rgba(255, 255, 255, 0.6)",
