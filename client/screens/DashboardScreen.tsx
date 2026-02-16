@@ -30,12 +30,14 @@ const TEAL_GRADIENT = {
 };
 
 const QUICK_ACTIONS = [
-  { key: "transfer", label: "إرسال", icon: "send" as const, screen: "NewTransfer" as const },
-  { key: "deposit", label: "إيداع", icon: "download" as const, screen: "NewBankDeposit" as const },
-  { key: "journal", label: "قيد مزدوج", icon: "file-text" as const, screen: "NewJournalEntry" as const },
-  { key: "exchange", label: "صيرفة", icon: "repeat" as const, screen: "CurrencyExchange" as const },
-  { key: "receipt", label: "قبض", icon: "arrow-down-left" as const, screen: "NewCashTransaction" as const },
-  { key: "payment", label: "صرف", icon: "arrow-up-right" as const, screen: "NewCashTransaction" as const },
+  { key: "transfer", label: "إرسال", icon: "send" as const, screen: "NewTransfer" as const, isTab: false },
+  { key: "deposit", label: "إيداع", icon: "download" as const, screen: "NewBankDeposit" as const, isTab: false },
+  { key: "journal", label: "قيد مزدوج", icon: "file-text" as const, screen: "NewJournalEntry" as const, isTab: false },
+  { key: "exchange", label: "صيرفة", icon: "repeat" as const, screen: "CurrencyExchange" as const, isTab: false },
+  { key: "receipt", label: "قبض", icon: "arrow-down-left" as const, screen: "NewCashTransaction" as const, isTab: false },
+  { key: "payment", label: "صرف", icon: "arrow-up-right" as const, screen: "NewCashTransaction" as const, isTab: false },
+  { key: "accounts", label: "الحسابات", icon: "users" as const, screen: "AccountsTab" as const, isTab: true },
+  { key: "transactions", label: "المعاملات", icon: "list" as const, screen: "TransactionsTab" as const, isTab: true },
 ];
 
 export default function DashboardScreen() {
@@ -114,7 +116,11 @@ export default function DashboardScreen() {
 
   const handleQuickAction = (action: typeof QUICK_ACTIONS[0]) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    navigation.navigate(action.screen as any);
+    if (action.isTab) {
+      navigation.getParent()?.navigate(action.screen as any);
+    } else {
+      navigation.navigate(action.screen as any);
+    }
   };
 
   const toggleBalanceVisibility = () => {
