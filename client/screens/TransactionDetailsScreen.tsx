@@ -119,10 +119,10 @@ export default function TransactionDetailsScreen() {
       type: transaction.type,
       amount: transaction.amount,
       currency: txCurrency,
-      accountId: transaction.accountId,
-      toAccountId: transaction.toAccountId,
-      accountName: transaction.accountName,
-      toAccountName: transaction.toAccountName,
+      accountId: transaction.toAccountId,
+      toAccountId: transaction.accountId,
+      accountName: transaction.toAccountName,
+      toAccountName: transaction.accountName,
       recipient: transaction.recipient,
       senderName: transaction.senderName,
       beneficiaryName: transaction.beneficiaryName,
@@ -132,6 +132,13 @@ export default function TransactionDetailsScreen() {
       status: "completed",
       createdAt: new Date().toISOString(),
     };
+
+    if (transaction.accountId) {
+      await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
+    }
+    if (transaction.toAccountId) {
+      await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
+    }
 
     if (transaction.commissionAmount && transaction.commissionAmount > 0) {
       await reverseCommission(transaction.id);
