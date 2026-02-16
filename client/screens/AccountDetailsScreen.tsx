@@ -604,10 +604,6 @@ export default function AccountDetailsScreen() {
     }
   };
 
-  const handleTransactionPress = (transaction: Transaction) => {
-    navigation.navigate("TransactionDetails", { transaction });
-  };
-
   const hasActiveFilters = startDate || endDate || selectedTypes.length > 0;
 
   const renderHeader = () => (
