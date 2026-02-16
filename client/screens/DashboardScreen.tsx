@@ -7,6 +7,8 @@ import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Defs, RadialGradient as SvgRadialGradient, Stop, Ellipse } from "react-native-svg";
 
 import { ThemedText } from "@/components/ThemedText";
 import { StatCard } from "@/components/StatCard";
@@ -139,7 +141,31 @@ export default function DashboardScreen() {
 
   const renderBalanceCard = () => (
     <View style={styles.balanceCard}>
-      <View style={styles.balanceCardInner}>
+      <LinearGradient
+        colors={[TEAL_GRADIENT.light, TEAL_GRADIENT.medium, TEAL_GRADIENT.dark]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.balanceCardInner}
+      >
+        <View style={styles.balanceShineOverlay} pointerEvents="none">
+          <Svg width="100%" height="100%" style={{ position: "absolute" }}>
+            <Defs>
+              <SvgRadialGradient id="cardShine" cx="25%" cy="30%" rx="60%" ry="70%">
+                <Stop offset="0%" stopColor="#FFFFFF" stopOpacity={0.3} />
+                <Stop offset="50%" stopColor="#FFFFFF" stopOpacity={0.08} />
+                <Stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
+              </SvgRadialGradient>
+            </Defs>
+            <Ellipse cx="25%" cy="30%" rx="60%" ry="70%" fill="url(#cardShine)" />
+          </Svg>
+          <LinearGradient
+            colors={["rgba(255,255,255,0.18)", "rgba(255,255,255,0.03)", "transparent"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.shineStripe}
+          />
+        </View>
+
         <View style={styles.balanceTopRow}>
           <ThemedText style={styles.balanceTitle}>رصيد الحساب</ThemedText>
           <Pressable
@@ -183,7 +209,7 @@ export default function DashboardScreen() {
             )}
           </View>
         </View>
-      </View>
+      </LinearGradient>
     </View>
   );
 
@@ -378,10 +404,25 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   balanceCardInner: {
-    backgroundColor: TEAL_GRADIENT.medium,
     borderRadius: BorderRadius.xl,
     paddingHorizontal: Spacing.xl,
     paddingVertical: Spacing.lg,
+    overflow: "hidden",
+  },
+  balanceShineOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  shineStripe: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: "70%",
+    height: "60%",
+    borderBottomRightRadius: 80,
   },
   balanceTopRow: {
     flexDirection: "row",

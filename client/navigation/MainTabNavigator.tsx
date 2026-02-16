@@ -8,12 +8,14 @@ import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
 import TransfersStackNavigator from "@/navigation/TransfersStackNavigator";
 import BankDepositsStackNavigator from "@/navigation/BankDepositsStackNavigator";
 import JournalEntriesStackNavigator from "@/navigation/JournalEntriesStackNavigator";
+import TransactionsStackNavigator from "@/navigation/TransactionsStackNavigator";
 import SettingsStackNavigator from "@/navigation/SettingsStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
 
 export type MainTabParamList = {
   DashboardTab: undefined;
   AccountsTab: undefined;
+  TransactionsTab: undefined;
   TransfersTab: undefined;
   BankDepositsTab: undefined;
   JournalEntriesTab: undefined;
@@ -71,6 +73,16 @@ export default function MainTabNavigator() {
           title: "الحسابات",
           tabBarIcon: ({ color, size }) => (
             <Feather name="users" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="TransactionsTab"
+        component={TransactionsStackNavigator}
+        options={{
+          title: "المعاملات",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="list" size={size} color={color} />
           ),
         }}
       />
