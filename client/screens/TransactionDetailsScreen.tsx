@@ -103,14 +103,11 @@ export default function TransactionDetailsScreen() {
   };
 
   const handleCancel = () => {
-    const isJournalEntry = transaction.type === "journal_entry";
-    const alertMessage = isJournalEntry
-      ? "هل أنت متأكد من إلغاء هذا القيد؟ سيتم إنشاء قيد عكسي بعنوان 'إلغاء'."
-      : "هل أنت متأكد من إلغاء هذه المعاملة؟ سيتم عكس جميع الأرصدة.";
+    const typeName = getTransactionTypeName(transaction.type);
 
     Alert.alert(
       "إلغاء المعاملة",
-      alertMessage,
+      `هل أنت متأكد من إلغاء هذه المعاملة؟ سيتم إنشاء قيد عكسي بعنوان 'إلغاء ${typeName}'.`,
       [
         { text: "لا", style: "cancel" },
         {
@@ -120,43 +117,41 @@ export default function TransactionDetailsScreen() {
             setLoading(true);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
 
-            if (isJournalEntry) {
-              const reverseEntry: Transaction = {
-                id: generateId(),
-                type: "journal_entry",
-                amount: transaction.amount,
-                currency: transaction.currency || "IQD",
-                accountId: transaction.toAccountId,
-                toAccountId: transaction.accountId,
-                accountName: transaction.toAccountName,
-                toAccountName: transaction.accountName,
-                notes: `إلغاء: ${transaction.notes || "قيد مزدوج"}`,
-                status: "completed",
-                createdAt: new Date().toISOString(),
-              };
+            const txCurrency = transaction.currency || "USD";
+            const originalNotes = transaction.notes || transaction.recipient || transaction.bankName || typeName;
 
-              const txCurrency = transaction.currency || "IQD";
-              if (transaction.accountId) {
-                await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
-              }
-              if (transaction.toAccountId) {
-                await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
-              }
+            const reverseEntry: Transaction = {
+              id: generateId(),
+              type: transaction.type,
+              amount: transaction.amount,
+              currency: txCurrency,
+              accountId: transaction.toAccountId,
+              toAccountId: transaction.accountId,
+              accountName: transaction.toAccountName,
+              toAccountName: transaction.accountName,
+              recipient: transaction.recipient,
+              senderName: transaction.senderName,
+              beneficiaryName: transaction.beneficiaryName,
+              bankName: transaction.bankName,
+              receivingCity: transaction.receivingCity,
+              notes: `إلغاء: ${originalNotes}`,
+              status: "completed",
+              createdAt: new Date().toISOString(),
+            };
 
-              await saveTransaction(reverseEntry);
-              await cancelTransaction(transaction.id);
-            } else {
-              const txCurrency = transaction.currency || "USD";
-              if (transaction.accountId) {
-                await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
-              }
-              if (transaction.toAccountId) {
-                await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
-              }
-
-              await reverseCommission(transaction.id);
-              await cancelTransaction(transaction.id);
+            if (transaction.accountId) {
+              await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
             }
+            if (transaction.toAccountId) {
+              await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
+            }
+
+            if (transaction.commissionAmount && transaction.commissionAmount > 0) {
+              await reverseCommission(transaction.id);
+            }
+
+            await saveTransaction(reverseEntry);
+            await cancelTransaction(transaction.id);
 
             setLoading(false);
             navigation.goBack();
