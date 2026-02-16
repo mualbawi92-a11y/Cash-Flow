@@ -317,16 +317,16 @@ export default function SettingsScreen() {
     >
       <View style={styles.settingsItemLeft}>
         <View style={[styles.iconCircle, { backgroundColor: theme.primary + "15" }]}>
-          <Feather name={icon} size={20} color={theme.primary} />
+          <Feather name={icon} size={18} color={theme.primary} />
         </View>
         <View>
-          <ThemedText type="body" style={{ fontWeight: "500" }}>{label}</ThemedText>
+          <ThemedText type="small" style={{ fontWeight: "500" }}>{label}</ThemedText>
           {value ? (
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>{value}</ThemedText>
+            <ThemedText type="caption" style={{ color: theme.textSecondary }}>{value}</ThemedText>
           ) : null}
         </View>
       </View>
-      <Feather name="chevron-left" size={20} color={theme.textSecondary} />
+      <Feather name="chevron-left" size={18} color={theme.textSecondary} />
     </Pressable>
   );
 
@@ -1080,10 +1080,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
     borderWidth: 1,
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   settingsItemLeft: {
     flexDirection: "row",
@@ -1091,9 +1092,9 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: BorderRadius.md,
+    width: 34,
+    height: 34,
+    borderRadius: BorderRadius.sm,
     alignItems: "center",
     justifyContent: "center",
   },

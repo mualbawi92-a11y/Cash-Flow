@@ -42,21 +42,21 @@ export function StatCard({ icon, label, value, color }: StatCardProps) {
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
+    padding: Spacing.sm,
+    borderRadius: BorderRadius.md,
     borderWidth: 1,
     alignItems: "center",
   },
   iconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: BorderRadius.sm,
+    width: 32,
+    height: 32,
+    borderRadius: BorderRadius.xs,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   value: {
     fontWeight: "700",
-    marginBottom: Spacing.xs,
+    marginBottom: 2,
   },
 });
