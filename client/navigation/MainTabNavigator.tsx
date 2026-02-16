@@ -6,6 +6,9 @@ import { Platform, StyleSheet } from "react-native";
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
 import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
 import TransactionsStackNavigator from "@/navigation/TransactionsStackNavigator";
+import TransfersStackNavigator from "@/navigation/TransfersStackNavigator";
+import BankDepositsStackNavigator from "@/navigation/BankDepositsStackNavigator";
+import JournalEntriesStackNavigator from "@/navigation/JournalEntriesStackNavigator";
 import SettingsStackNavigator from "@/navigation/SettingsStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
 
@@ -13,6 +16,9 @@ export type MainTabParamList = {
   DashboardTab: undefined;
   AccountsTab: undefined;
   TransactionsTab: undefined;
+  TransfersTab: undefined;
+  BankDepositsTab: undefined;
+  JournalEntriesTab: undefined;
   SettingsTab: undefined;
 };
 
@@ -77,6 +83,36 @@ export default function MainTabNavigator() {
           title: "المعاملات",
           tabBarIcon: ({ color, size }) => (
             <Feather name="list" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="TransfersTab"
+        component={TransfersStackNavigator}
+        options={{
+          title: "الحوالات",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="send" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="BankDepositsTab"
+        component={BankDepositsStackNavigator}
+        options={{
+          title: "الإيداعات",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="credit-card" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="JournalEntriesTab"
+        component={JournalEntriesStackNavigator}
+        options={{
+          title: "القيود",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="book-open" size={size} color={color} />
           ),
         }}
       />
