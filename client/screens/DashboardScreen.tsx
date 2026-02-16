@@ -187,30 +187,37 @@ export default function DashboardScreen() {
     </View>
   );
 
-  const renderQuickActions = () => (
-    <View style={styles.quickActionsContainer}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.quickActionsScroll}
-      >
-        {QUICK_ACTIONS.map((action) => (
-          <Pressable
-            key={action.key}
-            onPress={() => handleQuickAction(action)}
-            style={styles.quickActionItem}
-          >
-            <View style={[styles.quickActionIcon, { backgroundColor: theme.backgroundSecondary }]}>
-              <Feather name={action.icon} size={22} color={TEAL_GRADIENT.dark} />
-            </View>
-            <ThemedText style={[styles.quickActionLabel, { color: theme.text }]}>
-              {action.label}
-            </ThemedText>
-          </Pressable>
+  const renderQuickActions = () => {
+    const rows = [];
+    for (let i = 0; i < QUICK_ACTIONS.length; i += 4) {
+      rows.push(QUICK_ACTIONS.slice(i, i + 4));
+    }
+    return (
+      <View style={styles.quickActionsContainer}>
+        {rows.map((row, rowIndex) => (
+          <View key={rowIndex} style={styles.quickActionsRow}>
+            {row.map((action) => (
+              <Pressable
+                key={action.key}
+                onPress={() => handleQuickAction(action)}
+                style={styles.quickActionItem}
+              >
+                <View style={[styles.quickActionIcon, { backgroundColor: theme.backgroundSecondary }]}>
+                  <Feather name={action.icon} size={22} color={TEAL_GRADIENT.dark} />
+                </View>
+                <ThemedText style={[styles.quickActionLabel, { color: theme.text }]}>
+                  {action.label}
+                </ThemedText>
+              </Pressable>
+            ))}
+            {row.length < 4 ? Array.from({ length: 4 - row.length }).map((_, idx) => (
+              <View key={`spacer-${idx}`} style={styles.quickActionItem} />
+            )) : null}
+          </View>
         ))}
-      </ScrollView>
-    </View>
-  );
+      </View>
+    );
+  };
 
   const renderHeader = () => (
     <View>
@@ -435,15 +442,15 @@ const styles = StyleSheet.create({
   },
   quickActionsContainer: {
     marginBottom: Spacing.lg,
-  },
-  quickActionsScroll: {
-    flexDirection: "row",
     gap: Spacing.md,
-    paddingVertical: Spacing.xs,
+  },
+  quickActionsRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   quickActionItem: {
     alignItems: "center",
-    width: 70,
+    flex: 1,
   },
   quickActionIcon: {
     width: 52,
