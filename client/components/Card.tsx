@@ -102,8 +102,8 @@ export function Card({
 
 const styles = StyleSheet.create({
   card: {
-    padding: Spacing.xl,
-    borderRadius: BorderRadius["2xl"],
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.xl,
   },
   cardTitle: {
     marginBottom: Spacing.sm,

@@ -264,14 +264,14 @@ const styles = StyleSheet.create({
   journalCard: {
     flexDirection: "row",
     alignItems: "flex-start",
-    padding: Spacing.lg,
+    padding: Spacing.md,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    marginBottom: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   journalIcon: {
-    width: 44,
-    height: 44,
+    width: 38,
+    height: 38,
     borderRadius: BorderRadius.md,
     alignItems: "center",
     justifyContent: "center",
