@@ -615,53 +615,52 @@ export default function AccountDetailsScreen() {
       <View
         style={[styles.accountCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
       >
-        <View style={[styles.accountIcon, { backgroundColor: getTypeColor() + "15" }]}>
-          <Feather name={getTypeIcon()} size={32} color={getTypeColor()} />
+        <View style={styles.accountCardRow}>
+          <View style={[styles.accountIcon, { backgroundColor: getTypeColor() + "15" }]}>
+            <Feather name={getTypeIcon()} size={20} color={getTypeColor()} />
+          </View>
+          <View style={styles.accountInfo}>
+            <ThemedText type="h4" numberOfLines={1}>{account.name}</ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              {getAccountTypeName(account.type, account.systemType)}
+            </ThemedText>
+          </View>
         </View>
 
-        <ThemedText type="h2" style={styles.accountName}>{account.name}</ThemedText>
-        <ThemedText type="body" style={{ color: theme.textSecondary }}>
-          {getAccountTypeName(account.type, account.systemType)}
-        </ThemedText>
-
-        <View style={styles.balanceSection}>
-          <ThemedText type="body" style={{ color: theme.textSecondary }}>الأرصدة</ThemedText>
-          {Object.keys(calculatedBalances).length > 0 ? (
-            <View style={styles.multiCurrencyBalances}>
-              {Object.entries(calculatedBalances)
-                .filter(([_, bal]) => bal !== 0)
-                .map(([currency, bal]) => (
-                  <View key={currency} style={[styles.currencyBalanceItem, { backgroundColor: theme.backgroundSecondary }]}>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{getCurrencySymbol(currency)}</ThemedText>
-                    <ThemedText type="h4" style={{ color: bal > 0 ? theme.success : theme.error }}>
-                      {formatCurrency(Math.abs(bal), currency)}
-                    </ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      {bal > 0 ? "له" : bal < 0 ? "عليه" : ""}
-                    </ThemedText>
-                  </View>
-                ))}
-              {Object.values(calculatedBalances).every(bal => bal === 0) ? (
-                <ThemedText type="h2" style={{ color: theme.success }}>
-                  {formatCurrency(0, selectedCurrency)}
-                </ThemedText>
-              ) : null}
-            </View>
-          ) : (
-            <>
-              <ThemedText type="h1" style={{ color: selectedCurrencyBalance > 0 ? theme.success : theme.error }}>
-                {formatCurrency(Math.abs(selectedCurrencyBalance), selectedCurrency)}
+        {Object.keys(calculatedBalances).length > 0 ? (
+          <View style={styles.multiCurrencyBalances}>
+            {Object.entries(calculatedBalances)
+              .filter(([_, bal]) => bal !== 0)
+              .map(([currency, bal]) => (
+                <View key={currency} style={[styles.currencyBalanceItem, { backgroundColor: theme.backgroundSecondary }]}>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{getCurrencySymbol(currency)}</ThemedText>
+                  <ThemedText type="body" style={{ color: bal > 0 ? theme.success : theme.error, fontWeight: "700" }}>
+                    {formatCurrency(Math.abs(bal), currency)}
+                  </ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                    {bal > 0 ? "له" : "عليه"}
+                  </ThemedText>
+                </View>
+              ))}
+            {Object.values(calculatedBalances).every(bal => bal === 0) ? (
+              <ThemedText type="body" style={{ color: theme.success, fontWeight: "700" }}>
+                {formatCurrency(0, selectedCurrency)}
               </ThemedText>
-              <ThemedText type="body" style={{ color: theme.textSecondary }}>
-                {selectedCurrencyBalance > 0 ? "له" : selectedCurrencyBalance < 0 ? "عليه" : ""}
-              </ThemedText>
-            </>
-          )}
-        </View>
+            ) : null}
+          </View>
+        ) : (
+          <View style={styles.singleBalance}>
+            <ThemedText type="h3" style={{ color: selectedCurrencyBalance > 0 ? theme.success : theme.error }}>
+              {formatCurrency(Math.abs(selectedCurrencyBalance), selectedCurrency)}
+            </ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              {selectedCurrencyBalance > 0 ? "له" : selectedCurrencyBalance < 0 ? "عليه" : ""}
+            </ThemedText>
+          </View>
+        )}
       </View>
 
-      <View style={[styles.currencyFilterRow, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
-        <ThemedText type="small" style={{ color: theme.textSecondary }}>العملة:</ThemedText>
+      <View style={styles.toolbarRow}>
         <View style={styles.currencyChipsRow}>
           {activeCurrencies.map((cur) => {
             const isSelected = cur === selectedCurrency;
@@ -690,36 +689,27 @@ export default function AccountDetailsScreen() {
             );
           })}
         </View>
-      </View>
-
-      <View style={styles.actionRow}>
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setShowFilterModal(true);
-          }}
-          style={[styles.actionButton, { backgroundColor: hasActiveFilters ? theme.primary : theme.backgroundSecondary }]}
-        >
-          <Feather name="filter" size={18} color={hasActiveFilters ? "#FFFFFF" : theme.text} />
-          <ThemedText type="small" style={{ color: hasActiveFilters ? "#FFFFFF" : theme.text }}>
-            فلترة
-          </ThemedText>
-        </Pressable>
-
-        <Pressable
-          onPress={generatePDF}
-          style={[styles.actionButton, { backgroundColor: theme.success }]}
-        >
-          <Feather name="share" size={18} color="#FFFFFF" />
-          <ThemedText type="small" style={{ color: "#FFFFFF" }}>
-            تصدير PDF
-          </ThemedText>
-        </Pressable>
+        <View style={styles.toolbarActions}>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowFilterModal(true);
+            }}
+            style={[styles.iconButton, { backgroundColor: hasActiveFilters ? theme.primary : theme.backgroundSecondary }]}
+          >
+            <Feather name="filter" size={16} color={hasActiveFilters ? "#FFFFFF" : theme.text} />
+          </Pressable>
+          <Pressable
+            onPress={generatePDF}
+            style={[styles.iconButton, { backgroundColor: theme.success }]}
+          >
+            <Feather name="share" size={16} color="#FFFFFF" />
+          </Pressable>
+        </View>
       </View>
 
       {hasActiveFilters ? (
         <View style={styles.activeFiltersRow}>
-          <ThemedText type="small" style={{ color: theme.textSecondary }}>الفلاتر النشطة:</ThemedText>
           {startDate ? (
             <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
               <ThemedText type="small" style={{ color: theme.primary }}>
@@ -776,8 +766,24 @@ export default function AccountDetailsScreen() {
     />
   );
 
+  const handleStatementPress = (item: StatementEntry) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (item.transaction) {
+      navigation.navigate("TransactionDetails", { transaction: item.transaction });
+    }
+  };
+
   const renderItem = ({ item }: { item: StatementEntry }) => (
-    <View style={[styles.tableRow, { backgroundColor: theme.backgroundDefault, borderBottomColor: theme.border }]}>
+    <Pressable
+      onPress={() => handleStatementPress(item)}
+      style={({ pressed }) => [
+        styles.tableRow,
+        {
+          backgroundColor: pressed ? theme.backgroundSecondary : theme.backgroundDefault,
+          borderBottomColor: theme.border,
+        },
+      ]}
+    >
       <ThemedText 
         type="small" 
         style={[styles.colDebit, { color: item.debit > 0 ? theme.error : theme.textSecondary }]}
@@ -802,7 +808,8 @@ export default function AccountDetailsScreen() {
       <ThemedText type="small" style={[styles.colDate, { color: theme.textSecondary }]}>
         {item.date}
       </ThemedText>
-    </View>
+      <Feather name="chevron-left" size={12} color={theme.textSecondary} style={styles.colChevron} />
+    </Pressable>
   );
 
   return (
@@ -959,26 +966,28 @@ export default function AccountDetailsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { flex: 1 },
-  accountCard: { borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl, alignItems: "center", marginBottom: Spacing.lg },
-  accountIcon: { width: 80, height: 80, borderRadius: BorderRadius.xl, alignItems: "center", justifyContent: "center", marginBottom: Spacing.lg },
-  accountName: { marginBottom: Spacing.xs },
-  balanceSection: { alignItems: "center", marginTop: Spacing.xl, paddingTop: Spacing.xl, borderTopWidth: 1, borderTopColor: "#E0E0E0", width: "100%", gap: Spacing.xs },
-  multiCurrencyBalances: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.sm, marginTop: Spacing.sm },
-  currencyBalanceItem: { alignItems: "center", padding: Spacing.md, borderRadius: BorderRadius.lg, minWidth: 100 },
-  currencyFilterRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
-  actionRow: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
-  actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg },
-  activeFiltersRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md },
-  filterTag: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs, borderRadius: BorderRadius.sm },
-  statementTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.sm },
-  tableHeader: { flexDirection: "row", padding: Spacing.sm, borderRadius: BorderRadius.md, marginBottom: 2 },
-  headerText: { color: "#FFFFFF", fontWeight: "600", textAlign: "center" },
-  tableRow: { flexDirection: "row", paddingVertical: Spacing.sm, paddingHorizontal: Spacing.xs, borderBottomWidth: 1, alignItems: "center" },
-  colDebit: { width: 70, textAlign: "center" },
-  colCredit: { width: 70, textAlign: "center" },
-  colBalance: { width: 75, textAlign: "center" },
-  colDesc: { flex: 1, paddingHorizontal: Spacing.xs },
-  colDate: { width: 75, textAlign: "center" },
+  accountCard: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.md, marginBottom: Spacing.sm },
+  accountCardRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.sm },
+  accountIcon: { width: 40, height: 40, borderRadius: BorderRadius.md, alignItems: "center", justifyContent: "center" },
+  accountInfo: { flex: 1 },
+  singleBalance: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, justifyContent: "center" },
+  multiCurrencyBalances: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.xs },
+  currencyBalanceItem: { alignItems: "center", paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs, borderRadius: BorderRadius.md, minWidth: 80 },
+  toolbarRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: Spacing.sm },
+  toolbarActions: { flexDirection: "row", gap: Spacing.xs },
+  iconButton: { width: 36, height: 36, borderRadius: BorderRadius.md, alignItems: "center", justifyContent: "center" },
+  activeFiltersRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.xs, marginBottom: Spacing.sm },
+  filterTag: { paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: BorderRadius.sm },
+  statementTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.xs },
+  tableHeader: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs, borderRadius: BorderRadius.sm, marginBottom: 1 },
+  headerText: { color: "#FFFFFF", fontWeight: "600", textAlign: "center", fontSize: 11 },
+  tableRow: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: Spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "center" },
+  colDebit: { width: 65, textAlign: "center" },
+  colCredit: { width: 65, textAlign: "center" },
+  colBalance: { width: 70, textAlign: "center" },
+  colDesc: { flex: 1, paddingHorizontal: 2 },
+  colDate: { width: 68, textAlign: "center" },
+  colChevron: { width: 14 },
   modalContainer: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
   modalContent: { flex: 1, paddingHorizontal: Spacing.lg },
