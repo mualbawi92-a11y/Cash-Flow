@@ -15,6 +15,7 @@ import { FAB } from "@/components/FAB";
 import { StatCard } from "@/components/StatCard";
 import { Transaction, formatCurrency } from "@/types/transaction";
 import { getTransactions } from "@/lib/storage";
+import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -153,14 +154,16 @@ export default function CashScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.loadingContainer, { backgroundColor: theme.backgroundRoot }]}>
-        <ActivityIndicator size="large" color={theme.primary} />
-      </View>
+      <GradientBackground>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      </GradientBackground>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+    <GradientBackground>
       <FlatList
         style={styles.list}
         contentContainerStyle={{
@@ -192,7 +195,7 @@ export default function CashScreen() {
         onPress={() => navigation.navigate("NewCashTransaction")}
         bottom={tabBarHeight + Spacing.lg}
       />
-    </View>
+    </GradientBackground>
   );
 }
 

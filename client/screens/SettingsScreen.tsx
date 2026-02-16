@@ -18,6 +18,7 @@ import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
 import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances, importExcelData, importBalanceSheet } from "@/lib/storage";
+import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, ThemesList, ThemeName } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -330,7 +331,7 @@ export default function SettingsScreen() {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+    <GradientBackground>
       <ScrollView
         contentContainerStyle={{
           paddingTop: headerHeight + Spacing.xl,
@@ -1068,7 +1069,7 @@ export default function SettingsScreen() {
           }
         }}
       />
-    </View>
+    </GradientBackground>
   );
 }
 

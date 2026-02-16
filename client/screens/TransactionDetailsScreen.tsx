@@ -10,6 +10,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Transaction, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
 import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction } from "@/lib/storage";
+import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -170,8 +171,9 @@ export default function TransactionDetailsScreen() {
   const isCancelled = transaction.status === "cancelled";
 
   return (
+    <GradientBackground>
     <ScrollView
-      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
+      style={styles.container}
       contentContainerStyle={{
         paddingTop: Spacing.xl,
         paddingBottom: insets.bottom + Spacing.xl,
@@ -276,6 +278,7 @@ export default function TransactionDetailsScreen() {
         <ThemedText type="body" style={{ color: theme.error }}>حذف نهائي</ThemedText>
       </Pressable>
     </ScrollView>
+    </GradientBackground>
   );
 }
 

@@ -8,6 +8,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
+import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -94,8 +95,9 @@ export default function NewTransactionScreen() {
   ];
 
   return (
+    <GradientBackground>
     <ScrollView
-      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
+      style={styles.container}
       contentContainerStyle={{
         paddingTop: headerHeight + Spacing.xl,
         paddingBottom: insets.bottom + Spacing.xl,
@@ -115,6 +117,7 @@ export default function NewTransactionScreen() {
         />
       ))}
     </ScrollView>
+    </GradientBackground>
   );
 }
 

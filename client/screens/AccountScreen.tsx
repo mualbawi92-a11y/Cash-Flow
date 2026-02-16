@@ -11,6 +11,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { UserProfile } from "@/types/transaction";
 import { getProfile, saveProfile } from "@/lib/storage";
+import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
@@ -91,8 +92,9 @@ export default function AccountScreen() {
   );
 
   return (
+    <GradientBackground>
     <KeyboardAwareScrollViewCompat
-      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
+      style={styles.container}
       contentContainerStyle={{
         paddingTop: headerHeight + Spacing.xl,
         paddingBottom: tabBarHeight + Spacing.xl,
@@ -153,6 +155,7 @@ export default function AccountScreen() {
         الإصدار 1.0.0
       </ThemedText>
     </KeyboardAwareScrollViewCompat>
+    </GradientBackground>
   );
 }
 

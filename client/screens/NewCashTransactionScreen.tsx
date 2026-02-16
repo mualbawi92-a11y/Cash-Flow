@@ -13,6 +13,7 @@ import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, getAccountTypeName, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getSystemAccount, getAccountById } from "@/lib/storage";
+import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -103,8 +104,9 @@ export default function NewCashTransactionScreen() {
   const isReceipt = type === "receipt";
 
   return (
+    <GradientBackground>
     <KeyboardAwareScrollViewCompat
-      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
+      style={styles.container}
       contentContainerStyle={{
         paddingTop: headerHeight + Spacing.xl,
         paddingBottom: insets.bottom + Spacing.xl,
@@ -338,6 +340,7 @@ export default function NewCashTransactionScreen() {
         </View>
       </Modal>
     </KeyboardAwareScrollViewCompat>
+    </GradientBackground>
   );
 }
 

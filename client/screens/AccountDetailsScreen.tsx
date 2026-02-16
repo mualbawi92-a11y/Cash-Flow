@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/Button";
 import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getTransactionTypeName, CURRENCIES, getCurrencySymbol } from "@/types/transaction";
 import { getTransactionsForAccount, getAccountById, getCommissionsForAccount, getSettings, updateAccount } from "@/lib/storage";
+import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -805,7 +806,7 @@ export default function AccountDetailsScreen() {
   );
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+    <GradientBackground>
       <FlatList
         style={styles.list}
         contentContainerStyle={{
@@ -951,7 +952,7 @@ export default function AccountDetailsScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+    </GradientBackground>
   );
 }
 
