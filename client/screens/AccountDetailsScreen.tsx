@@ -611,52 +611,50 @@ export default function AccountDetailsScreen() {
       <View
         style={[styles.accountCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
       >
-        <View style={styles.accountCardRow}>
-          <View style={styles.accountCardRight}>
-            <View style={[styles.accountIcon, { backgroundColor: getTypeColor() + "15" }]}>
-              <Feather name={getTypeIcon()} size={18} color={getTypeColor()} />
-            </View>
-            <View style={styles.accountInfo}>
-              <ThemedText type="body" style={{ fontWeight: "700" }} numberOfLines={1}>{account.name}</ThemedText>
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                {getAccountTypeName(account.type, account.systemType)}
-              </ThemedText>
-            </View>
+        <View style={styles.accountCardTop}>
+          <View style={[styles.accountIcon, { backgroundColor: getTypeColor() + "15" }]}>
+            <Feather name={getTypeIcon()} size={18} color={getTypeColor()} />
           </View>
-
-          <View style={styles.accountCardLeft}>
-            {Object.keys(calculatedBalances).length > 0 ? (
-              <>
-                {Object.entries(calculatedBalances)
-                  .filter(([_, bal]) => bal !== 0)
-                  .map(([currency, bal]) => (
-                    <View key={currency} style={styles.balanceRow}>
-                      <ThemedText type="body" style={{ color: bal > 0 ? theme.success : theme.error, fontWeight: "700" }}>
-                        {Math.abs(bal).toLocaleString("en-US")} {getCurrencySymbol(currency)}
-                      </ThemedText>
-                      <ThemedText type="small" style={{ color: bal > 0 ? theme.success : theme.error }}>
-                        {bal > 0 ? "له" : "عليه"}
-                      </ThemedText>
-                    </View>
-                  ))}
-                {Object.values(calculatedBalances).every(bal => bal === 0) ? (
-                  <ThemedText type="body" style={{ color: theme.textSecondary }}>0</ThemedText>
-                ) : null}
-              </>
-            ) : (
-              <View style={styles.balanceRow}>
-                <ThemedText type="body" style={{ color: selectedCurrencyBalance > 0 ? theme.success : selectedCurrencyBalance < 0 ? theme.error : theme.textSecondary, fontWeight: "700" }}>
-                  {Math.abs(selectedCurrencyBalance).toLocaleString("en-US")} {getCurrencySymbol(selectedCurrency)}
-                </ThemedText>
-                {selectedCurrencyBalance !== 0 ? (
-                  <ThemedText type="small" style={{ color: selectedCurrencyBalance > 0 ? theme.success : theme.error }}>
-                    {selectedCurrencyBalance > 0 ? "له" : "عليه"}
-                  </ThemedText>
-                ) : null}
-              </View>
-            )}
+          <ThemedText type="body" style={{ fontWeight: "700", flex: 1 }} numberOfLines={1}>{account.name}</ThemedText>
+          <View style={[styles.accountTypeBadge, { backgroundColor: getTypeColor() + "15" }]}>
+            <ThemedText type="small" style={{ color: getTypeColor(), fontSize: 10 }}>
+              {getAccountTypeName(account.type, account.systemType)}
+            </ThemedText>
           </View>
         </View>
+
+        {Object.keys(calculatedBalances).length > 0 ? (
+          <View style={styles.balancesContainer}>
+            {Object.entries(calculatedBalances)
+              .filter(([_, bal]) => bal !== 0)
+              .map(([currency, bal]) => (
+                <View key={currency} style={[styles.balanceChip, { backgroundColor: (bal > 0 ? theme.success : theme.error) + "12" }]}>
+                  <ThemedText type="small" style={{ color: bal > 0 ? theme.success : theme.error, fontWeight: "700" }}>
+                    {Math.abs(bal).toLocaleString("en-US")} {getCurrencySymbol(currency)}
+                  </ThemedText>
+                  <ThemedText type="small" style={{ color: bal > 0 ? theme.success : theme.error, fontSize: 10 }}>
+                    {bal > 0 ? "له" : "عليه"}
+                  </ThemedText>
+                </View>
+              ))}
+            {Object.values(calculatedBalances).every(bal => bal === 0) ? (
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>0</ThemedText>
+            ) : null}
+          </View>
+        ) : (
+          <View style={styles.balancesContainer}>
+            <View style={[styles.balanceChip, { backgroundColor: (selectedCurrencyBalance >= 0 ? theme.success : theme.error) + "12" }]}>
+              <ThemedText type="small" style={{ color: selectedCurrencyBalance >= 0 ? theme.success : theme.error, fontWeight: "700" }}>
+                {Math.abs(selectedCurrencyBalance).toLocaleString("en-US")} {getCurrencySymbol(selectedCurrency)}
+              </ThemedText>
+              {selectedCurrencyBalance !== 0 ? (
+                <ThemedText type="small" style={{ color: selectedCurrencyBalance > 0 ? theme.success : theme.error, fontSize: 10 }}>
+                  {selectedCurrencyBalance > 0 ? "له" : "عليه"}
+                </ThemedText>
+              ) : null}
+            </View>
+          </View>
+        )}
       </View>
 
       <View style={styles.toolbarRow}>
@@ -965,13 +963,12 @@ export default function AccountDetailsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   list: { flex: 1 },
-  accountCard: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.sm, marginBottom: Spacing.sm },
-  accountCardRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  accountCardRight: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, flex: 1 },
-  accountCardLeft: { alignItems: "flex-start" },
-  accountIcon: { width: 36, height: 36, borderRadius: BorderRadius.sm, alignItems: "center", justifyContent: "center" },
-  accountInfo: { flex: 1 },
-  balanceRow: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
+  accountCard: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm, marginBottom: Spacing.sm },
+  accountCardTop: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.xs },
+  accountIcon: { width: 32, height: 32, borderRadius: BorderRadius.sm, alignItems: "center", justifyContent: "center" },
+  accountTypeBadge: { paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: BorderRadius.sm },
+  balancesContainer: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.xs },
+  balanceChip: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: BorderRadius.sm },
   toolbarRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: Spacing.sm },
   toolbarActions: { flexDirection: "row", gap: Spacing.xs },
   iconButton: { width: 36, height: 36, borderRadius: BorderRadius.md, alignItems: "center", justifyContent: "center" },
