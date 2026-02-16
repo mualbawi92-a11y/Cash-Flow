@@ -618,12 +618,12 @@ export default function AccountDetailsScreen() {
                 {Object.entries(calculatedBalances)
                   .filter(([_, bal]) => bal !== 0)
                   .map(([currency, bal]) => (
-                    <View key={currency} style={{ alignItems: "flex-start" }}>
+                    <View key={currency} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                      <ThemedText type="small" style={{ color: bal > 0 ? theme.success : theme.error, fontSize: 11 }}>
+                        {bal > 0 ? "له" : "عليه"}
+                      </ThemedText>
                       <ThemedText type="body" style={{ color: bal > 0 ? theme.success : theme.error, fontWeight: "700" }}>
                         {Math.abs(bal).toLocaleString("en-US")} {getCurrencySymbol(currency)}
-                      </ThemedText>
-                      <ThemedText type="small" style={{ color: bal > 0 ? theme.success : theme.error, fontSize: 10 }}>
-                        {bal > 0 ? "له" : "عليه"}
                       </ThemedText>
                     </View>
                   ))}
@@ -632,15 +632,15 @@ export default function AccountDetailsScreen() {
                 ) : null}
               </>
             ) : (
-              <View style={{ alignItems: "flex-start" }}>
-                <ThemedText type="body" style={{ color: selectedCurrencyBalance >= 0 ? theme.success : theme.error, fontWeight: "700" }}>
-                  {Math.abs(selectedCurrencyBalance).toLocaleString("en-US")} {getCurrencySymbol(selectedCurrency)}
-                </ThemedText>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                 {selectedCurrencyBalance !== 0 ? (
-                  <ThemedText type="small" style={{ color: selectedCurrencyBalance > 0 ? theme.success : theme.error, fontSize: 10 }}>
+                  <ThemedText type="small" style={{ color: selectedCurrencyBalance > 0 ? theme.success : theme.error, fontSize: 11 }}>
                     {selectedCurrencyBalance > 0 ? "له" : "عليه"}
                   </ThemedText>
                 ) : null}
+                <ThemedText type="body" style={{ color: selectedCurrencyBalance >= 0 ? theme.success : theme.error, fontWeight: "700" }}>
+                  {Math.abs(selectedCurrencyBalance).toLocaleString("en-US")} {getCurrencySymbol(selectedCurrency)}
+                </ThemedText>
               </View>
             )}
           </View>
