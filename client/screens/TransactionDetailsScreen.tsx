@@ -9,7 +9,7 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Transaction, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
-import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction } from "@/lib/storage";
+import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction, saveTransaction, generateId } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -103,9 +103,14 @@ export default function TransactionDetailsScreen() {
   };
 
   const handleCancel = () => {
+    const isJournalEntry = transaction.type === "journal_entry";
+    const alertMessage = isJournalEntry
+      ? "هل أنت متأكد من إلغاء هذا القيد؟ سيتم إنشاء قيد عكسي بعنوان 'إلغاء'."
+      : "هل أنت متأكد من إلغاء هذه المعاملة؟ سيتم عكس جميع الأرصدة.";
+
     Alert.alert(
       "إلغاء المعاملة",
-      "هل أنت متأكد من إلغاء هذه المعاملة؟ سيتم عكس جميع الأرصدة.",
+      alertMessage,
       [
         { text: "لا", style: "cancel" },
         {
@@ -115,16 +120,43 @@ export default function TransactionDetailsScreen() {
             setLoading(true);
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
 
-            const txCurrency = transaction.currency || "USD";
-            if (transaction.accountId) {
-              await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
-            }
-            if (transaction.toAccountId) {
-              await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
-            }
+            if (isJournalEntry) {
+              const reverseEntry: Transaction = {
+                id: generateId(),
+                type: "journal_entry",
+                amount: transaction.amount,
+                currency: transaction.currency || "IQD",
+                accountId: transaction.toAccountId,
+                toAccountId: transaction.accountId,
+                accountName: transaction.toAccountName,
+                toAccountName: transaction.accountName,
+                notes: `إلغاء: ${transaction.notes || "قيد مزدوج"}`,
+                status: "completed",
+                createdAt: new Date().toISOString(),
+              };
 
-            await reverseCommission(transaction.id);
-            await cancelTransaction(transaction.id);
+              const txCurrency = transaction.currency || "IQD";
+              if (transaction.accountId) {
+                await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
+              }
+              if (transaction.toAccountId) {
+                await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
+              }
+
+              await saveTransaction(reverseEntry);
+              await cancelTransaction(transaction.id);
+            } else {
+              const txCurrency = transaction.currency || "USD";
+              if (transaction.accountId) {
+                await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
+              }
+              if (transaction.toAccountId) {
+                await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
+              }
+
+              await reverseCommission(transaction.id);
+              await cancelTransaction(transaction.id);
+            }
 
             setLoading(false);
             navigation.goBack();
