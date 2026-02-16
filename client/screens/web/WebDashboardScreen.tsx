@@ -96,13 +96,13 @@ export default function WebDashboardScreen({ onNavigate }: Props) {
           <View style={styles.heroContent}>
             <Text style={styles.heroLabel}>رصيد الصندوق الكلي</Text>
             <Text style={styles.heroBalance}>
-              ${totalUSD.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              ${totalUSD.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Text>
             <View style={styles.currencyBadges}>
               {cashBalances.map((bal) => (
                 <View key={bal.currency} style={styles.currencyBadge}>
                   <Text style={styles.currencyBadgeText}>
-                    {getCurrencySymbol(bal.currency)} {bal.amount.toLocaleString()}
+                    {getCurrencySymbol(bal.currency)} {bal.amount.toLocaleString("en-US")}
                   </Text>
                 </View>
               ))}
@@ -115,25 +115,25 @@ export default function WebDashboardScreen({ onNavigate }: Props) {
         <StatCardWeb
           icon="arrow-down-left"
           label="القبض"
-          value={receiptsTotal.toLocaleString()}
+          value={receiptsTotal.toLocaleString("en-US")}
           color={WebColors.accent.success}
         />
         <StatCardWeb
           icon="arrow-up-right"
           label="الصرف"
-          value={paymentsTotal.toLocaleString()}
+          value={paymentsTotal.toLocaleString("en-US")}
           color={WebColors.accent.error}
         />
         <StatCardWeb
           icon="trending-up"
           label="عمولات محققة"
-          value={earnedCommissions.toLocaleString()}
+          value={earnedCommissions.toLocaleString("en-US")}
           color={WebColors.accent.success}
         />
         <StatCardWeb
           icon="trending-down"
           label="عمولات مدفوعة"
-          value={paidCommissions.toLocaleString()}
+          value={paidCommissions.toLocaleString("en-US")}
           color={WebColors.accent.warning}
         />
       </View>
@@ -245,10 +245,10 @@ function TransactionRowWeb({
       </View>
       <View style={styles.transactionAmount}>
         <Text style={[styles.amountText, { color: getTypeColor(transaction.type) }]}>
-          {getCurrencySymbol(transaction.currency)} {transaction.amount.toLocaleString()}
+          {getCurrencySymbol(transaction.currency)} {transaction.amount.toLocaleString("en-US")}
         </Text>
         <Text style={styles.transactionDate}>
-          {new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}
+          {new Date(transaction.createdAt).toLocaleDateString("en-GB")}
         </Text>
       </View>
     </Pressable>

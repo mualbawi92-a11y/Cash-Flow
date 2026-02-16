@@ -180,14 +180,14 @@ export default function DashboardScreen() {
         <StatCard
           icon="arrow-down-left"
           label="القبض"
-          value={receiptsTotal.toLocaleString()}
+          value={receiptsTotal.toLocaleString("en-US")}
           color={theme.success}
         />
         <View style={{ width: Spacing.sm }} />
         <StatCard
           icon="arrow-up-right"
           label="الصرف"
-          value={paymentsTotal.toLocaleString()}
+          value={paymentsTotal.toLocaleString("en-US")}
           color={theme.error}
         />
       </View>
@@ -196,14 +196,14 @@ export default function DashboardScreen() {
         <StatCard
           icon="trending-up"
           label="عمولات محققة"
-          value={earnedCommissions.toLocaleString()}
+          value={earnedCommissions.toLocaleString("en-US")}
           color={theme.success}
         />
         <View style={{ width: Spacing.sm }} />
         <StatCard
           icon="trending-down"
           label="عمولات مدفوعة"
-          value={paidCommissions.toLocaleString()}
+          value={paidCommissions.toLocaleString("en-US")}
           color={theme.warning}
         />
       </View>

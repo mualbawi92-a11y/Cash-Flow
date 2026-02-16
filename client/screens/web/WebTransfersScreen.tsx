@@ -137,9 +137,9 @@ function TransferRowWeb({ transaction, isLast }: { transaction: Transaction; isL
       </View>
       <View style={styles.rowAmount}>
         <Text style={[styles.amountText, { color }]}>
-          {getCurrencySymbol(transaction.currency)} {transaction.amount.toLocaleString()}
+          {getCurrencySymbol(transaction.currency)} {transaction.amount.toLocaleString("en-US")}
         </Text>
-        <Text style={styles.rowDate}>{new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}</Text>
+        <Text style={styles.rowDate}>{new Date(transaction.createdAt).toLocaleDateString("en-GB")}</Text>
       </View>
     </Pressable>
   );

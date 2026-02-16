@@ -95,7 +95,7 @@ function AccountCard({ account, onPress, selectedCurrency, calculatedBalance }: 
           type="h4"
           style={{ color: calculatedBalance > 0 ? theme.success : calculatedBalance < 0 ? theme.error : theme.textSecondary }}
         >
-          {Math.abs(calculatedBalance).toLocaleString()}
+          {Math.abs(calculatedBalance).toLocaleString("en-US")}
         </ThemedText>
         <ThemedText type="small" style={{ color: theme.textSecondary }}>
           {calculatedBalance > 0 ? "له" : calculatedBalance < 0 ? "عليه" : ""}

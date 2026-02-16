@@ -180,10 +180,10 @@ function AccountRowWeb({
     if (account.balances) {
       return activeCurrencies
         .filter((c) => account.balances?.[c] !== undefined && account.balances[c] !== 0)
-        .map((c) => `${getCurrencySymbol(c)} ${(account.balances?.[c] || 0).toLocaleString()}`)
+        .map((c) => `${getCurrencySymbol(c)} ${(account.balances?.[c] || 0).toLocaleString("en-US")}`)
         .join(" | ") || "0";
     }
-    return `${getCurrencySymbol(account.currency || "USD")} ${(account.balance || 0).toLocaleString()}`;
+    return `${getCurrencySymbol(account.currency || "USD")} ${(account.balance || 0).toLocaleString("en-US")}`;
   };
 
   return (

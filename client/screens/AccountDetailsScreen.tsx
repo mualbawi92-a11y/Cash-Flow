@@ -398,9 +398,9 @@ export default function AccountDetailsScreen() {
     const totalRows = filteredStatements.length;
     const rows = filteredStatements.map((s, index) => `
       <tr>
-        <td class="balance-col" style="font-weight: 600;">${s.balance.toLocaleString()}</td>
-        <td class="amount-col">${s.credit > 0 ? s.credit.toLocaleString() : '-'}</td>
-        <td class="amount-col">${s.debit > 0 ? s.debit.toLocaleString() : '-'}</td>
+        <td class="balance-col" style="font-weight: 600;">${s.balance.toLocaleString("en-US")}</td>
+        <td class="amount-col">${s.credit > 0 ? s.credit.toLocaleString("en-US") : '-'}</td>
+        <td class="amount-col">${s.debit > 0 ? s.debit.toLocaleString("en-US") : '-'}</td>
         <td class="desc-col">${s.description}</td>
         <td class="date-col">${getDateTime(s)}</td>
         <td class="num-col">${totalRows - index}</td>
@@ -781,19 +781,19 @@ export default function AccountDetailsScreen() {
         type="small" 
         style={[styles.colDebit, { color: item.debit > 0 ? theme.error : theme.textSecondary }]}
       >
-        {item.debit > 0 ? item.debit.toLocaleString() : "-"}
+        {item.debit > 0 ? item.debit.toLocaleString("en-US") : "-"}
       </ThemedText>
       <ThemedText 
         type="small" 
         style={[styles.colCredit, { color: item.credit > 0 ? theme.success : theme.textSecondary }]}
       >
-        {item.credit > 0 ? item.credit.toLocaleString() : "-"}
+        {item.credit > 0 ? item.credit.toLocaleString("en-US") : "-"}
       </ThemedText>
       <ThemedText 
         type="small" 
         style={[styles.colBalance, { color: item.balance >= 0 ? theme.success : theme.error, fontWeight: "600" }]}
       >
-        {Math.abs(item.balance).toLocaleString()}
+        {Math.abs(item.balance).toLocaleString("en-US")}
       </ThemedText>
       <ThemedText type="small" style={styles.colDesc} numberOfLines={2}>
         {item.description}

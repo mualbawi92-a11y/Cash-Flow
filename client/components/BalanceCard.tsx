@@ -41,7 +41,7 @@ export function BalanceCard({ balances }: BalanceCardProps) {
                 {getCurrencySymbol(balance.currency)} {balance.currency}
               </ThemedText>
               <ThemedText style={styles.currencyAmount}>
-                {balance.amount.toLocaleString()}
+                {balance.amount.toLocaleString("en-US")}
               </ThemedText>
             </View>
           ))}

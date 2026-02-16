@@ -81,9 +81,9 @@ function EntryRowWeb({ transaction, isLast }: { transaction: Transaction; isLast
       </View>
       <View style={styles.rowAmount}>
         <Text style={[styles.amountText, { color: WebColors.primary }]}>
-          {getCurrencySymbol(transaction.currency)} {transaction.amount.toLocaleString()}
+          {getCurrencySymbol(transaction.currency)} {transaction.amount.toLocaleString("en-US")}
         </Text>
-        <Text style={styles.rowDate}>{new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}</Text>
+        <Text style={styles.rowDate}>{new Date(transaction.createdAt).toLocaleDateString("en-GB")}</Text>
       </View>
     </Pressable>
   );
