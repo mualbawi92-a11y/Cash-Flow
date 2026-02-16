@@ -813,7 +813,7 @@ export default function AccountDetailsScreen() {
       <FlatList
         style={styles.list}
         contentContainerStyle={{
-          paddingTop: Spacing.xl,
+          paddingTop: 32,
           paddingBottom: insets.bottom + Spacing.xl,
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,
