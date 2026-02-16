@@ -612,15 +612,6 @@ export default function AccountDetailsScreen() {
         style={[styles.accountCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
       >
         <View style={styles.accountCardRow}>
-          <View style={styles.accountNameSide}>
-            <View style={[styles.accountTypeBadge, { backgroundColor: getTypeColor() + "15" }]}>
-              <ThemedText type="small" style={{ color: getTypeColor(), fontSize: 10 }}>
-                {getAccountTypeName(account.type, account.systemType)}
-              </ThemedText>
-            </View>
-            <ThemedText type="body" style={{ fontWeight: "700" }} numberOfLines={1}>{account.name}</ThemedText>
-          </View>
-
           <View style={styles.accountBalanceSide}>
             {Object.keys(calculatedBalances).length > 0 ? (
               <>
@@ -652,6 +643,15 @@ export default function AccountDetailsScreen() {
                 ) : null}
               </View>
             )}
+          </View>
+
+          <View style={styles.accountNameSide}>
+            <ThemedText type="body" style={{ fontWeight: "700" }} numberOfLines={1}>{account.name}</ThemedText>
+            <View style={[styles.accountTypeBadge, { backgroundColor: getTypeColor() + "15" }]}>
+              <ThemedText type="small" style={{ color: getTypeColor(), fontSize: 10 }}>
+                {getAccountTypeName(account.type, account.systemType)}
+              </ThemedText>
+            </View>
           </View>
         </View>
       </View>
@@ -964,8 +964,8 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   accountCard: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.sm, marginBottom: Spacing.sm },
   accountCardRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  accountNameSide: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, flex: 1 },
-  accountBalanceSide: { alignItems: "flex-end", gap: 2 },
+  accountNameSide: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
+  accountBalanceSide: { flex: 1, gap: 2 },
   accountIcon: { width: 32, height: 32, borderRadius: BorderRadius.sm, alignItems: "center", justifyContent: "center" },
   accountTypeBadge: { paddingHorizontal: Spacing.xs, paddingVertical: 1, borderRadius: BorderRadius.sm },
   toolbarRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: Spacing.sm },
