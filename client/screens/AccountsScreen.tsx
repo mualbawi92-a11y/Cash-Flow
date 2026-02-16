@@ -241,25 +241,6 @@ export default function AccountsScreen() {
 
   const renderHeader = () => (
     <View>
-      <View
-        style={[
-          styles.searchContainer,
-          {
-            backgroundColor: theme.backgroundSecondary,
-            borderColor: theme.border,
-          },
-        ]}
-      >
-        <Feather name="search" size={20} color={theme.textSecondary} />
-        <TextInput
-          style={[styles.searchInput, { color: theme.text }]}
-          placeholder="بحث عن حساب..."
-          placeholderTextColor={theme.textSecondary}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-      </View>
-
       <View style={[styles.currencyFilterRow, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
         <ThemedText type="small" style={{ color: theme.textSecondary }}>العملة:</ThemedText>
         <View style={styles.currencyChips}>
@@ -314,10 +295,31 @@ export default function AccountsScreen() {
 
   return (
     <GradientBackground>
+      <View
+        style={[
+          styles.searchContainer,
+          {
+            backgroundColor: theme.backgroundSecondary,
+            borderColor: theme.border,
+            marginTop: headerHeight + Spacing.lg,
+            marginHorizontal: Spacing.lg,
+          },
+        ]}
+      >
+        <Feather name="search" size={20} color={theme.textSecondary} />
+        <TextInput
+          style={[styles.searchInput, { color: theme.text }]}
+          placeholder="بحث عن حساب..."
+          placeholderTextColor={theme.textSecondary}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+        />
+      </View>
       <FlatList
         style={styles.list}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          paddingTop: headerHeight + Spacing.xl,
+          paddingTop: Spacing.sm,
           paddingBottom: tabBarHeight + Spacing.fabSize + Spacing["3xl"],
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,
