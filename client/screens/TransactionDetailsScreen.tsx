@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, StyleSheet, ScrollView, Share, Pressable, Alert } from "react-native";
+import { View, StyleSheet, ScrollView, Share, Pressable, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -46,156 +46,135 @@ export default function TransactionDetailsScreen() {
   const route = useRoute<TransactionDetailsRouteProp>();
   const { transaction } = route.params;
   const [loading, setLoading] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const formattedDate = new Date(transaction.createdAt).toLocaleDateString("en-GB", {
-    weekday: "long",
     year: "numeric",
-    month: "long",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
+    month: "2-digit",
+    day: "2-digit",
   });
 
   const getIcon = () => {
     switch (transaction.type) {
-      case "transfer": return "arrow-down-left";
-      case "outgoing_transfer": return "arrow-up-right";
-      case "bank_deposit": return "credit-card";
-      case "journal_entry": return "book";
-      case "currency_exchange": return "repeat";
-      default: return "file-text";
+      case "transfer": return "arrow-down-left" as const;
+      case "outgoing_transfer": return "arrow-up-right" as const;
+      case "bank_deposit": return "credit-card" as const;
+      case "journal_entry": return "repeat" as const;
+      case "exchange": return "refresh-cw" as const;
+      case "receipt": return "arrow-down-left" as const;
+      case "payment": return "arrow-up-right" as const;
+      default: return "file" as const;
     }
   };
 
   const getColor = () => {
     switch (transaction.type) {
-      case "transfer": return theme.success;
-      case "outgoing_transfer": return theme.error;
-      case "bank_deposit": return theme.primary;
-      case "journal_entry": return theme.warning;
-      case "currency_exchange": return "#9C27B0";
-      default: return theme.textSecondary;
+      case "transfer":
+      case "receipt":
+        return theme.success;
+      case "outgoing_transfer":
+      case "payment":
+        return theme.error;
+      case "exchange":
+        return theme.warning;
+      default:
+        return theme.primary;
     }
   };
 
   const handleShare = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-    const message = `${getTransactionTypeName(transaction.type)} بمبلغ ${formatCurrency(transaction.amount, transaction.currency)}`;
-
-    await Share.share({
-      message: `${message}\nالتاريخ: ${formattedDate}\nرقم المعاملة: ${transaction.id}`,
-    });
+    try {
+      await Share.share({
+        message: `${getTransactionTypeName(transaction.type)}: ${formatCurrency(transaction.amount, transaction.currency)}\nالتاريخ: ${formattedDate}${transaction.notes ? `\nملاحظات: ${transaction.notes}` : ""}`,
+      });
+    } catch {}
   };
 
   const handleEdit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
     if (transaction.type === "transfer" || transaction.type === "outgoing_transfer") {
       navigation.navigate("NewTransfer", { transaction });
     } else if (transaction.type === "bank_deposit") {
       navigation.navigate("NewBankDeposit", { transaction });
     } else if (transaction.type === "journal_entry") {
       navigation.navigate("NewJournalEntry", { transaction });
-    } else if (transaction.type === "currency_exchange") {
+    } else if (transaction.type === "exchange" || transaction.type === "currency_exchange") {
       navigation.navigate("CurrencyExchange", { transaction });
     }
   };
 
-  const handleCancel = () => {
+  const performCancel = async () => {
+    setShowCancelModal(false);
+    setLoading(true);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+
+    const txCurrency = transaction.currency || "USD";
     const typeName = getTransactionTypeName(transaction.type);
+    const originalNotes = transaction.notes || transaction.recipient || transaction.bankName || typeName;
 
-    Alert.alert(
-      "إلغاء المعاملة",
-      `هل أنت متأكد من إلغاء هذه المعاملة؟ سيتم إنشاء قيد عكسي بعنوان 'إلغاء ${typeName}'.`,
-      [
-        { text: "لا", style: "cancel" },
-        {
-          text: "نعم، إلغاء",
-          style: "destructive",
-          onPress: async () => {
-            setLoading(true);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    const reverseEntry: Transaction = {
+      id: generateId(),
+      type: transaction.type,
+      amount: transaction.amount,
+      currency: txCurrency,
+      accountId: transaction.toAccountId,
+      toAccountId: transaction.accountId,
+      accountName: transaction.toAccountName,
+      toAccountName: transaction.accountName,
+      recipient: transaction.recipient,
+      senderName: transaction.senderName,
+      beneficiaryName: transaction.beneficiaryName,
+      bankName: transaction.bankName,
+      receivingCity: transaction.receivingCity,
+      notes: `إلغاء: ${originalNotes}`,
+      status: "completed",
+      createdAt: new Date().toISOString(),
+    };
 
-            const txCurrency = transaction.currency || "USD";
-            const originalNotes = transaction.notes || transaction.recipient || transaction.bankName || typeName;
+    if (transaction.accountId) {
+      await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
+    }
+    if (transaction.toAccountId) {
+      await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
+    }
 
-            const reverseEntry: Transaction = {
-              id: generateId(),
-              type: transaction.type,
-              amount: transaction.amount,
-              currency: txCurrency,
-              accountId: transaction.toAccountId,
-              toAccountId: transaction.accountId,
-              accountName: transaction.toAccountName,
-              toAccountName: transaction.accountName,
-              recipient: transaction.recipient,
-              senderName: transaction.senderName,
-              beneficiaryName: transaction.beneficiaryName,
-              bankName: transaction.bankName,
-              receivingCity: transaction.receivingCity,
-              notes: `إلغاء: ${originalNotes}`,
-              status: "completed",
-              createdAt: new Date().toISOString(),
-            };
+    if (transaction.commissionAmount && transaction.commissionAmount > 0) {
+      await reverseCommission(transaction.id);
+    }
 
-            if (transaction.accountId) {
-              await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
-            }
-            if (transaction.toAccountId) {
-              await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
-            }
+    await saveTransaction(reverseEntry);
+    await cancelTransaction(transaction.id);
 
-            if (transaction.commissionAmount && transaction.commissionAmount > 0) {
-              await reverseCommission(transaction.id);
-            }
-
-            await saveTransaction(reverseEntry);
-            await cancelTransaction(transaction.id);
-
-            setLoading(false);
-            navigation.goBack();
-          },
-        },
-      ]
-    );
+    setLoading(false);
+    navigation.goBack();
   };
 
-  const handleDelete = () => {
-    Alert.alert(
-      "حذف المعاملة",
-      "هل أنت متأكد من حذف هذه المعاملة نهائياً؟ لا يمكن التراجع عن هذا الإجراء.",
-      [
-        { text: "لا", style: "cancel" },
-        {
-          text: "نعم، حذف",
-          style: "destructive",
-          onPress: async () => {
-            setLoading(true);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  const performDelete = async () => {
+    setShowDeleteModal(false);
+    setLoading(true);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
-            if (transaction.status !== "cancelled") {
-              const txCurrency = transaction.currency || "USD";
-              if (transaction.accountId) {
-                await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
-              }
-              if (transaction.toAccountId) {
-                await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
-              }
-              await reverseCommission(transaction.id);
-            }
+    if (transaction.status !== "cancelled") {
+      const txCurrency = transaction.currency || "USD";
+      if (transaction.accountId) {
+        await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
+      }
+      if (transaction.toAccountId) {
+        await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
+      }
+      await reverseCommission(transaction.id);
+    }
 
-            await deleteTransaction(transaction.id);
+    await deleteTransaction(transaction.id);
 
-            setLoading(false);
-            navigation.goBack();
-          },
-        },
-      ]
-    );
+    setLoading(false);
+    navigation.goBack();
   };
 
   const isCancelled = transaction.status === "cancelled";
+  const typeName = getTransactionTypeName(transaction.type);
 
   return (
     <GradientBackground>
@@ -234,7 +213,7 @@ export default function TransactionDetailsScreen() {
           تفاصيل المعاملة
         </ThemedText>
 
-        <DetailRow label="نوع المعاملة" value={getTransactionTypeName(transaction.type)} />
+        <DetailRow label="نوع المعاملة" value={typeName} />
         <DetailRow label="الحالة" value={getTransactionStatusName(transaction.status)} />
         <DetailRow label="رقم المعاملة" value={transaction.id} />
         <DetailRow label="التاريخ" value={formattedDate} />
@@ -287,9 +266,10 @@ export default function TransactionDetailsScreen() {
 
       {!isCancelled ? (
         <Pressable
-          onPress={handleCancel}
+          onPress={() => setShowCancelModal(true)}
           disabled={loading}
           style={[styles.cancelButton, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}
+          testID="button-cancel-transaction"
         >
           <Feather name="x-circle" size={20} color={theme.warning} />
           <ThemedText type="body" style={{ color: theme.warning }}>إلغاء المعاملة</ThemedText>
@@ -297,14 +277,74 @@ export default function TransactionDetailsScreen() {
       ) : null}
 
       <Pressable
-        onPress={handleDelete}
+        onPress={() => setShowDeleteModal(true)}
         disabled={loading}
         style={[styles.deleteButton, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
+        testID="button-delete-transaction"
       >
         <Feather name="trash-2" size={20} color={theme.error} />
         <ThemedText type="body" style={{ color: theme.error }}>حذف نهائي</ThemedText>
       </Pressable>
     </ScrollView>
+
+    <Modal transparent animationType="fade" visible={showCancelModal}>
+      <Pressable style={styles.modalOverlay} onPress={() => setShowCancelModal(false)}>
+        <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
+          <View style={[styles.modalIconContainer, { backgroundColor: theme.warning + "15" }]}>
+            <Feather name="x-circle" size={32} color={theme.warning} />
+          </View>
+          <ThemedText type="h3" style={styles.modalTitle}>إلغاء المعاملة</ThemedText>
+          <ThemedText type="body" style={[styles.modalMessage, { color: theme.textSecondary }]}>
+            هل أنت متأكد من إلغاء هذه المعاملة؟{"\n"}سيتم إنشاء قيد عكسي بعنوان "إلغاء {typeName}" والمعاملة الأصلية ستبقى موجودة بحالة "ملغية".
+          </ThemedText>
+          <View style={styles.modalButtons}>
+            <Pressable
+              onPress={() => setShowCancelModal(false)}
+              style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary }]}
+            >
+              <ThemedText type="body" style={{ color: theme.text }}>لا</ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={performCancel}
+              style={[styles.modalButton, { backgroundColor: theme.warning }]}
+              testID="button-confirm-cancel"
+            >
+              <ThemedText type="body" style={{ color: "#FFFFFF" }}>نعم، إلغاء</ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Pressable>
+    </Modal>
+
+    <Modal transparent animationType="fade" visible={showDeleteModal}>
+      <Pressable style={styles.modalOverlay} onPress={() => setShowDeleteModal(false)}>
+        <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
+          <View style={[styles.modalIconContainer, { backgroundColor: theme.error + "15" }]}>
+            <Feather name="trash-2" size={32} color={theme.error} />
+          </View>
+          <ThemedText type="h3" style={styles.modalTitle}>حذف المعاملة</ThemedText>
+          <ThemedText type="body" style={[styles.modalMessage, { color: theme.textSecondary }]}>
+            هل أنت متأكد من حذف هذه المعاملة نهائياً؟{"\n"}لا يمكن التراجع عن هذا الإجراء.
+          </ThemedText>
+          <View style={styles.modalButtons}>
+            <Pressable
+              onPress={() => setShowDeleteModal(false)}
+              style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary }]}
+            >
+              <ThemedText type="body" style={{ color: theme.text }}>لا</ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={performDelete}
+              style={[styles.modalButton, { backgroundColor: theme.error }]}
+              testID="button-confirm-delete"
+            >
+              <ThemedText type="body" style={{ color: "#FFFFFF" }}>نعم، حذف</ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Pressable>
+    </Modal>
+
     </GradientBackground>
   );
 }
@@ -323,4 +363,11 @@ const styles = StyleSheet.create({
   actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
   cancelButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
   deleteButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: Spacing.xl },
+  modalContent: { width: "100%", borderRadius: BorderRadius.xl, padding: Spacing.xl, alignItems: "center" },
+  modalIconContainer: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", marginBottom: Spacing.lg },
+  modalTitle: { marginBottom: Spacing.md, textAlign: "center" },
+  modalMessage: { textAlign: "center", marginBottom: Spacing.xl, lineHeight: 22 },
+  modalButtons: { flexDirection: "row", gap: Spacing.md, width: "100%" },
+  modalButton: { flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center", justifyContent: "center" },
 });
