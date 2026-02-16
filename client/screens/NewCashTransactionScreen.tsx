@@ -383,18 +383,23 @@ const styles = StyleSheet.create({
   textInput: {
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    padding: Spacing.lg,
-    fontSize: 16,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    fontSize: 14,
+    height: 40,
   },
   notesInput: {
-    minHeight: 100,
+    minHeight: 80,
+    height: undefined,
   },
   accountSelector: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.lg,
+    height: 40,
     borderWidth: 1,
   },
   submitButton: {

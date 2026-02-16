@@ -402,16 +402,20 @@ const styles = StyleSheet.create({
   textInput: {
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    padding: Spacing.lg,
-    fontSize: 16,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    fontSize: 14,
+    height: 40,
   },
   accountSelector: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
+    height: 40,
   },
   statusRow: {
     flexDirection: "row",

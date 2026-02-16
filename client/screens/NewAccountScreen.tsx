@@ -291,8 +291,10 @@ const styles = StyleSheet.create({
   textInput: {
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    padding: Spacing.lg,
-    fontSize: 16,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    fontSize: 14,
+    height: 40,
   },
   typeGrid: {
     flexDirection: "row",
