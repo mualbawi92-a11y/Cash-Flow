@@ -32,6 +32,7 @@ interface StatementEntry {
   balance: number;
   transaction?: Transaction;
   commission?: Commission;
+  isCancelled?: boolean;
 }
 
 export default function AccountDetailsScreen() {
@@ -72,7 +73,7 @@ export default function AccountDetailsScreen() {
     
     const allEntries: { type: 'transaction' | 'commission'; data: Transaction | Commission; date: Date }[] = [];
     
-    txns.filter((t) => t.status !== "cancelled").forEach((t) => {
+    txns.forEach((t) => {
       allEntries.push({ type: 'transaction', data: t, date: new Date(t.createdAt) });
     });
     
@@ -93,14 +94,13 @@ export default function AccountDetailsScreen() {
         let description = getTransactionTypeName(t.type);
 
         if (t.type === "currency_exchange") {
+          const cancelled = t.status === "cancelled";
           const isSell = t.notes?.includes("بيع");
           const isBuy = t.notes?.includes("شراء");
           const isClientAccount = t.accountId === initialAccount.id;
           const isTradingAccount = t.toAccountId === initialAccount.id;
           
           if (isClientAccount) {
-            // بيع = نحن نبيع للزبون (الزبون يستلم عملة، يدفع دينار)
-            // شراء = نحن نشتري من الزبون (الزبون يسلم عملة، يستلم دينار)
             if (isSell) {
               credit = t.amount;
               description = `صرف عملات - بيع ${t.currency}`;
@@ -109,7 +109,9 @@ export default function AccountDetailsScreen() {
               description = `صرف عملات - شراء ${t.currency}`;
             }
             
-            runningBalance = runningBalance - debit + credit;
+            if (!cancelled) {
+              runningBalance = runningBalance - debit + credit;
+            }
             
             results.push({
               id: t.id + "-foreign",
@@ -118,11 +120,12 @@ export default function AccountDetailsScreen() {
                 month: "2-digit",
                 day: "2-digit",
               }),
-              description,
+              description: cancelled ? `${description} (ملغية)` : description,
               debit,
               credit,
               balance: runningBalance,
               transaction: { ...t, currency: t.currency },
+              isCancelled: cancelled,
             });
             
             if (t.toAmount && t.toAmount > 0) {
@@ -138,7 +141,9 @@ export default function AccountDetailsScreen() {
                 iqd_description = `صرف عملات - مقابل شراء ${t.currency} (${t.toCurrency})`;
               }
               
-              runningBalance = runningBalance - iqd_debit + iqd_credit;
+              if (!cancelled) {
+                runningBalance = runningBalance - iqd_debit + iqd_credit;
+              }
               
               results.push({
                 id: t.id + "-iqd",
@@ -147,15 +152,15 @@ export default function AccountDetailsScreen() {
                   month: "2-digit",
                   day: "2-digit",
                 }),
-                description: iqd_description,
+                description: cancelled ? `${iqd_description} (ملغية)` : iqd_description,
                 debit: iqd_debit,
                 credit: iqd_credit,
                 balance: runningBalance,
                 transaction: { ...t, currency: t.toCurrency || "IQD", amount: t.toAmount },
+                isCancelled: cancelled,
               });
             }
           } else if (isTradingAccount) {
-            // حساب التداول: عكس حساب الزبون
             if (isSell) {
               debit = t.amount;
               description = `صرف عملات - بيع ${t.currency}`;
@@ -164,7 +169,9 @@ export default function AccountDetailsScreen() {
               description = `صرف عملات - شراء ${t.currency}`;
             }
             
-            runningBalance = runningBalance - debit + credit;
+            if (!cancelled) {
+              runningBalance = runningBalance - debit + credit;
+            }
             
             results.push({
               id: t.id + "-foreign",
@@ -173,11 +180,12 @@ export default function AccountDetailsScreen() {
                 month: "2-digit",
                 day: "2-digit",
               }),
-              description,
+              description: cancelled ? `${description} (ملغية)` : description,
               debit,
               credit,
               balance: runningBalance,
               transaction: { ...t, currency: t.currency },
+              isCancelled: cancelled,
             });
             
             if (t.toAmount && t.toAmount > 0) {
@@ -185,7 +193,6 @@ export default function AccountDetailsScreen() {
               let iqd_credit = 0;
               let iqd_description = "";
               
-              // حساب التداول: عكس حساب الزبون للدينار أيضاً
               if (isSell) {
                 iqd_credit = t.toAmount;
                 iqd_description = `صرف عملات - مقابل بيع ${t.currency} (${t.toCurrency})`;
@@ -194,7 +201,9 @@ export default function AccountDetailsScreen() {
                 iqd_description = `صرف عملات - مقابل شراء ${t.currency} (${t.toCurrency})`;
               }
               
-              runningBalance = runningBalance - iqd_debit + iqd_credit;
+              if (!cancelled) {
+                runningBalance = runningBalance - iqd_debit + iqd_credit;
+              }
               
               results.push({
                 id: t.id + "-iqd",
@@ -203,11 +212,12 @@ export default function AccountDetailsScreen() {
                   month: "2-digit",
                   day: "2-digit",
                 }),
-                description: iqd_description,
+                description: cancelled ? `${iqd_description} (ملغية)` : iqd_description,
                 debit: iqd_debit,
                 credit: iqd_credit,
                 balance: runningBalance,
                 transaction: { ...t, currency: t.toCurrency || "IQD", amount: t.toAmount },
+                isCancelled: cancelled,
               });
             }
           }
@@ -243,7 +253,10 @@ export default function AccountDetailsScreen() {
           }
         }
 
-        runningBalance = runningBalance - debit + credit;
+        const cancelled = t.status === "cancelled";
+        if (!cancelled) {
+          runningBalance = runningBalance - debit + credit;
+        }
 
         return [{
           id: t.id,
@@ -252,11 +265,12 @@ export default function AccountDetailsScreen() {
             month: "2-digit",
             day: "2-digit",
           }),
-          description,
+          description: cancelled ? `${description} (ملغية)` : description,
           debit,
           credit,
           balance: runningBalance,
           transaction: t,
+          isCancelled: cancelled,
         }];
       } else {
         const c = entry.data as Commission;
@@ -779,17 +793,18 @@ export default function AccountDetailsScreen() {
         {
           backgroundColor: pressed ? theme.backgroundSecondary : theme.backgroundDefault,
           borderBottomColor: theme.border,
+          opacity: item.isCancelled ? 0.5 : 1,
         },
       ]}
     >
       <ThemedText 
-        style={[styles.colAmount, styles.cellText, { color: item.debit > 0 ? theme.error : theme.textSecondary }]}
+        style={[styles.colAmount, styles.cellText, { color: item.debit > 0 ? theme.error : theme.textSecondary }, item.isCancelled ? styles.cancelledEntry : null]}
         numberOfLines={1}
       >
         {item.debit > 0 ? item.debit.toLocaleString("en-US") : "-"}
       </ThemedText>
       <ThemedText 
-        style={[styles.colAmount, styles.cellText, { color: item.credit > 0 ? theme.success : theme.textSecondary }]}
+        style={[styles.colAmount, styles.cellText, { color: item.credit > 0 ? theme.success : theme.textSecondary }, item.isCancelled ? styles.cancelledEntry : null]}
         numberOfLines={1}
       >
         {item.credit > 0 ? item.credit.toLocaleString("en-US") : "-"}
@@ -800,7 +815,7 @@ export default function AccountDetailsScreen() {
       >
         {Math.abs(item.balance).toLocaleString("en-US")}
       </ThemedText>
-      <ThemedText style={[styles.colDesc, styles.cellText]} numberOfLines={2}>
+      <ThemedText style={[styles.colDesc, styles.cellText, item.isCancelled ? styles.cancelledEntry : null]} numberOfLines={2}>
         {item.description}
       </ThemedText>
       <ThemedText style={[styles.colDate, styles.cellText, { color: theme.textSecondary }]} numberOfLines={1}>
@@ -997,4 +1012,5 @@ const styles = StyleSheet.create({
   modalFooter: { flexDirection: "row", gap: Spacing.sm, padding: Spacing.lg },
   clearButton: { flex: 1, alignItems: "center", justifyContent: "center", padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
   applyButton: { flex: 1 },
+  cancelledEntry: { textDecorationLine: "line-through" as const },
 });
