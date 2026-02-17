@@ -33,6 +33,7 @@ const QUICK_ACTIONS = [
   { key: "transfer", label: "إرسال", icon: "send" as const, screen: "NewTransfer" as const, isTab: false },
   { key: "deposit", label: "إيداع", icon: "download" as const, screen: "NewBankDeposit" as const, isTab: false },
   { key: "journal", label: "قيد مزدوج", icon: "file-text" as const, screen: "NewJournalEntry" as const, isTab: false },
+  { key: "accounting", label: "قيد محاسبي", icon: "layers" as const, screen: "NewAccountingEntry" as const, isTab: false },
   { key: "exchange", label: "صيرفة", icon: "repeat" as const, screen: "CurrencyExchange" as const, isTab: false },
   { key: "receipt", label: "قبض", icon: "arrow-down-left" as const, screen: "NewCashTransaction" as const, isTab: false },
   { key: "payment", label: "صرف", icon: "arrow-up-right" as const, screen: "NewCashTransaction" as const, isTab: false },

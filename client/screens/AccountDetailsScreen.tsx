@@ -225,6 +225,31 @@ export default function AccountDetailsScreen() {
           return results;
         }
 
+        if (t.type === "accounting_entry" && t.journalLines) {
+          const cancelled = t.status === "cancelled";
+          const accountLines = t.journalLines.filter(l => l.accountId === initialAccount.id);
+          for (const line of accountLines) {
+            if (!cancelled) {
+              runningBalance = runningBalance + line.credit - line.debit;
+            }
+            results.push({
+              id: t.id + "-" + line.accountId,
+              date: new Date(t.createdAt).toLocaleDateString("en-GB", {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+              }),
+              description: cancelled ? `قيد محاسبي #${t.entryNumber || ""} ${line.description || t.notes || ""} (ملغية)` : `قيد محاسبي #${t.entryNumber || ""} ${line.description || t.notes || ""}`,
+              debit: line.debit,
+              credit: line.credit,
+              balance: runningBalance,
+              transaction: t,
+              isCancelled: cancelled,
+            });
+          }
+          return results;
+        }
+
         if (t.type === "receipt") {
           if (t.accountId === initialAccount.id) {
             credit = t.amount;
@@ -582,6 +607,7 @@ export default function AccountDetailsScreen() {
     { code: "receipt", name: "قبض" },
     { code: "payment", name: "صرف" },
     { code: "journal_entry", name: "قيد" },
+    { code: "accounting_entry", name: "قيد محاسبي" },
     { code: "exchange", name: "صرف عملات" },
     { code: "commission", name: "عمولة" },
   ];

@@ -52,6 +52,8 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
         return { icon: "credit-card" as const, color: theme.primary };
       case "journal_entry":
         return { icon: "repeat" as const, color: theme.primary };
+      case "accounting_entry":
+        return { icon: "layers" as const, color: theme.primary };
       case "exchange":
         return { icon: "refresh-cw" as const, color: theme.warning };
       case "receipt":
@@ -73,6 +75,8 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
         return transaction.bankName || "إيداع بنكي";
       case "journal_entry":
         return `${transaction.accountName} → ${transaction.toAccountName}`;
+      case "accounting_entry":
+        return `قيد محاسبي #${transaction.entryNumber || ""}`;
       case "exchange":
         return "صرف عملات";
       case "receipt":

@@ -29,6 +29,7 @@ const FILTER_OPTIONS: { key: FilterType; label: string }[] = [
   { key: "outgoing_transfer", label: "صادرة" },
   { key: "bank_deposit", label: "إيداع" },
   { key: "journal_entry", label: "قيد" },
+  { key: "accounting_entry", label: "محاسبي" },
   { key: "receipt", label: "قبض" },
   { key: "payment", label: "صرف" },
   { key: "exchange", label: "صرف عملات" },

@@ -8,7 +8,7 @@ import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
-import { Transaction, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
+import { Transaction, JournalLine, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
 import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction, saveTransaction, generateId } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
@@ -61,6 +61,7 @@ export default function TransactionDetailsScreen() {
       case "outgoing_transfer": return "arrow-up-right" as const;
       case "bank_deposit": return "credit-card" as const;
       case "journal_entry": return "repeat" as const;
+      case "accounting_entry": return "layers" as const;
       case "exchange": return "refresh-cw" as const;
       case "receipt": return "arrow-down-left" as const;
       case "payment": return "arrow-up-right" as const;
@@ -133,18 +134,29 @@ export default function TransactionDetailsScreen() {
       createdAt: new Date().toISOString(),
     };
 
-    if (transaction.accountId) {
-      await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
-    }
-    if (transaction.toAccountId) {
-      await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
+    if (transaction.type === "accounting_entry" && transaction.journalLines) {
+      for (const line of transaction.journalLines) {
+        const reverseAmount = line.debit - line.credit;
+        if (reverseAmount !== 0) {
+          await updateAccountCurrencyBalance(line.accountId, txCurrency, reverseAmount);
+        }
+      }
+    } else {
+      if (transaction.accountId) {
+        await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
+      }
+      if (transaction.toAccountId) {
+        await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
+      }
     }
 
     if (transaction.commissionAmount && transaction.commissionAmount > 0) {
       await reverseCommission(transaction.id);
     }
 
-    await saveTransaction(reverseEntry);
+    if (transaction.type !== "accounting_entry") {
+      await saveTransaction(reverseEntry);
+    }
     await cancelTransaction(transaction.id);
 
     setLoading(false);
@@ -158,11 +170,20 @@ export default function TransactionDetailsScreen() {
 
     if (transaction.status !== "cancelled") {
       const txCurrency = transaction.currency || "USD";
-      if (transaction.accountId) {
-        await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
-      }
-      if (transaction.toAccountId) {
-        await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
+      if (transaction.type === "accounting_entry" && transaction.journalLines) {
+        for (const line of transaction.journalLines) {
+          const reverseAmount = line.debit - line.credit;
+          if (reverseAmount !== 0) {
+            await updateAccountCurrencyBalance(line.accountId, txCurrency, reverseAmount);
+          }
+        }
+      } else {
+        if (transaction.accountId) {
+          await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
+        }
+        if (transaction.toAccountId) {
+          await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
+        }
       }
       await reverseCommission(transaction.id);
     }
@@ -238,10 +259,45 @@ export default function TransactionDetailsScreen() {
           />
         ) : null}
 
+        {transaction.entryNumber ? (
+          <DetailRow label="رقم القيد" value={`#${transaction.entryNumber}`} />
+        ) : null}
+
         {transaction.notes ? (
           <DetailRow label="ملاحظات" value={transaction.notes} />
         ) : null}
       </View>
+
+      {transaction.type === "accounting_entry" && transaction.journalLines ? (
+        <View style={[styles.detailsCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
+          <ThemedText type="h4" style={styles.detailsTitle}>بنود القيد</ThemedText>
+          <View style={[styles.journalTableHeader, { backgroundColor: theme.primary }]}>
+            <ThemedText type="small" style={[styles.journalTh, { flex: 1 }]}>دائن</ThemedText>
+            <ThemedText type="small" style={[styles.journalTh, { flex: 1 }]}>مدين</ThemedText>
+            <ThemedText type="small" style={[styles.journalTh, { flex: 1.5 }]}>الحساب</ThemedText>
+          </View>
+          {transaction.journalLines.map((line, idx) => (
+            <View key={idx} style={[styles.journalRow, { borderColor: theme.border, backgroundColor: idx % 2 === 0 ? theme.backgroundDefault : theme.backgroundSecondary }]}>
+              <ThemedText type="small" style={[styles.journalCell, { flex: 1, color: line.credit > 0 ? theme.success : theme.textSecondary }]}>
+                {line.credit > 0 ? formatCurrency(line.credit, transaction.currency) : "-"}
+              </ThemedText>
+              <ThemedText type="small" style={[styles.journalCell, { flex: 1, color: line.debit > 0 ? theme.error : theme.textSecondary }]}>
+                {line.debit > 0 ? formatCurrency(line.debit, transaction.currency) : "-"}
+              </ThemedText>
+              <ThemedText type="small" style={[styles.journalCell, { flex: 1.5 }]}>{line.accountName}</ThemedText>
+            </View>
+          ))}
+          <View style={[styles.journalRow, { borderColor: theme.primary, backgroundColor: theme.primary + "10" }]}>
+            <ThemedText type="h4" style={[styles.journalCell, { flex: 1, color: theme.success }]}>
+              {formatCurrency(transaction.journalLines.reduce((s, l) => s + l.credit, 0), transaction.currency)}
+            </ThemedText>
+            <ThemedText type="h4" style={[styles.journalCell, { flex: 1, color: theme.error }]}>
+              {formatCurrency(transaction.journalLines.reduce((s, l) => s + l.debit, 0), transaction.currency)}
+            </ThemedText>
+            <ThemedText type="h4" style={[styles.journalCell, { flex: 1.5 }]}>الإجمالي</ThemedText>
+          </View>
+        </View>
+      ) : null}
 
       <View style={styles.actionsRow}>
         <Pressable
@@ -370,4 +426,8 @@ const styles = StyleSheet.create({
   modalMessage: { textAlign: "center", marginBottom: Spacing.xl, lineHeight: 22 },
   modalButtons: { flexDirection: "row", gap: Spacing.md, width: "100%" },
   modalButton: { flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center", justifyContent: "center" },
+  journalTableHeader: { flexDirection: "row", borderRadius: BorderRadius.md, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm },
+  journalTh: { color: "#FFFFFF", fontWeight: "600", fontSize: 12, textAlign: "center" },
+  journalRow: { flexDirection: "row", borderWidth: 1, borderTopWidth: 0, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm, alignItems: "center" },
+  journalCell: { fontSize: 12, textAlign: "center" },
 });

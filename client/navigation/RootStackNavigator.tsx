@@ -10,6 +10,7 @@ import NewCommissionScreen from "@/screens/NewCommissionScreen";
 import NewTransferScreen from "@/screens/NewTransferScreen";
 import NewBankDepositScreen from "@/screens/NewBankDepositScreen";
 import NewJournalEntryScreen from "@/screens/NewJournalEntryScreen";
+import NewAccountingEntryScreen from "@/screens/NewAccountingEntryScreen";
 import CurrencyExchangeScreen from "@/screens/CurrencyExchangeScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Transaction, TransactionType, Account } from "@/types/transaction";
@@ -25,6 +26,7 @@ export type RootStackParamList = {
   NewTransfer: { transaction?: Transaction } | undefined;
   NewBankDeposit: { transaction?: Transaction } | undefined;
   NewJournalEntry: { transaction?: Transaction } | undefined;
+  NewAccountingEntry: undefined;
   CurrencyExchange: { transaction?: Transaction } | undefined;
 };
 
@@ -108,6 +110,14 @@ export default function RootStackNavigator() {
         options={{
           presentation: "modal",
           headerTitle: "قيد مزدوج",
+        }}
+      />
+      <Stack.Screen
+        name="NewAccountingEntry"
+        component={NewAccountingEntryScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "قيد محاسبي",
         }}
       />
       <Stack.Screen

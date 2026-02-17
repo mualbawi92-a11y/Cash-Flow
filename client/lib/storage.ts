@@ -119,7 +119,8 @@ export async function cancelTransaction(id: string): Promise<void> {
 export async function getTransactionsForAccount(accountId: string): Promise<Transaction[]> {
   const transactions = await getTransactions();
   return transactions.filter(
-    (t) => t.accountId === accountId || t.toAccountId === accountId
+    (t) => t.accountId === accountId || t.toAccountId === accountId ||
+      (t.type === "accounting_entry" && t.journalLines?.some(l => l.accountId === accountId))
   );
 }
 
