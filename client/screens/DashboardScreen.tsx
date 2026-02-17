@@ -120,7 +120,8 @@ export default function DashboardScreen() {
     if (action.isTab) {
       navigation.getParent()?.navigate(action.screen as any);
     } else {
-      navigation.navigate(action.screen as any, (action as any).params);
+      const rootNav = navigation.getParent() || navigation;
+      rootNav.navigate(action.screen as any, (action as any).params);
     }
   };
 
