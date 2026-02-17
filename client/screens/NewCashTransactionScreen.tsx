@@ -91,13 +91,13 @@ export default function NewCashTransactionScreen() {
     await saveTransaction(transaction);
     
     if (type === "receipt") {
-      // قبض: العميل يدفع لنا - نخصم من حسابه ونضيف للصندوق
-      await updateAccountCurrencyBalance(selectedAccount.id, currency, -amountValue);
-      if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, amountValue);
-    } else {
-      // صرف: نحن ندفع للعميل - نخصم من الصندوق ونضيف لحسابه
+      // قبض: نستلم من الزبون - الزبون يصير موجب (له عندنا) والصندوق يزيد بالسالب
       await updateAccountCurrencyBalance(selectedAccount.id, currency, amountValue);
       if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, -amountValue);
+    } else {
+      // صرف: ندفع للزبون - الزبون ينقص والصندوق يقل بالسالب (يرجع باتجاه الصفر)
+      await updateAccountCurrencyBalance(selectedAccount.id, currency, -amountValue);
+      if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, amountValue);
     }
     
     setLoading(false);
