@@ -1,6 +1,14 @@
-export type TransactionType = "transfer" | "exchange" | "receipt" | "payment" | "outgoing_transfer" | "bank_deposit" | "journal_entry" | "currency_exchange";
+export type TransactionType = "transfer" | "exchange" | "receipt" | "payment" | "outgoing_transfer" | "bank_deposit" | "journal_entry" | "accounting_entry" | "currency_exchange";
 export type TransactionStatus = "pending" | "completed" | "cancelled";
 export type CommissionType = "earned" | "paid" | "none";
+
+export interface JournalLine {
+  accountId: string;
+  accountName: string;
+  debit: number;
+  credit: number;
+  description?: string;
+}
 
 export interface Transaction {
   id: string;
@@ -22,6 +30,8 @@ export interface Transaction {
   commissionType?: CommissionType;
   commissionAmount?: number;
   commissionAccountId?: string;
+  journalLines?: JournalLine[];
+  entryNumber?: number;
   notes?: string;
   status: TransactionStatus;
   createdAt: string;
@@ -175,6 +185,7 @@ export function getTransactionTypeName(type: TransactionType): string {
     case "outgoing_transfer": return "حوالة صادرة";
     case "bank_deposit": return "إيداع بنكي";
     case "journal_entry": return "قيد مزدوج";
+    case "accounting_entry": return "قيد محاسبي";
     case "receipt": return "قبض";
     case "payment": return "صرف";
     case "exchange": return "صرف عملات";
