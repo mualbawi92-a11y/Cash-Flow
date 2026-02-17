@@ -62,6 +62,15 @@ export default function NewCashTransactionScreen() {
     const amountValue = parseFloat(parseAmountInput(amount));
     const cashBox = await getSystemAccount("cash_box");
 
+    if (type === "payment" && cashBox) {
+      const currentCashBox = await getAccountById(cashBox.id);
+      const currencyBalance = currentCashBox?.balances?.[currency] || 0;
+      if (currencyBalance >= 0) {
+        Alert.alert("خطأ", `الصندوق الرئيسي لا يحتوي على رصيد بعملة ${currency}`);
+        return;
+      }
+    }
+
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     
