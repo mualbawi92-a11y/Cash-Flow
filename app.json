@@ -14,7 +14,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0066FF",
+        "backgroundColor": "#1a1a2e",
         "foregroundImage": "./assets/images/icon.png"
       },
       "edgeToEdgeEnabled": true,
@@ -29,7 +29,7 @@
       "description": "تطبيق محاسبي متكامل لإدارة الحسابات والحوالات وصرف العملات",
       "lang": "ar",
       "dir": "rtl",
-      "themeColor": "#0066FF",
+      "themeColor": "#4DAF88",
       "backgroundColor": "#000000",
       "display": "standalone",
       "orientation": "portrait",
