@@ -9,7 +9,7 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Transaction, JournalLine, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
-import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction, saveTransaction, generateId } from "@/lib/storage";
+import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction, saveTransaction, generateId, recalculateAllBalances } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -134,22 +134,6 @@ export default function TransactionDetailsScreen() {
       createdAt: new Date().toISOString(),
     };
 
-    if (transaction.type === "accounting_entry" && transaction.journalLines) {
-      for (const line of transaction.journalLines) {
-        const reverseAmount = line.debit - line.credit;
-        if (reverseAmount !== 0) {
-          await updateAccountCurrencyBalance(line.accountId, txCurrency, reverseAmount);
-        }
-      }
-    } else {
-      if (transaction.accountId) {
-        await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
-      }
-      if (transaction.toAccountId) {
-        await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
-      }
-    }
-
     if (transaction.commissionAmount && transaction.commissionAmount > 0) {
       await reverseCommission(transaction.id);
     }
@@ -158,6 +142,7 @@ export default function TransactionDetailsScreen() {
       await saveTransaction(reverseEntry);
     }
     await cancelTransaction(transaction.id);
+    await recalculateAllBalances();
 
     setLoading(false);
     navigation.goBack();
@@ -169,26 +154,11 @@ export default function TransactionDetailsScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
 
     if (transaction.status !== "cancelled") {
-      const txCurrency = transaction.currency || "USD";
-      if (transaction.type === "accounting_entry" && transaction.journalLines) {
-        for (const line of transaction.journalLines) {
-          const reverseAmount = line.debit - line.credit;
-          if (reverseAmount !== 0) {
-            await updateAccountCurrencyBalance(line.accountId, txCurrency, reverseAmount);
-          }
-        }
-      } else {
-        if (transaction.accountId) {
-          await updateAccountCurrencyBalance(transaction.accountId, txCurrency, transaction.amount);
-        }
-        if (transaction.toAccountId) {
-          await updateAccountCurrencyBalance(transaction.toAccountId, txCurrency, -transaction.amount);
-        }
-      }
       await reverseCommission(transaction.id);
     }
 
     await deleteTransaction(transaction.id);
+    await recalculateAllBalances();
 
     setLoading(false);
     navigation.goBack();

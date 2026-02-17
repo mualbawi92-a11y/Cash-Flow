@@ -462,28 +462,28 @@ export async function recalculateAllBalances(): Promise<void> {
     }
 
     if (t.type === "receipt") {
-      // Receipt: credit to accountId (we receive from them), debit from toAccountId (cash/bank)
-      const fromAcc = accounts.find(a => a.id === t.accountId);
-      const toAcc = accounts.find(a => a.id === t.toAccountId);
-      if (fromAcc) {
-        if (!fromAcc.balances) fromAcc.balances = {};
-        fromAcc.balances[currency] = (fromAcc.balances[currency] || 0) - t.amount; // They pay us, their debt decreases
+      // قبض: الزبون (accountId) يصير موجب (دائن/له) والصندوق (toAccountId) يزيد بالسالب (مدين)
+      const clientAcc = accounts.find(a => a.id === t.accountId);
+      const cashAcc = accounts.find(a => a.id === t.toAccountId);
+      if (clientAcc) {
+        if (!clientAcc.balances) clientAcc.balances = {};
+        clientAcc.balances[currency] = (clientAcc.balances[currency] || 0) + t.amount;
       }
-      if (toAcc) {
-        if (!toAcc.balances) toAcc.balances = {};
-        toAcc.balances[currency] = (toAcc.balances[currency] || 0) + t.amount; // Our cash increases
+      if (cashAcc) {
+        if (!cashAcc.balances) cashAcc.balances = {};
+        cashAcc.balances[currency] = (cashAcc.balances[currency] || 0) - t.amount;
       }
     } else if (t.type === "payment") {
-      // Payment: debit to accountId (we pay them), credit to toAccountId
-      const fromAcc = accounts.find(a => a.id === t.accountId);
-      const toAcc = accounts.find(a => a.id === t.toAccountId);
-      if (fromAcc) {
-        if (!fromAcc.balances) fromAcc.balances = {};
-        fromAcc.balances[currency] = (fromAcc.balances[currency] || 0) - t.amount; // Our cash decreases
+      // صرف: الزبون (toAccountId) ينقص (مدين) والصندوق (accountId) يزيد بالسالب (مدين)
+      const cashAcc = accounts.find(a => a.id === t.accountId);
+      const clientAcc = accounts.find(a => a.id === t.toAccountId);
+      if (clientAcc) {
+        if (!clientAcc.balances) clientAcc.balances = {};
+        clientAcc.balances[currency] = (clientAcc.balances[currency] || 0) - t.amount;
       }
-      if (toAcc) {
-        if (!toAcc.balances) toAcc.balances = {};
-        toAcc.balances[currency] = (toAcc.balances[currency] || 0) + t.amount; // They receive, their credit increases
+      if (cashAcc) {
+        if (!cashAcc.balances) cashAcc.balances = {};
+        cashAcc.balances[currency] = (cashAcc.balances[currency] || 0) - t.amount;
       }
     } else if (t.type === "journal_entry") {
       // Journal entry: debit from accountId, credit to toAccountId
