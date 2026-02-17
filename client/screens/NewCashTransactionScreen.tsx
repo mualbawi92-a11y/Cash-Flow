@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { View, StyleSheet, TextInput, Pressable, Alert, Platform, FlatList, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -19,14 +19,17 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type CashTransactionRouteProp = RouteProp<RootStackParamList, "NewCashTransaction">;
 
 export default function NewCashTransactionScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<CashTransactionRouteProp>();
+  const passedType = route.params?.type;
 
-  const [type, setType] = useState<"receipt" | "payment">("receipt");
+  const [type, setType] = useState<"receipt" | "payment">(passedType || "receipt");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
@@ -113,56 +116,12 @@ export default function NewCashTransactionScreen() {
         paddingHorizontal: Spacing.lg,
       }}
     >
-      <View style={styles.typeSelector}>
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setType("receipt");
-          }}
-          style={[
-            styles.typeButton,
-            {
-              backgroundColor: isReceipt ? theme.success : theme.backgroundSecondary,
-            },
-          ]}
-        >
-          <Feather
-            name="arrow-down-left"
-            size={20}
-            color={isReceipt ? "#FFFFFF" : theme.textSecondary}
-          />
-          <ThemedText
-            type="body"
-            style={{ color: isReceipt ? "#FFFFFF" : theme.textSecondary }}
-          >
-            قبض
-          </ThemedText>
-        </Pressable>
-
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            setType("payment");
-          }}
-          style={[
-            styles.typeButton,
-            {
-              backgroundColor: !isReceipt ? theme.error : theme.backgroundSecondary,
-            },
-          ]}
-        >
-          <Feather
-            name="arrow-up-right"
-            size={20}
-            color={!isReceipt ? "#FFFFFF" : theme.textSecondary}
-          />
-          <ThemedText
-            type="body"
-            style={{ color: !isReceipt ? "#FFFFFF" : theme.textSecondary }}
-          >
-            صرف
-          </ThemedText>
-        </Pressable>
+      <View style={[styles.headerCard, { backgroundColor: (isReceipt ? theme.success : theme.error) + "15", borderColor: isReceipt ? theme.success : theme.error }]}>
+        <Feather name={isReceipt ? "arrow-down-left" : "arrow-up-right"} size={24} color={isReceipt ? theme.success : theme.error} />
+        <View>
+          <ThemedText type="h4" style={{ color: isReceipt ? theme.success : theme.error }}>{isReceipt ? "قبض" : "صرف"}</ThemedText>
+          <ThemedText type="small" style={{ color: theme.textSecondary }}>{isReceipt ? "استلام مبلغ من حساب" : "دفع مبلغ لحساب"}</ThemedText>
+        </View>
       </View>
 
       <View style={styles.amountSection}>
@@ -435,5 +394,14 @@ const styles = StyleSheet.create({
   searchInput: { 
     flex: 1, 
     fontSize: 16 
+  },
+  headerCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginBottom: Spacing.xl,
   },
 });

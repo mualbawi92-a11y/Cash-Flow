@@ -21,7 +21,7 @@ export type RootStackParamList = {
   TransactionDetails: { transaction: Transaction };
   NewAccount: undefined;
   AccountDetails: { account: Account };
-  NewCashTransaction: undefined;
+  NewCashTransaction: { type?: "receipt" | "payment" } | undefined;
   NewCommission: undefined;
   NewTransfer: { transaction?: Transaction } | undefined;
   NewBankDeposit: { transaction?: Transaction } | undefined;
@@ -75,10 +75,10 @@ export default function RootStackNavigator() {
       <Stack.Screen
         name="NewCashTransaction"
         component={NewCashTransactionScreen}
-        options={{
+        options={({ route }) => ({
           presentation: "modal",
-          headerTitle: "قبض / صرف",
-        }}
+          headerTitle: route.params?.type === "payment" ? "صرف" : "قبض",
+        })}
       />
       <Stack.Screen
         name="NewCommission"

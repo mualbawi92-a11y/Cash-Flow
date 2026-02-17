@@ -35,8 +35,8 @@ const QUICK_ACTIONS = [
   { key: "journal", label: "قيد مزدوج", icon: "file-text" as const, screen: "NewJournalEntry" as const, isTab: false },
   { key: "accounting", label: "قيد محاسبي", icon: "layers" as const, screen: "NewAccountingEntry" as const, isTab: false },
   { key: "exchange", label: "صيرفة", icon: "repeat" as const, screen: "CurrencyExchange" as const, isTab: false },
-  { key: "receipt", label: "قبض", icon: "arrow-down-left" as const, screen: "NewCashTransaction" as const, isTab: false },
-  { key: "payment", label: "صرف", icon: "arrow-up-right" as const, screen: "NewCashTransaction" as const, isTab: false },
+  { key: "receipt", label: "قبض", icon: "arrow-down-left" as const, screen: "NewCashTransaction" as const, isTab: false, params: { type: "receipt" } },
+  { key: "payment", label: "صرف", icon: "arrow-up-right" as const, screen: "NewCashTransaction" as const, isTab: false, params: { type: "payment" } },
   { key: "accounts", label: "الحسابات", icon: "users" as const, screen: "AccountsTab" as const, isTab: true },
   { key: "transactions", label: "المعاملات", icon: "list" as const, screen: "TransactionsTab" as const, isTab: true },
 ];
@@ -120,7 +120,7 @@ export default function DashboardScreen() {
     if (action.isTab) {
       navigation.getParent()?.navigate(action.screen as any);
     } else {
-      navigation.navigate(action.screen as any);
+      navigation.navigate(action.screen as any, (action as any).params);
     }
   };
 
