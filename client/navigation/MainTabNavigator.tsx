@@ -2,7 +2,7 @@ import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
-import { Platform, StyleSheet } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
 import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
 import TransactionsStackNavigator from "@/navigation/TransactionsStackNavigator";
@@ -35,21 +35,30 @@ export default function MainTabNavigator() {
         tabBarInactiveTintColor: theme.tabIconDefault,
         tabBarStyle: {
           position: "absolute",
+          bottom: 12,
+          left: 12,
+          right: 12,
           backgroundColor: Platform.select({
             ios: "transparent",
-            android: theme.backgroundRoot + "EE",
+            android: isDark ? "rgba(30,30,30,0.92)" : "rgba(255,255,255,0.92)",
           }),
           borderTopWidth: 0,
           elevation: 0,
+          borderRadius: 24,
+          overflow: "hidden",
+          height: 72,
+          paddingBottom: 0,
         },
         tabBarBackground: () =>
           Platform.OS === "ios" ? (
             <BlurView
-              intensity={100}
+              intensity={80}
               tint={isDark ? "dark" : "light"}
-              style={StyleSheet.absoluteFill}
+              style={[StyleSheet.absoluteFill, { borderRadius: 24, overflow: "hidden" }]}
             />
-          ) : null,
+          ) : (
+            <View style={[StyleSheet.absoluteFill, { borderRadius: 24, borderWidth: 1, borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)" }]} />
+          ),
         headerShown: false,
         tabBarLabelStyle: {
           fontSize: 10,
