@@ -61,15 +61,6 @@ export default function NewCashTransactionScreen() {
 
     const amountValue = parseFloat(parseAmountInput(amount));
     const cashBox = await getSystemAccount("cash_box");
-    
-    if (type === "payment" && cashBox) {
-      const currentCashBox = await getAccountById(cashBox.id);
-      const currencyBalance = currentCashBox?.balances?.[currency] || 0;
-      if (currencyBalance < amountValue) {
-        Alert.alert("خطأ", `رصيد الصندوق غير كافي بعملة ${currency}. الرصيد الحالي: ${currencyBalance}`);
-        return;
-      }
-    }
 
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
