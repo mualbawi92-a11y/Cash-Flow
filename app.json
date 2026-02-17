@@ -55,7 +55,10 @@
       "reactCompiler": true
     },
     "extra": {
-      "eas": {}
-    }
+      "eas": {
+        "projectId": "48f901d1-7aab-48ea-a2d7-27a56fde1d57"
+      }
+    },
+    "owner": "mualbawi92"
   }
 }
