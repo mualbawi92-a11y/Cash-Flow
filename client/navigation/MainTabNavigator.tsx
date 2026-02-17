@@ -39,10 +39,7 @@ export default function MainTabNavigator() {
           bottom: 12,
           left: 12,
           right: 12,
-          backgroundColor: Platform.select({
-            ios: "transparent",
-            android: isDark ? "rgba(30,30,30,0.92)" : "rgba(255,255,255,0.92)",
-          }),
+          backgroundColor: "transparent",
           borderTopWidth: 0,
           elevation: 0,
           borderRadius: 24,
@@ -52,25 +49,32 @@ export default function MainTabNavigator() {
         },
         tabBarBackground: () => (
           <View style={[StyleSheet.absoluteFill, { borderRadius: 24, overflow: "hidden" }]}>
+            <LinearGradient
+              colors={isDark
+                ? ["rgba(30,60,50,0.85)", "rgba(20,45,35,0.92)", "rgba(15,35,28,0.95)"]
+                : ["rgba(255,255,255,0.88)", "rgba(220,245,235,0.82)", "rgba(200,235,220,0.78)"]
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
             {Platform.OS === "ios" ? (
               <BlurView
-                intensity={80}
+                intensity={60}
                 tint={isDark ? "dark" : "light"}
                 style={StyleSheet.absoluteFill}
               />
-            ) : (
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? "rgba(30,30,30,0.92)" : "rgba(255,255,255,0.92)" }]} />
-            )}
-            <View style={[StyleSheet.absoluteFill, { borderRadius: 24, borderWidth: 1, borderColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)" }]} />
+            ) : null}
             <LinearGradient
               colors={isDark
-                ? ["rgba(255,255,255,0.12)", "rgba(255,255,255,0.03)", "rgba(255,255,255,0)"]
-                : ["rgba(255,255,255,0.9)", "rgba(255,255,255,0.4)", "rgba(255,255,255,0.1)"]
+                ? ["rgba(77,175,136,0.2)", "rgba(77,175,136,0.05)", "rgba(77,175,136,0)"]
+                : ["rgba(255,255,255,0.7)", "rgba(77,175,136,0.12)", "rgba(77,175,136,0.06)"]
               }
               start={{ x: 0, y: 0 }}
               end={{ x: 0, y: 1 }}
               style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
             />
+            <View style={[StyleSheet.absoluteFill, { borderRadius: 24, borderWidth: 1, borderColor: isDark ? "rgba(77,175,136,0.25)" : "rgba(77,175,136,0.2)" }]} />
           </View>
         ),
         headerShown: false,
