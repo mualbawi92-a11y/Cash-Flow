@@ -474,7 +474,7 @@ export async function recalculateAllBalances(): Promise<void> {
         cashAcc.balances[currency] = (cashAcc.balances[currency] || 0) - t.amount;
       }
     } else if (t.type === "payment") {
-      // صرف: الزبون (toAccountId) ينقص (مدين) والصندوق (accountId) يزيد بالسالب (مدين)
+      // صرف: الزبون (toAccountId) ينقص (مدين) والصندوق (accountId) يقل بالسالب (يرجع باتجاه الصفر)
       const cashAcc = accounts.find(a => a.id === t.accountId);
       const clientAcc = accounts.find(a => a.id === t.toAccountId);
       if (clientAcc) {
@@ -483,7 +483,7 @@ export async function recalculateAllBalances(): Promise<void> {
       }
       if (cashAcc) {
         if (!cashAcc.balances) cashAcc.balances = {};
-        cashAcc.balances[currency] = (cashAcc.balances[currency] || 0) - t.amount;
+        cashAcc.balances[currency] = (cashAcc.balances[currency] || 0) + t.amount;
       }
     } else if (t.type === "journal_entry") {
       // Journal entry: debit from accountId, credit to toAccountId

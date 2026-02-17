@@ -95,9 +95,9 @@ export default function NewCashTransactionScreen() {
       await updateAccountCurrencyBalance(selectedAccount.id, currency, amountValue);
       if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, -amountValue);
     } else {
-      // صرف: ندفع للزبون - الزبون ينقص (مدين) والصندوق يزيد بالسالب أكثر (مدين)
+      // صرف: ندفع للزبون - الزبون ينقص (مدين) والصندوق يقل بالسالب (يرجع باتجاه الصفر)
       await updateAccountCurrencyBalance(selectedAccount.id, currency, -amountValue);
-      if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, -amountValue);
+      if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, amountValue);
     }
     
     setLoading(false);
