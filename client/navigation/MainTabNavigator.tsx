@@ -2,6 +2,7 @@ import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
+import { LinearGradient } from "expo-linear-gradient";
 import { Platform, StyleSheet, View } from "react-native";
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
 import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
@@ -49,16 +50,29 @@ export default function MainTabNavigator() {
           height: 72,
           paddingBottom: 0,
         },
-        tabBarBackground: () =>
-          Platform.OS === "ios" ? (
-            <BlurView
-              intensity={80}
-              tint={isDark ? "dark" : "light"}
-              style={[StyleSheet.absoluteFill, { borderRadius: 24, overflow: "hidden" }]}
+        tabBarBackground: () => (
+          <View style={[StyleSheet.absoluteFill, { borderRadius: 24, overflow: "hidden" }]}>
+            {Platform.OS === "ios" ? (
+              <BlurView
+                intensity={80}
+                tint={isDark ? "dark" : "light"}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : (
+              <View style={[StyleSheet.absoluteFill, { backgroundColor: isDark ? "rgba(30,30,30,0.92)" : "rgba(255,255,255,0.92)" }]} />
+            )}
+            <View style={[StyleSheet.absoluteFill, { borderRadius: 24, borderWidth: 1, borderColor: isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)" }]} />
+            <LinearGradient
+              colors={isDark
+                ? ["rgba(255,255,255,0.12)", "rgba(255,255,255,0.03)", "rgba(255,255,255,0)"]
+                : ["rgba(255,255,255,0.9)", "rgba(255,255,255,0.4)", "rgba(255,255,255,0.1)"]
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 0, y: 1 }}
+              style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
             />
-          ) : (
-            <View style={[StyleSheet.absoluteFill, { borderRadius: 24, borderWidth: 1, borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)" }]} />
-          ),
+          </View>
+        ),
         headerShown: false,
         tabBarLabelStyle: {
           fontSize: 10,
