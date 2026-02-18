@@ -1,7 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { View, StyleSheet, FlatList, RefreshControl, TextInput, ActivityIndicator, Pressable, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -110,7 +109,6 @@ function AccountCard({ account, onPress, selectedCurrency, calculatedBalance }: 
 
 export default function AccountsScreen() {
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
@@ -301,7 +299,7 @@ export default function AccountsScreen() {
           {
             backgroundColor: theme.backgroundSecondary,
             borderColor: theme.border,
-            marginTop: headerHeight + Spacing.lg,
+            marginTop: Spacing.md,
             marginHorizontal: Spacing.lg,
           },
         ]}

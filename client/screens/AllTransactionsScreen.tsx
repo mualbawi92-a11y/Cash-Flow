@@ -1,7 +1,6 @@
 import React, { useState, useCallback, useMemo } from "react";
 import { View, StyleSheet, FlatList, RefreshControl, TextInput, ActivityIndicator, Pressable, Modal, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -37,7 +36,6 @@ const FILTER_OPTIONS: { key: FilterType; label: string }[] = [
 
 export default function AllTransactionsScreen() {
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
@@ -252,7 +250,7 @@ export default function AllTransactionsScreen() {
       <FlatList
         style={styles.list}
         contentContainerStyle={{
-          paddingTop: headerHeight + Spacing.xl,
+          paddingTop: Spacing.lg,
           paddingBottom: tabBarHeight + Spacing["3xl"],
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,

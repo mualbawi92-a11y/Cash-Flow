@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { View, StyleSheet, TextInput, Pressable, Platform, FlatList, Modal, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
@@ -38,7 +37,6 @@ const createEmptyLine = (): LineItem => ({
 
 export default function NewAccountingEntryScreen() {
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
 
@@ -172,7 +170,7 @@ export default function NewAccountingEntryScreen() {
       <KeyboardAwareScrollViewCompat
         style={styles.container}
         contentContainerStyle={{
-          paddingTop: headerHeight + Spacing.md,
+          paddingTop: Spacing.lg,
           paddingBottom: insets.bottom + 120,
           paddingHorizontal: Spacing.md,
         }}
