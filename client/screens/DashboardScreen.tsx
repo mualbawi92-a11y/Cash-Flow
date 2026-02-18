@@ -10,6 +10,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Defs, RadialGradient as SvgRadialGradient, Stop, Ellipse } from "react-native-svg";
 
 import { ThemedText } from "@/components/ThemedText";
+import { HeaderTitle } from "@/components/HeaderTitle";
 import { StatCard } from "@/components/StatCard";
 import { TransactionCard } from "@/components/TransactionCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -253,6 +254,9 @@ export default function DashboardScreen() {
 
   const renderHeader = () => (
     <View>
+      <View style={styles.inlineHeader}>
+        <HeaderTitle title="محاسب" />
+      </View>
       {renderBalanceCard()}
       {renderQuickActions()}
 
@@ -319,7 +323,7 @@ export default function DashboardScreen() {
       <FlatList
         style={styles.list}
         contentContainerStyle={{
-          paddingTop: 0,
+          paddingTop: insets.top + Spacing.xs,
           paddingBottom: tabBarHeight + Spacing["3xl"],
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,
@@ -404,11 +408,15 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
+  inlineHeader: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.sm,
+  },
   balanceCard: {
     borderRadius: BorderRadius.xl,
     overflow: "hidden",
     marginBottom: Spacing.lg,
-    marginTop: -Spacing.lg,
   },
   balanceCardInner: {
     borderRadius: BorderRadius.xl,
