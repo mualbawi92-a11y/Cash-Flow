@@ -412,8 +412,8 @@ const styles = StyleSheet.create({
   balanceCardInner: {
     borderRadius: BorderRadius.xl,
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.xl,
-    overflow: "hidden",
+    paddingTop: Spacing.xl,
+    paddingBottom: 32,
   },
   balanceShineOverlay: {
     position: "absolute",
