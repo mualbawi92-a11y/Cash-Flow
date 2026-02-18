@@ -98,7 +98,7 @@ export default function DashboardScreen() {
 
   const isToday = (dateStr: string) => new Date(dateStr).getTime() >= todayStartTime;
 
-  const recentTransactions = transactions.filter(t => isToday(t.createdAt)).slice(0, 10);
+  const recentTransactions = transactions.filter(t => isToday(t.createdAt) && (t.currency || "USD") === selectedCurrency).slice(0, 10);
 
   const receiptsTotal = transactions
     .filter((t) => t.type === "receipt" && t.status === "completed" && (t.currency || "USD") === selectedCurrency && isToday(t.createdAt))
