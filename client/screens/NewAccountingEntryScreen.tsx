@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { View, StyleSheet, TextInput, Pressable, Platform, FlatList, Modal, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -11,13 +11,14 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, JournalLine, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getTransactions } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getTransactions, updateTransaction, recalculateAllBalances } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type AccountingEntryRouteProp = RouteProp<RootStackParamList, "NewAccountingEntry">;
 
 interface LineItem {
   id: string;
@@ -39,6 +40,9 @@ export default function NewAccountingEntryScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<AccountingEntryRouteProp>();
+  const editTransaction = route.params?.transaction;
+  const isEditing = !!editTransaction;
 
   const [currency, setCurrency] = useState("IQD");
   const [notes, setNotes] = useState("");
@@ -54,12 +58,35 @@ export default function NewAccountingEntryScreen() {
     loadData();
   }, []);
 
+  useEffect(() => {
+    if (editTransaction && accounts.length > 0) {
+      setCurrency(editTransaction.currency || "IQD");
+      setNotes(editTransaction.notes || "");
+      setEntryNumber(editTransaction.entryNumber || 0);
+      if (editTransaction.journalLines && editTransaction.journalLines.length > 0) {
+        const editLines: LineItem[] = editTransaction.journalLines.map(jl => {
+          const acct = accounts.find(a => a.id === jl.accountId);
+          return {
+            id: generateId(),
+            account: acct || { id: jl.accountId, name: jl.accountName || "", type: "client" as const, currency: editTransaction.currency || "IQD", balance: 0, createdAt: "" },
+            debit: jl.debit > 0 ? jl.debit.toString() : "",
+            credit: jl.credit > 0 ? jl.credit.toString() : "",
+            description: jl.description || "",
+          };
+        });
+        setLines(editLines);
+      }
+    }
+  }, [editTransaction, accounts]);
+
   const loadData = async () => {
     const accts = await getAccounts();
     setAccounts(accts);
     const txns = await getTransactions();
     const accountingEntries = txns.filter(t => t.type === "accounting_entry");
-    setEntryNumber(accountingEntries.length + 1);
+    if (!editTransaction) {
+      setEntryNumber(accountingEntries.length + 1);
+    }
   };
 
   const totalDebit = lines.reduce((sum, l) => sum + (parseFloat(parseAmountInput(l.debit)) || 0), 0);
@@ -129,6 +156,20 @@ export default function NewAccountingEntryScreen() {
       description: l.description.trim() || undefined,
     }));
 
+    if (isEditing && editTransaction) {
+      await updateTransaction(editTransaction.id, {
+        amount: totalDebit,
+        currency,
+        journalLines,
+        entryNumber,
+        notes: notes.trim() || undefined,
+      });
+      await recalculateAllBalances();
+      setLoading(false);
+      navigation.goBack();
+      return;
+    }
+
     const transaction: Transaction = {
       id: generateId(),
       type: "accounting_entry",
@@ -178,8 +219,8 @@ export default function NewAccountingEntryScreen() {
         <View style={[styles.headerCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
           <Feather name="layers" size={24} color={theme.primary} />
           <View>
-            <ThemedText type="h4" style={{ color: theme.primary }}>قيد محاسبي</ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>قيد متعدد الأطراف</ThemedText>
+            <ThemedText type="h4" style={{ color: theme.primary }}>{isEditing ? "تعديل قيد محاسبي" : "قيد محاسبي"}</ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>{isEditing ? "تعديل القيد الحالي" : "قيد متعدد الأطراف"}</ThemedText>
           </View>
         </View>
 
@@ -302,7 +343,7 @@ export default function NewAccountingEntryScreen() {
           style={styles.submitButton}
           testID="button-save-accounting-entry"
         >
-          {loading ? "جاري الحفظ..." : "حفظ"}
+          {loading ? "جاري الحفظ..." : isEditing ? "حفظ التعديلات" : "حفظ"}
         </Button>
       </KeyboardAwareScrollViewCompat>
 
