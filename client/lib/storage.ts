@@ -497,6 +497,15 @@ export async function recalculateAllBalances(): Promise<void> {
         if (!creditAcc.balances) creditAcc.balances = {};
         creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
       }
+    } else if (t.type === "accounting_entry" && t.journalLines) {
+      for (const line of t.journalLines) {
+        const acc = accounts.find(a => a.id === line.accountId);
+        if (acc) {
+          if (!acc.balances) acc.balances = {};
+          const lineCurrency = t.currency || currency;
+          acc.balances[lineCurrency] = (acc.balances[lineCurrency] || 0) + line.credit - line.debit;
+        }
+      }
     } else {
       // Other transaction types: general debit/credit pattern
       if (t.accountId) {

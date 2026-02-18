@@ -11,7 +11,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, getAccountTypeName, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getSystemAccount, getAccountById } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getSystemAccount, getAccountById, updateTransaction, recalculateAllBalances } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -26,8 +26,10 @@ export default function NewCashTransactionScreen() {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<CashTransactionRouteProp>();
   const passedType = route.params?.type;
+  const editTransaction = route.params?.transaction;
 
   const [type, setType] = useState<"receipt" | "payment">(passedType || "receipt");
+  const isEditing = !!editTransaction;
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
@@ -40,6 +42,19 @@ export default function NewCashTransactionScreen() {
   useEffect(() => {
     loadAccounts();
   }, []);
+
+  useEffect(() => {
+    if (editTransaction) {
+      setAmount(editTransaction.amount?.toString() || "");
+      setCurrency(editTransaction.currency || "USD");
+      setNotes(editTransaction.notes || "");
+      const accountId = editTransaction.type === "receipt" ? editTransaction.accountId : editTransaction.toAccountId;
+      if (accountId && accounts.length > 0) {
+        const acct = accounts.find(a => a.id === accountId);
+        if (acct) setSelectedAccount(acct);
+      }
+    }
+  }, [editTransaction, accounts]);
 
   const loadAccounts = async () => {
     const accts = await getAccounts();
@@ -71,31 +86,42 @@ export default function NewCashTransactionScreen() {
 
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    
-    const transaction: Transaction = {
-      id: generateId(),
-      type,
-      amount: amountValue,
-      currency,
-      accountId: type === "receipt" ? selectedAccount.id : cashBox?.id,
-      accountName: type === "receipt" ? selectedAccount.name : "الصندوق",
-      toAccountId: type === "receipt" ? cashBox?.id : selectedAccount.id,
-      toAccountName: type === "receipt" ? "الصندوق" : selectedAccount.name,
-      notes: notes.trim() || undefined,
-      status: "completed",
-      createdAt: new Date().toISOString(),
-    };
 
-    await saveTransaction(transaction);
-    
-    if (type === "receipt") {
-      // قبض: نستلم من الزبون - الزبون يصير موجب (دائن/له) والصندوق يزيد بالسالب (مدين)
-      await updateAccountCurrencyBalance(selectedAccount.id, currency, amountValue);
-      if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, -amountValue);
+    if (isEditing && editTransaction) {
+      await updateTransaction(editTransaction.id, {
+        amount: amountValue,
+        currency,
+        accountId: type === "receipt" ? selectedAccount.id : cashBox?.id,
+        accountName: type === "receipt" ? selectedAccount.name : "الصندوق",
+        toAccountId: type === "receipt" ? cashBox?.id : selectedAccount.id,
+        toAccountName: type === "receipt" ? "الصندوق" : selectedAccount.name,
+        notes: notes.trim() || undefined,
+      });
+      await recalculateAllBalances();
     } else {
-      // صرف: ندفع للزبون - الزبون ينقص (مدين) والصندوق يقل بالسالب (يرجع باتجاه الصفر)
-      await updateAccountCurrencyBalance(selectedAccount.id, currency, -amountValue);
-      if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, amountValue);
+      const transaction: Transaction = {
+        id: generateId(),
+        type,
+        amount: amountValue,
+        currency,
+        accountId: type === "receipt" ? selectedAccount.id : cashBox?.id,
+        accountName: type === "receipt" ? selectedAccount.name : "الصندوق",
+        toAccountId: type === "receipt" ? cashBox?.id : selectedAccount.id,
+        toAccountName: type === "receipt" ? "الصندوق" : selectedAccount.name,
+        notes: notes.trim() || undefined,
+        status: "completed",
+        createdAt: new Date().toISOString(),
+      };
+
+      await saveTransaction(transaction);
+
+      if (type === "receipt") {
+        await updateAccountCurrencyBalance(selectedAccount.id, currency, amountValue);
+        if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, -amountValue);
+      } else {
+        await updateAccountCurrencyBalance(selectedAccount.id, currency, -amountValue);
+        if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, amountValue);
+      }
     }
     
     setLoading(false);
@@ -117,7 +143,7 @@ export default function NewCashTransactionScreen() {
       <View style={[styles.headerCard, { backgroundColor: (isReceipt ? theme.success : theme.error) + "15", borderColor: isReceipt ? theme.success : theme.error }]}>
         <Feather name={isReceipt ? "arrow-down-left" : "arrow-up-right"} size={24} color={isReceipt ? theme.success : theme.error} />
         <View>
-          <ThemedText type="h4" style={{ color: isReceipt ? theme.success : theme.error }}>{isReceipt ? "قبض" : "صرف"}</ThemedText>
+          <ThemedText type="h4" style={{ color: isReceipt ? theme.success : theme.error }}>{isEditing ? (isReceipt ? "تعديل القبض" : "تعديل الصرف") : (isReceipt ? "قبض" : "صرف")}</ThemedText>
           <ThemedText type="small" style={{ color: theme.textSecondary }}>{isReceipt ? "استلام مبلغ من حساب" : "دفع مبلغ لحساب"}</ThemedText>
         </View>
       </View>
@@ -209,7 +235,7 @@ export default function NewCashTransactionScreen() {
       </View>
 
       <Button onPress={handleSubmit} disabled={loading} style={styles.submitButton}>
-        {loading ? "جاري الإنشاء..." : isReceipt ? "تسجيل القبض" : "تسجيل الصرف"}
+        {loading ? "جاري الحفظ..." : isEditing ? "حفظ التعديلات" : isReceipt ? "تسجيل القبض" : "تسجيل الصرف"}
       </Button>
 
       <Modal

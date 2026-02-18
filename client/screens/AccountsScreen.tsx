@@ -167,6 +167,14 @@ export default function AccountsScreen() {
             }
           }
         }
+      } else if (t.type === "accounting_entry" && t.journalLines) {
+        t.journalLines.forEach(line => {
+          if (line.accountId === accountId) {
+            const lineCurrency = t.currency || "USD";
+            if (!balances[lineCurrency]) balances[lineCurrency] = 0;
+            balances[lineCurrency] = balances[lineCurrency] + line.credit - line.debit;
+          }
+        });
       } else {
         const currency = t.currency || "USD";
         if (!balances[currency]) balances[currency] = 0;
