@@ -12,6 +12,7 @@ import NewBankDepositScreen from "@/screens/NewBankDepositScreen";
 import NewJournalEntryScreen from "@/screens/NewJournalEntryScreen";
 import NewAccountingEntryScreen from "@/screens/NewAccountingEntryScreen";
 import CurrencyExchangeScreen from "@/screens/CurrencyExchangeScreen";
+import TrialBalanceScreen from "@/screens/TrialBalanceScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Transaction, TransactionType, Account } from "@/types/transaction";
 
@@ -28,6 +29,7 @@ export type RootStackParamList = {
   NewJournalEntry: { transaction?: Transaction } | undefined;
   NewAccountingEntry: { transaction?: Transaction } | undefined;
   CurrencyExchange: { transaction?: Transaction } | undefined;
+  TrialBalance: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -126,6 +128,13 @@ export default function RootStackNavigator() {
         options={{
           presentation: "modal",
           headerTitle: "بيع وشراء العملات",
+        }}
+      />
+      <Stack.Screen
+        name="TrialBalance"
+        component={TrialBalanceScreen}
+        options={{
+          headerTitle: "ميزان المراجعة",
         }}
       />
     </Stack.Navigator>
