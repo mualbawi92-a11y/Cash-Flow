@@ -37,6 +37,7 @@ const QUICK_ACTIONS = [
   { key: "exchange", label: "صيرفة", icon: "repeat" as const, screen: "CurrencyExchange" as const, isTab: false },
   { key: "receipt", label: "قبض", icon: "arrow-down-left" as const, screen: "NewCashTransaction" as const, isTab: false, params: { type: "receipt" } },
   { key: "payment", label: "صرف", icon: "arrow-up-right" as const, screen: "NewCashTransaction" as const, isTab: false, params: { type: "payment" } },
+  { key: "trialBalance", label: "ميزان مراجعة", icon: "bar-chart-2" as const, screen: "TrialBalance" as const, isTab: false },
   { key: "accounts", label: "الحسابات", icon: "users" as const, screen: "AccountsTab" as const, isTab: true },
   { key: "transactions", label: "المعاملات", icon: "list" as const, screen: "TransactionsTab" as const, isTab: true },
 ];
