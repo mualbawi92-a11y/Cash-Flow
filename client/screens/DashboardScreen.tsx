@@ -101,19 +101,19 @@ export default function DashboardScreen() {
   const isToday = (dateStr: string) => new Date(dateStr).getTime() >= todayStartTime;
 
   const receiptsTotal = transactions
-    .filter((t) => t.type === "receipt" && t.status === "completed" && (t.currency || "USD") === selectedCurrency && isToday(t.date))
+    .filter((t) => t.type === "receipt" && t.status === "completed" && (t.currency || "USD") === selectedCurrency && isToday(t.createdAt))
     .reduce((sum, t) => sum + t.amount, 0);
 
   const paymentsTotal = transactions
-    .filter((t) => t.type === "payment" && t.status === "completed" && (t.currency || "USD") === selectedCurrency && isToday(t.date))
+    .filter((t) => t.type === "payment" && t.status === "completed" && (t.currency || "USD") === selectedCurrency && isToday(t.createdAt))
     .reduce((sum, t) => sum + t.amount, 0);
 
   const earnedCommissions = commissions
-    .filter((c) => c.type === "earned" && c.status === "completed" && (c.currency || "USD") === selectedCurrency && isToday(c.date))
+    .filter((c) => c.type === "earned" && c.status === "completed" && (c.currency || "USD") === selectedCurrency && isToday(c.createdAt))
     .reduce((sum, c) => sum + c.amount, 0);
 
   const paidCommissions = commissions
-    .filter((c) => c.type === "paid" && c.status === "completed" && (c.currency || "USD") === selectedCurrency && isToday(c.date))
+    .filter((c) => c.type === "paid" && c.status === "completed" && (c.currency || "USD") === selectedCurrency && isToday(c.createdAt))
     .reduce((sum, c) => sum + c.amount, 0);
 
   const handleTransactionPress = (transaction: Transaction) => {
