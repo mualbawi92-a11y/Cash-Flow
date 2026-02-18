@@ -319,7 +319,7 @@ export default function DashboardScreen() {
       <FlatList
         style={styles.list}
         contentContainerStyle={{
-          paddingTop: Spacing.sm,
+          paddingTop: 0,
           paddingBottom: tabBarHeight + Spacing["3xl"],
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,
