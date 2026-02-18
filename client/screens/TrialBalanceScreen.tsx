@@ -117,33 +117,15 @@ export default function TrialBalanceScreen() {
 
     for (const account of accounts) {
       const balances = await calculateAccountBalance(account.id);
-      const balanceKeys = Object.keys(balances);
+      const bal = balances[selectedCurrency] || 0;
 
-      if (balanceKeys.length === 0) {
-        allRows.push({
-          accountId: account.id,
-          accountName: account.name,
-          accountType: account.type,
-          debitBalance: 0,
-          creditBalance: 0,
-        });
-      } else {
-        allRows.push({
-          accountId: account.id,
-          accountName: account.name,
-          accountType: account.type,
-          debitBalance: 0,
-          creditBalance: 0,
-        });
-        const row = allRows[allRows.length - 1];
-        for (const cur of balanceKeys) {
-          if (cur === selectedCurrency || currencies.includes(cur)) {
-            const bal = balances[cur] || 0;
-            if (bal > 0) row.creditBalance += bal;
-            else if (bal < 0) row.debitBalance += Math.abs(bal);
-          }
-        }
-      }
+      allRows.push({
+        accountId: account.id,
+        accountName: account.name,
+        accountType: account.type,
+        debitBalance: bal < 0 ? Math.abs(bal) : 0,
+        creditBalance: bal > 0 ? bal : 0,
+      });
     }
 
     setRows(allRows);
