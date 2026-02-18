@@ -92,13 +92,13 @@ export default function DashboardScreen() {
 
   const allCurrencies = ["IQD", ...activeCurrencies.filter(c => c !== "IQD")];
 
-  const recentTransactions = transactions.slice(0, 5);
-
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
   const todayStartTime = todayStart.getTime();
 
   const isToday = (dateStr: string) => new Date(dateStr).getTime() >= todayStartTime;
+
+  const recentTransactions = transactions.filter(t => isToday(t.createdAt)).slice(0, 10);
 
   const receiptsTotal = transactions
     .filter((t) => t.type === "receipt" && t.status === "completed" && (t.currency || "USD") === selectedCurrency && isToday(t.createdAt))
@@ -300,7 +300,7 @@ export default function DashboardScreen() {
 
       {recentTransactions.length > 0 ? (
         <ThemedText type="h4" style={styles.sectionTitle}>
-          آخر المعاملات
+          معاملات اليوم
         </ThemedText>
       ) : null}
     </View>
