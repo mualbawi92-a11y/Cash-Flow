@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.xl,
     overflow: "hidden",
     marginBottom: Spacing.lg,
-    marginTop: -Spacing.sm,
+    marginTop: -Spacing.lg,
   },
   balanceCardInner: {
     borderRadius: BorderRadius.xl,
