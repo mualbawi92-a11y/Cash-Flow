@@ -260,9 +260,6 @@ export default function DashboardScreen() {
 
   const renderHeader = () => (
     <View>
-      <View style={styles.inlineHeader}>
-        <HeaderTitle title="محاسب" />
-      </View>
       {renderBalanceCard()}
       {renderQuickActions()}
 
