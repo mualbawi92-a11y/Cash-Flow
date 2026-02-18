@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   balanceCardInner: {
     borderRadius: BorderRadius.xl,
     paddingHorizontal: Spacing.xl,
-    paddingVertical: Spacing.lg,
+    paddingVertical: Spacing.xl,
     overflow: "hidden",
   },
   balanceShineOverlay: {
@@ -461,6 +461,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    overflow: "visible" as const,
   },
   eyeButton: {
     padding: Spacing.sm,
@@ -468,6 +469,7 @@ const styles = StyleSheet.create({
   balanceAmountContainer: {
     flex: 1,
     alignItems: "flex-end",
+    overflow: "visible" as const,
   },
   balanceNumbers: {
     flexDirection: "row",

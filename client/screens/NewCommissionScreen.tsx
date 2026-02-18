@@ -390,11 +390,14 @@ const styles = StyleSheet.create({
   amountInput: {
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    minHeight: 56,
   },
   amountText: {
     fontSize: 32,
     fontWeight: "700",
+    paddingVertical: 4,
   },
   inputSection: {
     marginBottom: Spacing.lg,

@@ -10,7 +10,7 @@ export type CommissionsStackParamList = {
 const Stack = createNativeStackNavigator<CommissionsStackParamList>();
 
 export default function CommissionsStackNavigator() {
-  const screenOptions = useScreenOptions();
+  const screenOptions = useScreenOptions({ transparent: false });
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>

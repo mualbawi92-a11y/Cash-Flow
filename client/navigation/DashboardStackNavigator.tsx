@@ -11,7 +11,7 @@ export type DashboardStackParamList = {
 const Stack = createNativeStackNavigator<DashboardStackParamList>();
 
 export default function DashboardStackNavigator() {
-  const screenOptions = useScreenOptions();
+  const screenOptions = useScreenOptions({ transparent: false });
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>

@@ -10,7 +10,7 @@ export type BankDepositsStackParamList = {
 const Stack = createNativeStackNavigator<BankDepositsStackParamList>();
 
 export default function BankDepositsStackNavigator() {
-  const screenOptions = useScreenOptions();
+  const screenOptions = useScreenOptions({ transparent: false });
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>

@@ -116,6 +116,11 @@ export default function NewTransferScreen() {
       }
     }
 
+    if (!receivingCity.trim()) {
+      Alert.alert("خطأ", "الرجاء إدخال مدينة الاستلام");
+      return;
+    }
+
     if (commissionType !== "none" && (!commissionAmount || parseFloat(parseAmountInput(commissionAmount)) <= 0)) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ العمولة");
       return;
@@ -520,11 +525,11 @@ export default function NewTransferScreen() {
             />
           </View>
 
-          {cities.length > 0 ? (
-            <View style={styles.inputSection}>
-              <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-                مدينة الاستلام
-              </ThemedText>
+          <View style={styles.inputSection}>
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+              مدينة الاستلام *
+            </ThemedText>
+            {cities.length > 0 ? (
               <Pressable
                 onPress={() => setCityModalVisible(true)}
                 style={[styles.accountSelector, { backgroundColor: theme.primary + "10", borderColor: theme.primary }]}
@@ -539,8 +544,17 @@ export default function NewTransferScreen() {
                 </View>
                 <Feather name="chevron-down" size={20} color={theme.textSecondary} />
               </Pressable>
-            </View>
-          ) : null}
+            ) : (
+              <TextInput
+                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                placeholder="أدخل مدينة الاستلام"
+                placeholderTextColor={theme.textSecondary}
+                value={receivingCity}
+                onChangeText={setReceivingCity}
+                textAlign="right"
+              />
+            )}
+          </View>
 
           <View style={styles.inputSection}>
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
@@ -627,11 +641,11 @@ export default function NewTransferScreen() {
             </Pressable>
           </View>
 
-          {cities.length > 0 ? (
-            <View style={styles.inputSection}>
-              <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-                مدينة الاستلام
-              </ThemedText>
+          <View style={styles.inputSection}>
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+              مدينة الاستلام *
+            </ThemedText>
+            {cities.length > 0 ? (
               <Pressable
                 onPress={() => setCityModalVisible(true)}
                 style={[styles.accountSelector, { backgroundColor: theme.primary + "10", borderColor: theme.primary }]}
@@ -646,8 +660,17 @@ export default function NewTransferScreen() {
                 </View>
                 <Feather name="chevron-down" size={20} color={theme.textSecondary} />
               </Pressable>
-            </View>
-          ) : null}
+            ) : (
+              <TextInput
+                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                placeholder="أدخل مدينة الاستلام"
+                placeholderTextColor={theme.textSecondary}
+                value={receivingCity}
+                onChangeText={setReceivingCity}
+                textAlign="right"
+              />
+            )}
+          </View>
         </>
       )}
 
@@ -769,8 +792,8 @@ const styles = StyleSheet.create({
   modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg },
   amountSection: { marginBottom: Spacing.lg },
   label: { marginBottom: Spacing.sm },
-  amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg },
-  amountText: { fontSize: 32, fontWeight: "700" },
+  amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, minHeight: 56 },
+  amountText: { fontSize: 32, fontWeight: "700", paddingVertical: 4 },
   inputSection: { marginBottom: Spacing.lg },
   textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40 },
   notesInput: { minHeight: 80, height: undefined },

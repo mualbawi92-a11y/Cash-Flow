@@ -20,9 +20,9 @@ export function useScreenOptions({
     headerTintColor: theme.text,
     headerStyle: {
       backgroundColor: Platform.select({
-        ios: undefined,
-        android: "transparent",
-        web: "transparent",
+        ios: transparent ? undefined : theme.backgroundDefault,
+        android: transparent ? "transparent" : theme.backgroundDefault,
+        web: transparent ? "transparent" : theme.backgroundDefault,
       }),
     },
     gestureEnabled: true,

@@ -10,7 +10,7 @@ export type AccountsStackParamList = {
 const Stack = createNativeStackNavigator<AccountsStackParamList>();
 
 export default function AccountsStackNavigator() {
-  const screenOptions = useScreenOptions();
+  const screenOptions = useScreenOptions({ transparent: false });
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>

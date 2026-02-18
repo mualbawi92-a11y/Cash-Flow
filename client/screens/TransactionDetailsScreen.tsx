@@ -103,6 +103,10 @@ export default function TransactionDetailsScreen() {
       navigation.navigate("NewJournalEntry", { transaction });
     } else if (transaction.type === "exchange" || transaction.type === "currency_exchange") {
       navigation.navigate("CurrencyExchange", { transaction });
+    } else if (transaction.type === "receipt" || transaction.type === "payment") {
+      navigation.navigate("NewCashTransaction", { transaction, type: transaction.type });
+    } else if (transaction.type === "accounting_entry") {
+      navigation.navigate("NewAccountingEntry", { transaction });
     }
   };
 

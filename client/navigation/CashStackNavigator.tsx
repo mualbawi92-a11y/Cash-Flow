@@ -10,7 +10,7 @@ export type CashStackParamList = {
 const Stack = createNativeStackNavigator<CashStackParamList>();
 
 export default function CashStackNavigator() {
-  const screenOptions = useScreenOptions();
+  const screenOptions = useScreenOptions({ transparent: false });
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>

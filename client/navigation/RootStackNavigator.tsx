@@ -21,12 +21,12 @@ export type RootStackParamList = {
   TransactionDetails: { transaction: Transaction };
   NewAccount: undefined;
   AccountDetails: { account: Account };
-  NewCashTransaction: { type?: "receipt" | "payment" } | undefined;
+  NewCashTransaction: { type?: "receipt" | "payment"; transaction?: Transaction } | undefined;
   NewCommission: undefined;
   NewTransfer: { transaction?: Transaction } | undefined;
   NewBankDeposit: { transaction?: Transaction } | undefined;
   NewJournalEntry: { transaction?: Transaction } | undefined;
-  NewAccountingEntry: undefined;
+  NewAccountingEntry: { transaction?: Transaction } | undefined;
   CurrencyExchange: { transaction?: Transaction } | undefined;
 };
 

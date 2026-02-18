@@ -10,7 +10,7 @@ export type JournalEntriesStackParamList = {
 const Stack = createNativeStackNavigator<JournalEntriesStackParamList>();
 
 export default function JournalEntriesStackNavigator() {
-  const screenOptions = useScreenOptions();
+  const screenOptions = useScreenOptions({ transparent: false });
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>

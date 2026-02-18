@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { View, StyleSheet, TextInput, Pressable, Alert, Platform, FlatList, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -12,19 +12,23 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, updateTransaction } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type ScreenRouteProp = RouteProp<RootStackParamList, "NewJournalEntry">;
 
 export default function NewJournalEntryScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<ScreenRouteProp>();
+  const editTransaction = route.params?.transaction;
+  const isEditing = !!editTransaction;
 
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
@@ -40,6 +44,18 @@ export default function NewJournalEntryScreen() {
   useEffect(() => {
     loadAccounts();
   }, []);
+
+  useEffect(() => {
+    if (editTransaction && accounts.length > 0) {
+      setAmount(editTransaction.amount?.toString() || "");
+      setCurrency(editTransaction.currency || "USD");
+      setNotes(editTransaction.notes || "");
+      const fromAcct = accounts.find(a => a.id === editTransaction.accountId);
+      const toAcct = accounts.find(a => a.id === editTransaction.toAccountId);
+      if (fromAcct) setFromAccount(fromAcct);
+      if (toAcct) setToAccount(toAcct);
+    }
+  }, [editTransaction, accounts]);
 
   const loadAccounts = async () => {
     const accts = await getAccounts();
@@ -70,24 +86,49 @@ export default function NewJournalEntryScreen() {
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-    const transaction: Transaction = {
-      id: generateId(),
-      type: "journal_entry",
-      amount: parseFloat(parseAmountInput(amount)),
-      currency,
-      accountId: fromAccount.id,
-      accountName: fromAccount.name,
-      toAccountId: toAccount.id,
-      toAccountName: toAccount.name,
-      notes: notes.trim() || undefined,
-      status: "completed",
-      createdAt: new Date().toISOString(),
-    };
+    const amountValue = parseFloat(parseAmountInput(amount));
 
-    await saveTransaction(transaction);
+    if (isEditing && editTransaction) {
+      const oldCurrency = editTransaction.currency || "USD";
+      if (editTransaction.accountId) {
+        await updateAccountCurrencyBalance(editTransaction.accountId, oldCurrency, editTransaction.amount);
+      }
+      if (editTransaction.toAccountId) {
+        await updateAccountCurrencyBalance(editTransaction.toAccountId, oldCurrency, -editTransaction.amount);
+      }
 
-    await updateAccountCurrencyBalance(fromAccount.id, currency, -parseFloat(parseAmountInput(amount)));
-    await updateAccountCurrencyBalance(toAccount.id, currency, parseFloat(parseAmountInput(amount)));
+      await updateTransaction(editTransaction.id, {
+        amount: amountValue,
+        currency,
+        accountId: fromAccount.id,
+        accountName: fromAccount.name,
+        toAccountId: toAccount.id,
+        toAccountName: toAccount.name,
+        notes: notes.trim() || undefined,
+      });
+
+      await updateAccountCurrencyBalance(fromAccount.id, currency, -amountValue);
+      await updateAccountCurrencyBalance(toAccount.id, currency, amountValue);
+    } else {
+      const transaction: Transaction = {
+        id: generateId(),
+        type: "journal_entry",
+        amount: amountValue,
+        currency,
+        accountId: fromAccount.id,
+        accountName: fromAccount.name,
+        toAccountId: toAccount.id,
+        toAccountName: toAccount.name,
+        notes: notes.trim() || undefined,
+        status: "completed",
+        createdAt: new Date().toISOString(),
+      };
+
+      await saveTransaction(transaction);
+
+      await updateAccountCurrencyBalance(fromAccount.id, currency, -amountValue);
+      await updateAccountCurrencyBalance(toAccount.id, currency, amountValue);
+    }
 
     setLoading(false);
     navigation.goBack();
@@ -283,8 +324,8 @@ const styles = StyleSheet.create({
   headerCard: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.xl },
   amountSection: { marginBottom: Spacing.lg },
   label: { marginBottom: Spacing.sm },
-  amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg },
-  amountText: { fontSize: 32, fontWeight: "700" },
+  amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, minHeight: 56 },
+  amountText: { fontSize: 32, fontWeight: "700", paddingVertical: 4 },
   inputSection: { marginBottom: Spacing.lg },
   textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40 },
   notesInput: { minHeight: 80, height: undefined },

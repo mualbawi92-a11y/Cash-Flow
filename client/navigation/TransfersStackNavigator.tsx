@@ -10,7 +10,7 @@ export type TransfersStackParamList = {
 const Stack = createNativeStackNavigator<TransfersStackParamList>();
 
 export default function TransfersStackNavigator() {
-  const screenOptions = useScreenOptions();
+  const screenOptions = useScreenOptions({ transparent: false });
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>

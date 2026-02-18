@@ -10,7 +10,7 @@ export type TransactionsStackParamList = {
 const Stack = createNativeStackNavigator<TransactionsStackParamList>();
 
 export default function TransactionsStackNavigator() {
-  const screenOptions = useScreenOptions();
+  const screenOptions = useScreenOptions({ transparent: false });
 
   return (
     <Stack.Navigator screenOptions={screenOptions}>
