@@ -13,7 +13,9 @@ import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useTheme } from "@/hooks/useTheme";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -45,6 +47,7 @@ export default function NewBankDepositScreen() {
   const [fromAccountModalVisible, setFromAccountModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
 
+  const { checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isEditing = !!editTransaction;
   const isCash = paymentMode === "cash";
 
@@ -69,6 +72,9 @@ export default function NewBankDepositScreen() {
   };
 
   const handleSubmit = async () => {
+    const allowed = await checkAndIncrement();
+    if (!allowed) return;
+
     if (!amount || parseFloat(parseAmountInput(amount)) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ صحيح");
       return;
@@ -536,6 +542,7 @@ export default function NewBankDepositScreen() {
       {renderAccountModal(fromAccountModalVisible, () => setFromAccountModalVisible(false), setFromAccount, fromAccount, "اختر الحساب المدين", accounts)}
 
     </KeyboardAwareScrollViewCompat>
+    <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} />
     </GradientBackground>
   );
 }

@@ -13,7 +13,9 @@ import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, getAccountTypeName, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getSystemAccount, getAccountById, updateTransaction, recalculateAllBalances } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useTheme } from "@/hooks/useTheme";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -29,6 +31,7 @@ export default function NewCashTransactionScreen() {
   const editTransaction = route.params?.transaction;
 
   const [type, setType] = useState<"receipt" | "payment">(passedType || "receipt");
+  const { checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isEditing = !!editTransaction;
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
@@ -62,6 +65,9 @@ export default function NewCashTransactionScreen() {
   };
 
   const handleSubmit = async () => {
+    const allowed = await checkAndIncrement();
+    if (!allowed) return;
+
     if (!amount || parseFloat(parseAmountInput(amount)) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ صحيح");
       return;
@@ -323,6 +329,7 @@ export default function NewCashTransactionScreen() {
         </View>
       </Modal>
     </KeyboardAwareScrollViewCompat>
+    <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} />
     </GradientBackground>
   );
 }

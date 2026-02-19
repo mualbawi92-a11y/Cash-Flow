@@ -49,13 +49,48 @@ async function getDeviceId(): Promise<string> {
 }
 
 export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
-  return {
-    isSubscribed: true,
-    transactionCount: 0,
-    remainingFree: FREE_LIMIT,
-    isLimitReached: false,
-    activationCode: "OPEN_ACCESS",
-  };
+  try {
+    const serverActivated = await checkServerActivation();
+    if (serverActivated) {
+      const code = await AsyncStorage.getItem(ACTIVATION_CODE_KEY);
+      return {
+        isSubscribed: true,
+        transactionCount: 0,
+        remainingFree: FREE_LIMIT,
+        isLimitReached: false,
+        activationCode: code || undefined,
+      };
+    }
+
+    const subscribed = await AsyncStorage.getItem(SUBSCRIPTION_KEY);
+    if (subscribed === "true") {
+      const code = await AsyncStorage.getItem(ACTIVATION_CODE_KEY);
+      return {
+        isSubscribed: true,
+        transactionCount: 0,
+        remainingFree: FREE_LIMIT,
+        isLimitReached: false,
+        activationCode: code || undefined,
+      };
+    }
+
+    const countStr = await AsyncStorage.getItem(TRANSACTION_COUNT_KEY);
+    const count = countStr ? parseInt(countStr, 10) : 0;
+
+    return {
+      isSubscribed: false,
+      transactionCount: count,
+      remainingFree: Math.max(0, FREE_LIMIT - count),
+      isLimitReached: count >= FREE_LIMIT,
+    };
+  } catch {
+    return {
+      isSubscribed: false,
+      transactionCount: 0,
+      remainingFree: FREE_LIMIT,
+      isLimitReached: false,
+    };
+  }
 }
 
 export async function checkServerActivation(): Promise<boolean> {

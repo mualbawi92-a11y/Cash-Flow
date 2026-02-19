@@ -13,7 +13,9 @@ import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, getSettings, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useTheme } from "@/hooks/useTheme";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -49,6 +51,7 @@ export default function NewTransferScreen() {
   const [cityModalVisible, setCityModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
 
+  const { checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isIncoming = type === "transfer";
   const isEditing = !!editTransaction;
   const isCash = paymentMode === "cash";
@@ -80,6 +83,9 @@ export default function NewTransferScreen() {
   };
 
   const handleSubmit = async () => {
+    const allowed = await checkAndIncrement();
+    if (!allowed) return;
+
     if (!amount || parseFloat(parseAmountInput(amount)) <= 0) {
       Alert.alert("خطأ", "الرجاء إدخال مبلغ صحيح");
       return;
@@ -778,6 +784,7 @@ export default function NewTransferScreen() {
       </Modal>
 
     </KeyboardAwareScrollViewCompat>
+    <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} />
     </GradientBackground>
   );
 }
