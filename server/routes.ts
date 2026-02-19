@@ -136,18 +136,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // If already used on this device, just return success
       if (codeRecord.is_used && codeRecord.device_id === device_id) {
-        return res.json({ success: true, message: "Already activated" });
+        return res.json({ success: true, message: "Already activated", activated_at: codeRecord.activated_at });
       }
 
-      // Activate and bind to device
-      await pool.query(
-        "UPDATE activation_codes SET is_used = TRUE, device_id = $1, activated_at = CURRENT_TIMESTAMP WHERE code = $2",
+      const updateResult = await pool.query(
+        "UPDATE activation_codes SET is_used = TRUE, device_id = $1, activated_at = CURRENT_TIMESTAMP WHERE code = $2 RETURNING activated_at",
         [device_id, cleanCode]
       );
 
-      res.json({ success: true, message: "Activated successfully" });
+      res.json({ success: true, message: "Activated successfully", activated_at: updateResult.rows[0].activated_at });
     } catch (error) {
       console.error("Error activating code:", error);
       res.status(500).json({ error: "Activation failed", success: false });
@@ -164,12 +162,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const result = await pool.query(
-        "SELECT code FROM activation_codes WHERE device_id = $1 AND is_used = TRUE",
+        "SELECT code, activated_at FROM activation_codes WHERE device_id = $1 AND is_used = TRUE",
         [device_id]
       );
 
       if (result.rows.length > 0) {
-        return res.json({ activated: true, code: result.rows[0].code });
+        return res.json({ activated: true, code: result.rows[0].code, activated_at: result.rows[0].activated_at });
       }
 
       res.json({ activated: false });

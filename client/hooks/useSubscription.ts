@@ -1,7 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { 
   getSubscriptionStatus, 
-  incrementTransactionCount, 
   activateWithCode,
   SubscriptionStatus 
 } from "@/lib/subscription";
@@ -9,9 +8,8 @@ import {
 export function useSubscription() {
   const [status, setStatus] = useState<SubscriptionStatus>({
     isSubscribed: false,
-    transactionCount: 0,
-    remainingFree: 100,
-    isLimitReached: false,
+    daysRemaining: 0,
+    isExpired: false,
   });
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -28,20 +26,13 @@ export function useSubscription() {
 
   const checkAndIncrement = useCallback(async (): Promise<boolean> => {
     const currentStatus = await getSubscriptionStatus();
-    
+    setStatus(currentStatus);
+
     if (currentStatus.isSubscribed) {
       return true;
     }
 
-    if (currentStatus.isLimitReached) {
-      setShowModal(true);
-      return false;
-    }
-
-    const newStatus = await incrementTransactionCount();
-    setStatus(newStatus);
-
-    if (newStatus.isLimitReached) {
+    if (currentStatus.isExpired || !currentStatus.isSubscribed) {
       setShowModal(true);
       return false;
     }

@@ -5,17 +5,18 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { getFreeLimit, CONTACT_INFO, activateWithCode } from "@/lib/subscription";
+import { getSubscriptionDays, CONTACT_INFO, activateWithCode } from "@/lib/subscription";
 
 interface SubscriptionModalProps {
   visible: boolean;
   onClose: () => void;
   onActivated?: () => void;
+  isExpired?: boolean;
 }
 
-export function SubscriptionModal({ visible, onClose, onActivated }: SubscriptionModalProps) {
+export function SubscriptionModal({ visible, onClose, onActivated, isExpired }: SubscriptionModalProps) {
   const { theme } = useTheme();
-  const freeLimit = getFreeLimit();
+  const subscriptionDays = getSubscriptionDays();
   const [activationCode, setActivationCode] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -31,7 +32,7 @@ export function SubscriptionModal({ visible, onClose, onActivated }: Subscriptio
 
     if (success) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("تم التفعيل", "تم تفعيل الاشتراك بنجاح! يمكنك الآن استخدام التطبيق بدون قيود.");
+      Alert.alert("تم التفعيل", `تم تفعيل الاشتراك بنجاح! الاشتراك صالح لمدة ${subscriptionDays} يوم.`);
       setActivationCode("");
       if (onActivated) onActivated();
       onClose();
@@ -59,19 +60,21 @@ export function SubscriptionModal({ visible, onClose, onActivated }: Subscriptio
       <View style={styles.overlay}>
         <View style={[styles.container, { backgroundColor: theme.backgroundDefault }]}>
           <View style={[styles.iconContainer, { backgroundColor: theme.warning + "20" }]}>
-            <Feather name="lock" size={48} color={theme.warning} />
+            <Feather name={isExpired ? "clock" : "lock"} size={48} color={theme.warning} />
           </View>
 
           <ThemedText type="h2" style={styles.title}>
-            انتهت الفترة التجريبية
+            {isExpired ? "انتهى الاشتراك" : "مطلوب اشتراك"}
           </ThemedText>
 
           <ThemedText style={[styles.message, { color: theme.textSecondary }]}>
-            لقد وصلت إلى الحد الأقصى للعمليات المجانية ({freeLimit} عملية).
+            {isExpired
+              ? "انتهت صلاحية اشتراكك. يرجى تجديد الاشتراك للاستمرار في استخدام التطبيق."
+              : "للاستمرار في استخدام التطبيق، تحتاج إلى اشتراك سنوي."}
           </ThemedText>
 
           <ThemedText style={[styles.message, { color: theme.textSecondary }]}>
-            للاستمرار في استخدام التطبيق، تواصل معنا للحصول على كود التفعيل:
+            تواصل معنا للحصول على كود التفعيل:
           </ThemedText>
 
           <View style={styles.contactButtons}>

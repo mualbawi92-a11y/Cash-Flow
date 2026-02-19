@@ -3,11 +3,11 @@ import * as Application from "expo-application";
 import { Platform } from "react-native";
 import { getApiUrl } from "./query-client";
 
-const TRANSACTION_COUNT_KEY = "app_transaction_count";
 const SUBSCRIPTION_KEY = "app_subscription";
 const ACTIVATION_CODE_KEY = "app_activation_code";
+const ACTIVATION_DATE_KEY = "app_activation_date";
 const DEVICE_ID_KEY = "app_device_id";
-const FREE_LIMIT = 100;
+const SUBSCRIPTION_DAYS = 360;
 
 export const CONTACT_INFO = {
   phone: "07XXXXXXXXX",
@@ -16,9 +16,9 @@ export const CONTACT_INFO = {
 
 export interface SubscriptionStatus {
   isSubscribed: boolean;
-  transactionCount: number;
-  remainingFree: number;
-  isLimitReached: boolean;
+  daysRemaining: number;
+  expiryDate?: string;
+  isExpired: boolean;
   activationCode?: string;
 }
 
@@ -48,47 +48,85 @@ async function getDeviceId(): Promise<string> {
   }
 }
 
+function calculateDaysRemaining(activationDateStr: string): number {
+  const activationDate = new Date(activationDateStr);
+  const expiryDate = new Date(activationDate.getTime() + SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000);
+  const now = new Date();
+  const diffMs = expiryDate.getTime() - now.getTime();
+  return Math.ceil(diffMs / (24 * 60 * 60 * 1000));
+}
+
+function getExpiryDate(activationDateStr: string): string {
+  const activationDate = new Date(activationDateStr);
+  const expiryDate = new Date(activationDate.getTime() + SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000);
+  return expiryDate.toISOString();
+}
+
 export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
   try {
+    const subscribed = await AsyncStorage.getItem(SUBSCRIPTION_KEY);
+    const activationDate = await AsyncStorage.getItem(ACTIVATION_DATE_KEY);
+    const code = await AsyncStorage.getItem(ACTIVATION_CODE_KEY);
+
+    if (subscribed === "true" && activationDate) {
+      const daysRemaining = calculateDaysRemaining(activationDate);
+      const expiryDate = getExpiryDate(activationDate);
+
+      if (daysRemaining <= 0) {
+        return {
+          isSubscribed: false,
+          daysRemaining: 0,
+          expiryDate,
+          isExpired: true,
+          activationCode: code || undefined,
+        };
+      }
+
+      return {
+        isSubscribed: true,
+        daysRemaining,
+        expiryDate,
+        isExpired: false,
+        activationCode: code || undefined,
+      };
+    }
+
     const serverActivated = await checkServerActivation();
     if (serverActivated) {
-      const code = await AsyncStorage.getItem(ACTIVATION_CODE_KEY);
+      const newActivationDate = await AsyncStorage.getItem(ACTIVATION_DATE_KEY);
+      const newCode = await AsyncStorage.getItem(ACTIVATION_CODE_KEY);
+      const days = newActivationDate ? calculateDaysRemaining(newActivationDate) : SUBSCRIPTION_DAYS;
+      const expiry = newActivationDate ? getExpiryDate(newActivationDate) : undefined;
+
+      if (days <= 0) {
+        return {
+          isSubscribed: false,
+          daysRemaining: 0,
+          expiryDate: expiry,
+          isExpired: true,
+          activationCode: newCode || undefined,
+        };
+      }
+
       return {
         isSubscribed: true,
-        transactionCount: 0,
-        remainingFree: FREE_LIMIT,
-        isLimitReached: false,
-        activationCode: code || undefined,
+        daysRemaining: days,
+        expiryDate: expiry,
+        isExpired: false,
+        activationCode: newCode || undefined,
       };
     }
-
-    const subscribed = await AsyncStorage.getItem(SUBSCRIPTION_KEY);
-    if (subscribed === "true") {
-      const code = await AsyncStorage.getItem(ACTIVATION_CODE_KEY);
-      return {
-        isSubscribed: true,
-        transactionCount: 0,
-        remainingFree: FREE_LIMIT,
-        isLimitReached: false,
-        activationCode: code || undefined,
-      };
-    }
-
-    const countStr = await AsyncStorage.getItem(TRANSACTION_COUNT_KEY);
-    const count = countStr ? parseInt(countStr, 10) : 0;
 
     return {
       isSubscribed: false,
-      transactionCount: count,
-      remainingFree: Math.max(0, FREE_LIMIT - count),
-      isLimitReached: count >= FREE_LIMIT,
+      daysRemaining: 0,
+      isExpired: false,
     };
   } catch {
     return {
       isSubscribed: false,
-      transactionCount: 0,
-      remainingFree: FREE_LIMIT,
-      isLimitReached: false,
+      daysRemaining: 0,
+      isExpired: false,
     };
   }
 }
@@ -102,11 +140,19 @@ export async function checkServerActivation(): Promise<boolean> {
       body: JSON.stringify({ device_id: deviceId }),
     });
     const data = await response.json();
-    
+
     if (data.activated) {
       await AsyncStorage.setItem(SUBSCRIPTION_KEY, "true");
       if (data.code) {
         await AsyncStorage.setItem(ACTIVATION_CODE_KEY, data.code);
+      }
+      if (data.activated_at) {
+        await AsyncStorage.setItem(ACTIVATION_DATE_KEY, data.activated_at);
+      } else {
+        const existing = await AsyncStorage.getItem(ACTIVATION_DATE_KEY);
+        if (!existing) {
+          await AsyncStorage.setItem(ACTIVATION_DATE_KEY, new Date().toISOString());
+        }
       }
       return true;
     }
@@ -114,24 +160,6 @@ export async function checkServerActivation(): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-export async function incrementTransactionCount(): Promise<SubscriptionStatus> {
-  const status = await getSubscriptionStatus();
-  
-  if (status.isSubscribed) {
-    return status;
-  }
-
-  const newCount = status.transactionCount + 1;
-  await AsyncStorage.setItem(TRANSACTION_COUNT_KEY, newCount.toString());
-
-  return {
-    isSubscribed: false,
-    transactionCount: newCount,
-    remainingFree: Math.max(0, FREE_LIMIT - newCount),
-    isLimitReached: newCount >= FREE_LIMIT,
-  };
 }
 
 export async function activateWithCode(code: string): Promise<boolean> {
@@ -142,7 +170,7 @@ export async function activateWithCode(code: string): Promise<boolean> {
   try {
     const deviceId = await getDeviceId();
     const cleanCode = code.toUpperCase().trim();
-    
+
     const response = await fetch(new URL("/api/activate", getApiUrl()).toString(), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -150,13 +178,15 @@ export async function activateWithCode(code: string): Promise<boolean> {
     });
 
     const data = await response.json();
-    
+
     if (data.success) {
+      const activationDate = data.activated_at || new Date().toISOString();
       await AsyncStorage.setItem(SUBSCRIPTION_KEY, "true");
       await AsyncStorage.setItem(ACTIVATION_CODE_KEY, cleanCode);
+      await AsyncStorage.setItem(ACTIVATION_DATE_KEY, activationDate);
       return true;
     }
-    
+
     return false;
   } catch {
     return false;
@@ -166,12 +196,9 @@ export async function activateWithCode(code: string): Promise<boolean> {
 export async function deactivateSubscription(): Promise<void> {
   await AsyncStorage.setItem(SUBSCRIPTION_KEY, "false");
   await AsyncStorage.removeItem(ACTIVATION_CODE_KEY);
+  await AsyncStorage.removeItem(ACTIVATION_DATE_KEY);
 }
 
-export async function resetTransactionCount(): Promise<void> {
-  await AsyncStorage.setItem(TRANSACTION_COUNT_KEY, "0");
-}
-
-export function getFreeLimit(): number {
-  return FREE_LIMIT;
+export function getSubscriptionDays(): number {
+  return SUBSCRIPTION_DAYS;
 }

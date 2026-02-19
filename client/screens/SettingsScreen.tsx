@@ -21,6 +21,8 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, ThemesList, ThemeName } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { useSubscription } from "@/hooks/useSubscription";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -51,6 +53,7 @@ export default function SettingsScreen() {
   const [showRecalculateDialog, setShowRecalculateDialog] = useState(false);
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
+  const { status: subStatus, showModal: showSubModal, closeModal: closeSubModal, openModal: openSubModal, refresh: refreshSub } = useSubscription();
 
   const loadSettings = useCallback(async () => {
     const s = await getSettings();
@@ -337,7 +340,48 @@ export default function SettingsScreen() {
           paddingHorizontal: Spacing.lg,
         }}
       >
-        <ThemedText type="h4" style={styles.sectionTitle}>الإعدادات العامة</ThemedText>
+        <ThemedText type="h4" style={styles.sectionTitle}>الاشتراك</ThemedText>
+
+        <Pressable
+          onPress={openSubModal}
+          style={[styles.subscriptionCard, {
+            backgroundColor: subStatus.isSubscribed ? theme.success + "15" : theme.warning + "15",
+            borderColor: subStatus.isSubscribed ? theme.success : theme.warning,
+          }]}
+        >
+          <View style={styles.subscriptionRow}>
+            <Feather
+              name={subStatus.isSubscribed ? "check-circle" : "alert-circle"}
+              size={24}
+              color={subStatus.isSubscribed ? theme.success : theme.warning}
+            />
+            <View style={{ flex: 1, marginRight: Spacing.md }}>
+              <ThemedText type="h4" style={{ color: subStatus.isSubscribed ? theme.success : theme.warning }}>
+                {subStatus.isSubscribed ? "الاشتراك فعال" : subStatus.isExpired ? "انتهى الاشتراك" : "غير مشترك"}
+              </ThemedText>
+              {subStatus.isSubscribed ? (
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
+                  متبقي {subStatus.daysRemaining} يوم | ينتهي {subStatus.expiryDate ? new Date(subStatus.expiryDate).toLocaleDateString("ar-IQ") : ""}
+                </ThemedText>
+              ) : subStatus.isExpired ? (
+                <ThemedText type="small" style={{ color: theme.warning, marginTop: 2 }}>
+                  اضغط هنا لتجديد الاشتراك
+                </ThemedText>
+              ) : (
+                <ThemedText type="small" style={{ color: theme.warning, marginTop: 2 }}>
+                  اضغط هنا لتفعيل الاشتراك
+                </ThemedText>
+              )}
+            </View>
+            {subStatus.activationCode ? (
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                {subStatus.activationCode}
+              </ThemedText>
+            ) : null}
+          </View>
+        </Pressable>
+
+        <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>الإعدادات العامة</ThemedText>
 
         <SettingsItem
           icon="briefcase"
@@ -1029,6 +1073,13 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
+      <SubscriptionModal
+        visible={showSubModal}
+        onClose={closeSubModal}
+        onActivated={refreshSub}
+        isExpired={subStatus.isExpired}
+      />
+
       <ConfirmDialog
         visible={showRecalculateDialog}
         title="إعادة حساب الأرصدة"
@@ -1074,6 +1125,17 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   sectionTitle: { marginBottom: Spacing.lg },
+  subscriptionCard: {
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginBottom: Spacing.md,
+  },
+  subscriptionRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
   settingsItem: {
     flexDirection: "row",
     alignItems: "center",
