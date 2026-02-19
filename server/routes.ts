@@ -50,7 +50,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Generate new code (admin only)
   app.post("/api/admin/codes", verifyAdmin, async (req, res) => {
     try {
-      const { customer_name, notes } = req.body;
+      const { customer_name, notes, whatsapp, phone } = req.body;
       let code = generateCode();
       
       // Ensure unique code
@@ -68,13 +68,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const result = await pool.query(
-        "INSERT INTO activation_codes (code, customer_name, notes) VALUES ($1, $2, $3) RETURNING *",
-        [code, customer_name || null, notes || null]
+        "INSERT INTO activation_codes (code, customer_name, notes, whatsapp, phone) VALUES ($1, $2, $3, $4, $5) RETURNING *",
+        [code, customer_name || null, notes || null, whatsapp || null, phone || null]
       );
       res.json(result.rows[0]);
     } catch (error) {
       console.error("Error creating code:", error);
       res.status(500).json({ error: "Failed to create code" });
+    }
+  });
+
+  // Update code (admin only)
+  app.put("/api/admin/codes/:id", verifyAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { customer_name, notes, whatsapp, phone } = req.body;
+      const result = await pool.query(
+        "UPDATE activation_codes SET customer_name = $1, notes = $2, whatsapp = $3, phone = $4 WHERE id = $5 RETURNING *",
+        [customer_name || null, notes || null, whatsapp || null, phone || null, id]
+      );
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: "Code not found" });
+      }
+      res.json(result.rows[0]);
+    } catch (error) {
+      console.error("Error updating code:", error);
+      res.status(500).json({ error: "Failed to update code" });
     }
   });
 
