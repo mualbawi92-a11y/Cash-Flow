@@ -14,12 +14,14 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#ffffff",
+        "backgroundColor": "#4DAF88",
         "foregroundImage": "./assets/images/adaptive-icon.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.mohaseb.app"
+      "package": "com.mohaseb.app",
+      "versionCode": 1,
+      "permissions": []
     },
     "web": {
       "output": "single",
