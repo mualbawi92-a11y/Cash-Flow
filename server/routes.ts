@@ -50,7 +50,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Generate new code (admin only)
   app.post("/api/admin/codes", verifyAdmin, async (req, res) => {
     try {
-      const { customer_name, notes, whatsapp, phone } = req.body;
+      const { customer_name, notes } = req.body;
       let code = generateCode();
       
       // Ensure unique code
@@ -68,8 +68,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const result = await pool.query(
-        "INSERT INTO activation_codes (code, customer_name, notes, whatsapp, phone) VALUES ($1, $2, $3, $4, $5) RETURNING *",
-        [code, customer_name || null, notes || null, whatsapp || null, phone || null]
+        "INSERT INTO activation_codes (code, customer_name, notes) VALUES ($1, $2, $3) RETURNING *",
+        [code, customer_name || null, notes || null]
       );
       res.json(result.rows[0]);
     } catch (error) {
@@ -82,10 +82,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/admin/codes/:id", verifyAdmin, async (req, res) => {
     try {
       const { id } = req.params;
-      const { customer_name, notes, whatsapp, phone } = req.body;
+      const { customer_name, notes } = req.body;
       const result = await pool.query(
-        "UPDATE activation_codes SET customer_name = $1, notes = $2, whatsapp = $3, phone = $4 WHERE id = $5 RETURNING *",
-        [customer_name || null, notes || null, whatsapp || null, phone || null, id]
+        "UPDATE activation_codes SET customer_name = $1, notes = $2 WHERE id = $3 RETURNING *",
+        [customer_name || null, notes || null, id]
       );
       if (result.rows.length === 0) {
         return res.status(404).json({ error: "Code not found" });
@@ -106,6 +106,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting code:", error);
       res.status(500).json({ error: "Failed to delete code" });
+    }
+  });
+
+  // Get admin settings (admin only)
+  app.get("/api/admin/settings", verifyAdmin, async (req, res) => {
+    try {
+      const result = await pool.query("SELECT key, value FROM admin_settings");
+      const settings: Record<string, string> = {};
+      result.rows.forEach((row: any) => { settings[row.key] = row.value; });
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching settings:", error);
+      res.status(500).json({ error: "Failed to fetch settings" });
+    }
+  });
+
+  // Update admin settings (admin only)
+  app.put("/api/admin/settings", verifyAdmin, async (req, res) => {
+    try {
+      const { whatsapp, phone } = req.body;
+      await pool.query(
+        "INSERT INTO admin_settings (key, value) VALUES ('whatsapp', $1) ON CONFLICT (key) DO UPDATE SET value = $1",
+        [whatsapp || '']
+      );
+      await pool.query(
+        "INSERT INTO admin_settings (key, value) VALUES ('phone', $1) ON CONFLICT (key) DO UPDATE SET value = $1",
+        [phone || '']
+      );
+      res.json({ success: true, whatsapp, phone });
+    } catch (error) {
+      console.error("Error updating settings:", error);
+      res.status(500).json({ error: "Failed to update settings" });
+    }
+  });
+
+  // Get contact info (public - for app to show)
+  app.get("/api/contact-info", async (req, res) => {
+    try {
+      const result = await pool.query("SELECT key, value FROM admin_settings WHERE key IN ('whatsapp', 'phone')");
+      const info: Record<string, string> = {};
+      result.rows.forEach((row: any) => { info[row.key] = row.value; });
+      res.json(info);
+    } catch (error) {
+      res.json({ whatsapp: '', phone: '' });
     }
   });
 
