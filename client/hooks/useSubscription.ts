@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from "react";
 import { 
   getSubscriptionStatus, 
   activateWithCode,
+  incrementOperationCount,
   SubscriptionStatus 
 } from "@/lib/subscription";
 
@@ -10,6 +11,9 @@ export function useSubscription() {
     isSubscribed: false,
     daysRemaining: 0,
     isExpired: false,
+    operationCount: 0,
+    trialLimit: 100,
+    isTrialExceeded: false,
   });
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -29,14 +33,21 @@ export function useSubscription() {
     setStatus(currentStatus);
 
     if (currentStatus.isSubscribed) {
+      await incrementOperationCount();
       return true;
     }
 
-    if (currentStatus.isExpired || !currentStatus.isSubscribed) {
+    if (currentStatus.isExpired) {
       setShowModal(true);
       return false;
     }
 
+    if (currentStatus.isTrialExceeded) {
+      setShowModal(true);
+      return false;
+    }
+
+    await incrementOperationCount();
     return true;
   }, []);
 

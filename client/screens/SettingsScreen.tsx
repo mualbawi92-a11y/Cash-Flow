@@ -357,7 +357,7 @@ export default function SettingsScreen() {
             />
             <View style={{ flex: 1, marginRight: Spacing.md }}>
               <ThemedText type="h4" style={{ color: subStatus.isSubscribed ? theme.success : theme.warning }}>
-                {subStatus.isSubscribed ? "الاشتراك فعال" : subStatus.isExpired ? "انتهى الاشتراك" : "غير مشترك"}
+                {subStatus.isSubscribed ? "الاشتراك فعال" : subStatus.isExpired ? "انتهى الاشتراك" : subStatus.isTrialExceeded ? "انتهت الفترة التجريبية" : "نسخة تجريبية"}
               </ThemedText>
               {subStatus.isSubscribed ? (
                 <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
@@ -367,9 +367,13 @@ export default function SettingsScreen() {
                 <ThemedText type="small" style={{ color: theme.warning, marginTop: 2 }}>
                   اضغط هنا لتجديد الاشتراك
                 </ThemedText>
-              ) : (
+              ) : subStatus.isTrialExceeded ? (
                 <ThemedText type="small" style={{ color: theme.warning, marginTop: 2 }}>
-                  اضغط هنا لتفعيل الاشتراك
+                  استخدمت {subStatus.operationCount} / {subStatus.trialLimit} قيد - اضغط للاشتراك
+                </ThemedText>
+              ) : (
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
+                  {subStatus.operationCount} / {subStatus.trialLimit} قيد مستخدم
                 </ThemedText>
               )}
             </View>
@@ -1078,6 +1082,9 @@ export default function SettingsScreen() {
         onClose={closeSubModal}
         onActivated={refreshSub}
         isExpired={subStatus.isExpired}
+        isTrialExceeded={subStatus.isTrialExceeded}
+        operationCount={subStatus.operationCount}
+        trialLimit={subStatus.trialLimit}
       />
 
       <ConfirmDialog

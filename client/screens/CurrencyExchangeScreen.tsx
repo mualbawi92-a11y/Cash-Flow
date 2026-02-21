@@ -456,7 +456,7 @@ export default function CurrencyExchangeScreen() {
       {renderAccountModal()}
 
     </KeyboardAwareScrollViewCompat>
-    <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} />
+    <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} isTrialExceeded={status.isTrialExceeded} isExpired={status.isExpired} operationCount={status.operationCount} trialLimit={status.trialLimit} />
     </GradientBackground>
   );
 }

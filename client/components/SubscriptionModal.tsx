@@ -12,9 +12,12 @@ interface SubscriptionModalProps {
   onClose: () => void;
   onActivated?: () => void;
   isExpired?: boolean;
+  isTrialExceeded?: boolean;
+  operationCount?: number;
+  trialLimit?: number;
 }
 
-export function SubscriptionModal({ visible, onClose, onActivated, isExpired }: SubscriptionModalProps) {
+export function SubscriptionModal({ visible, onClose, onActivated, isExpired, isTrialExceeded, operationCount, trialLimit }: SubscriptionModalProps) {
   const { theme } = useTheme();
   const subscriptionDays = getSubscriptionDays();
   const [activationCode, setActivationCode] = useState("");
@@ -64,12 +67,14 @@ export function SubscriptionModal({ visible, onClose, onActivated, isExpired }: 
           </View>
 
           <ThemedText type="h2" style={styles.title}>
-            {isExpired ? "انتهى الاشتراك" : "مطلوب اشتراك"}
+            {isExpired ? "انتهى الاشتراك" : isTrialExceeded ? "انتهت الفترة التجريبية" : "مطلوب اشتراك"}
           </ThemedText>
 
           <ThemedText style={[styles.message, { color: theme.textSecondary }]}>
             {isExpired
               ? "انتهت صلاحية اشتراكك. يرجى تجديد الاشتراك للاستمرار في استخدام التطبيق."
+              : isTrialExceeded
+              ? `لقد استخدمت ${operationCount || trialLimit} قيد من أصل ${trialLimit} قيد مجاني. للاستمرار في استخدام التطبيق، تحتاج إلى اشتراك.`
               : "للاستمرار في استخدام التطبيق، تحتاج إلى اشتراك سنوي."}
           </ThemedText>
 

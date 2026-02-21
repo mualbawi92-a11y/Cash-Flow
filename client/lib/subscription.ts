@@ -7,7 +7,9 @@ const SUBSCRIPTION_KEY = "app_subscription";
 const ACTIVATION_CODE_KEY = "app_activation_code";
 const ACTIVATION_DATE_KEY = "app_activation_date";
 const DEVICE_ID_KEY = "app_device_id";
+const OPERATION_COUNT_KEY = "app_operation_count";
 const SUBSCRIPTION_DAYS = 360;
+const FREE_TRIAL_LIMIT = 100;
 
 export const CONTACT_INFO = {
   phone: "07XXXXXXXXX",
@@ -20,6 +22,9 @@ export interface SubscriptionStatus {
   expiryDate?: string;
   isExpired: boolean;
   activationCode?: string;
+  operationCount: number;
+  trialLimit: number;
+  isTrialExceeded: boolean;
 }
 
 async function getDeviceId(): Promise<string> {
@@ -62,11 +67,24 @@ function getExpiryDate(activationDateStr: string): string {
   return expiryDate.toISOString();
 }
 
+export async function getOperationCount(): Promise<number> {
+  const count = await AsyncStorage.getItem(OPERATION_COUNT_KEY);
+  return count ? parseInt(count, 10) : 0;
+}
+
+export async function incrementOperationCount(): Promise<number> {
+  const current = await getOperationCount();
+  const newCount = current + 1;
+  await AsyncStorage.setItem(OPERATION_COUNT_KEY, newCount.toString());
+  return newCount;
+}
+
 export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
   try {
     const subscribed = await AsyncStorage.getItem(SUBSCRIPTION_KEY);
     const activationDate = await AsyncStorage.getItem(ACTIVATION_DATE_KEY);
     const code = await AsyncStorage.getItem(ACTIVATION_CODE_KEY);
+    const opCount = await getOperationCount();
 
     if (subscribed === "true" && activationDate) {
       const daysRemaining = calculateDaysRemaining(activationDate);
@@ -79,6 +97,9 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
           expiryDate,
           isExpired: true,
           activationCode: code || undefined,
+          operationCount: opCount,
+          trialLimit: FREE_TRIAL_LIMIT,
+          isTrialExceeded: false,
         };
       }
 
@@ -88,6 +109,9 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
         expiryDate,
         isExpired: false,
         activationCode: code || undefined,
+        operationCount: opCount,
+        trialLimit: FREE_TRIAL_LIMIT,
+        isTrialExceeded: false,
       };
     }
 
@@ -105,6 +129,9 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
           expiryDate: expiry,
           isExpired: true,
           activationCode: newCode || undefined,
+          operationCount: opCount,
+          trialLimit: FREE_TRIAL_LIMIT,
+          isTrialExceeded: false,
         };
       }
 
@@ -114,6 +141,9 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
         expiryDate: expiry,
         isExpired: false,
         activationCode: newCode || undefined,
+        operationCount: opCount,
+        trialLimit: FREE_TRIAL_LIMIT,
+        isTrialExceeded: false,
       };
     }
 
@@ -121,12 +151,18 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
       isSubscribed: false,
       daysRemaining: 0,
       isExpired: false,
+      operationCount: opCount,
+      trialLimit: FREE_TRIAL_LIMIT,
+      isTrialExceeded: opCount >= FREE_TRIAL_LIMIT,
     };
   } catch {
     return {
       isSubscribed: false,
       daysRemaining: 0,
       isExpired: false,
+      operationCount: 0,
+      trialLimit: FREE_TRIAL_LIMIT,
+      isTrialExceeded: false,
     };
   }
 }

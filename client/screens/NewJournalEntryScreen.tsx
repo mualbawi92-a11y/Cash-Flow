@@ -319,7 +319,7 @@ export default function NewJournalEntryScreen() {
       {renderAccountModal(fromAccountModalVisible, () => setFromAccountModalVisible(false), setFromAccount, fromAccount, "اختر الحساب المدين")}
       {renderAccountModal(toAccountModalVisible, () => setToAccountModalVisible(false), setToAccount, toAccount, "اختر الحساب الدائن")}
     </KeyboardAwareScrollViewCompat>
-    <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} />
+    <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} isTrialExceeded={status.isTrialExceeded} isExpired={status.isExpired} operationCount={status.operationCount} trialLimit={status.trialLimit} />
     </GradientBackground>
   );
 }
