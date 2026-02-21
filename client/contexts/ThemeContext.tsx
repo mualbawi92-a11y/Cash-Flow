@@ -11,7 +11,14 @@ type ThemeContextType = {
   setThemeName: (name: ThemeName) => void;
 };
 
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+const defaultThemeValue: ThemeContextType = {
+  themeName: "dark",
+  theme: Colors.dark,
+  isDark: true,
+  setThemeName: () => {},
+};
+
+const ThemeContext = createContext<ThemeContextType>(defaultThemeValue);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [themeName, setThemeNameState] = useState<ThemeName>("dark");
@@ -58,9 +65,5 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 }
 
 export function useThemeContext() {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error("useThemeContext must be used within ThemeProvider");
-  }
-  return context;
+  return useContext(ThemeContext);
 }
