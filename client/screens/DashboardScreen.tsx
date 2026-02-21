@@ -333,7 +333,7 @@ export default function DashboardScreen() {
       <FlatList
         style={styles.list}
         contentContainerStyle={{
-          paddingTop: insets.top + Spacing.xl,
+          paddingTop: insets.top + Spacing.md,
           paddingBottom: tabBarHeight + Spacing["3xl"],
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,
@@ -431,7 +431,8 @@ const styles = StyleSheet.create({
   balanceCardInner: {
     borderRadius: BorderRadius.xl,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.lg,
   },
   balanceShineOverlay: {
     position: "absolute",
@@ -509,8 +510,8 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   quickActionsContainer: {
-    marginBottom: Spacing.lg,
-    gap: Spacing.md,
+    marginBottom: Spacing.md,
+    gap: Spacing.sm,
   },
   quickActionsRow: {
     flexDirection: "row",
