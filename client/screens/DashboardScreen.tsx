@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Pressable, ScrollView, Modal } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Pressable, ScrollView, Modal, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -333,7 +333,7 @@ export default function DashboardScreen() {
       <FlatList
         style={styles.list}
         contentContainerStyle={{
-          paddingTop: insets.top + Spacing["3xl"],
+          paddingTop: Math.max(insets.top, Platform.OS === "web" ? 0 : 54) + Spacing.lg,
           paddingBottom: tabBarHeight + Spacing["3xl"],
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,
