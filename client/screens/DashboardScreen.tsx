@@ -211,8 +211,15 @@ export default function DashboardScreen() {
             {balanceVisible ? (
               <View style={styles.balanceNumbers}>
                 <ThemedText style={styles.balanceCurrencyCode}>{selectedCurrency}</ThemedText>
-                <ThemedText style={styles.balanceWhole}>{balanceParts.whole}</ThemedText>
-                <ThemedText style={styles.balanceDecimal}>{balanceParts.decimal}</ThemedText>
+                <ThemedText
+                  style={[styles.balanceWhole, { fontSize: balanceParts.whole.length > 12 ? 18 : balanceParts.whole.length > 9 ? 22 : balanceParts.whole.length > 6 ? 26 : 30 }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.5}
+                >{balanceParts.whole}</ThemedText>
+                <ThemedText
+                  style={[styles.balanceDecimal, { fontSize: balanceParts.whole.length > 12 ? 12 : balanceParts.whole.length > 9 ? 14 : 18 }]}
+                >{balanceParts.decimal}</ThemedText>
               </View>
             ) : (
               <View style={styles.balanceNumbers}>
