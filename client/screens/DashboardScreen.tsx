@@ -426,12 +426,12 @@ const styles = StyleSheet.create({
   balanceCard: {
     borderRadius: BorderRadius.xl,
     overflow: "hidden",
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
   balanceCardInner: {
     borderRadius: BorderRadius.xl,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.lg,
+    paddingVertical: Spacing.md,
   },
   balanceShineOverlay: {
     position: "absolute",
@@ -452,7 +452,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.sm,
   },
   balanceTitle: {
     color: "#FFFFFF",
