@@ -128,6 +128,7 @@ export default function NewCashTransactionScreen() {
         await updateAccountCurrencyBalance(selectedAccount.id, currency, -amountValue);
         if (cashBox) await updateAccountCurrencyBalance(cashBox.id, currency, amountValue);
       }
+      await recalculateAllBalances();
     }
     
     setLoading(false);

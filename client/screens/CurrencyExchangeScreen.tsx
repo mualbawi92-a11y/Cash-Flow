@@ -11,7 +11,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, getAccountTypeName, formatCurrency, getCurrencySymbol, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, getSystemAccount, recalculateAllBalances } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useTheme } from "@/hooks/useTheme";
@@ -188,6 +188,7 @@ export default function CurrencyExchangeScreen() {
       }
     }
 
+    await recalculateAllBalances();
     setLoading(false);
     navigation.goBack();
   };
