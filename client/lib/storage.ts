@@ -447,16 +447,16 @@ export async function recalculateAllBalances(): Promise<void> {
     const isCashTransaction = t.senderName && !t.accountId;
     
     if (t.type === "bank_deposit" && isCashTransaction) {
-      // إيداع بنكي نقدي: البنك مدين (استلم فلوس)، الصندوق دائن (طلعت فلوس)
+      // إيداع بنكي نقدي: البنك دائن (له)، الصندوق مدين (عليه)
       const cashBox = accounts.find(a => a.id === "sys_cash_box");
       const bankAcc = accounts.find(a => a.id === t.toAccountId);
       if (cashBox) {
         if (!cashBox.balances) cashBox.balances = {};
-        cashBox.balances[currency] = (cashBox.balances[currency] || 0) + t.amount;
+        cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
       }
       if (bankAcc) {
         if (!bankAcc.balances) bankAcc.balances = {};
-        bankAcc.balances[currency] = (bankAcc.balances[currency] || 0) - t.amount;
+        bankAcc.balances[currency] = (bankAcc.balances[currency] || 0) + t.amount;
       }
       continue;
     }

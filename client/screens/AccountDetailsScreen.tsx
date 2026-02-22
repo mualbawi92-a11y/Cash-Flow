@@ -348,12 +348,12 @@ export default function AccountDetailsScreen() {
             }
             if (t.toAccountName) description += ` (${t.toAccountName})`;
           } else if (isCashBoxView && isCashTx && t.type === "bank_deposit") {
-            // إيداع نقدي: الصندوق دائن (طلعت فلوس)
-            credit = t.amount;
+            // إيداع نقدي: الصندوق مدين (عليه)
+            debit = t.amount;
             description = `إيداع بنكي نقدي - ${t.toAccountName || t.bankName || ""}`;
           } else if (!isCashBoxView && isCashTx && t.type === "bank_deposit" && t.toAccountId === initialAccount.id) {
-            // إيداع نقدي: البنك مدين (استلم فلوس)
-            debit = t.amount;
+            // إيداع نقدي: البنك دائن (له)
+            credit = t.amount;
             description = `إيداع بنكي نقدي - ${t.senderName || ""}`;
           } else if (t.accountId === initialAccount.id) {
             debit = t.amount;

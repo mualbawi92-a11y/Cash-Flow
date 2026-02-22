@@ -224,12 +224,12 @@ export default function AccountsScreen() {
             }
           }
         } else if (isCashTx && t.type === "bank_deposit") {
-          // إيداع نقدي: البنك مدين، الصندوق دائن
+          // إيداع نقدي: البنك دائن (له)، الصندوق مدين (عليه)
           if (isCashBoxAccount) {
-            balances[currency] += t.amount;
+            balances[currency] -= t.amount;
           }
           if (t.toAccountId === accountId) {
-            balances[currency] -= t.amount;
+            balances[currency] += t.amount;
           }
         } else if (t.type === "receipt") {
           if (t.accountId === accountId) balances[currency] += t.amount;

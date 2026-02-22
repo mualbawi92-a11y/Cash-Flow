@@ -138,12 +138,12 @@ export default function NewBankDepositScreen() {
           notes: notes.trim() || undefined,
         });
 
-        // البنك مدين (استلم فلوس)، الصندوق دائن (طلعت فلوس)
-        await updateAccountCurrencyBalance(bankAccount.id, currency, -amountValue);
+        // البنك دائن (له)، الصندوق مدين (عليه)
+        await updateAccountCurrencyBalance(bankAccount.id, currency, amountValue);
         
         const cashBoxAccount = await getSystemAccount("cash_box");
         if (cashBoxAccount) {
-          await updateAccountCurrencyBalance(cashBoxAccount.id, currency, amountValue);
+          await updateAccountCurrencyBalance(cashBoxAccount.id, currency, -amountValue);
         }
 
         if (commissionType !== "none" && commAmount > 0) {
@@ -215,12 +215,12 @@ export default function NewBankDepositScreen() {
         };
 
         await saveTransaction(transaction);
-        // البنك مدين (استلم فلوس)، الصندوق دائن (طلعت فلوس)
-        await updateAccountCurrencyBalance(bankAccount.id, currency, -amountValue);
+        // البنك دائن (له)، الصندوق مدين (عليه)
+        await updateAccountCurrencyBalance(bankAccount.id, currency, amountValue);
         
         const cashBoxAccount = await getSystemAccount("cash_box");
         if (cashBoxAccount) {
-          await updateAccountCurrencyBalance(cashBoxAccount.id, currency, amountValue);
+          await updateAccountCurrencyBalance(cashBoxAccount.id, currency, -amountValue);
         }
 
         if (commissionType !== "none" && commAmount > 0) {
