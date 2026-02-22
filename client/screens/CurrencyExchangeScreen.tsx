@@ -156,14 +156,12 @@ export default function CurrencyExchangeScreen() {
         // حساب التداول: موجب دينار (لنا دينار)
         await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, iqdAmount);
       } else if (paymentMode === "cash" && cashBoxAccount && currencyTradingAccount) {
-        // الصندوق: سالب دولار (خرج دولار)
-        await updateAccountCurrencyBalance(cashBoxAccount.id, foreignCurrency, -foreignAmount);
-        // حساب التداول: سالب دولار (سلمنا دولار)
+        // بيع نقدي: التداول مدين بالعملة، الصندوق دائن (عكسه)
         await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, -foreignAmount);
-        // حساب التداول: موجب دينار
+        await updateAccountCurrencyBalance(cashBoxAccount.id, foreignCurrency, foreignAmount);
+        // التداول دائن بالدينار، الصندوق مدين (عكسه)
         await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, iqdAmount);
-        // الصندوق: موجب دينار (دخل دينار)
-        await updateAccountCurrencyBalance(cashBoxAccount.id, LOCAL_CURRENCY, iqdAmount);
+        await updateAccountCurrencyBalance(cashBoxAccount.id, LOCAL_CURRENCY, -iqdAmount);
       }
     } else {
       // شراء عملة = نحن نشتري من الزبون: نستلم دولار ونسلم دينار
@@ -177,14 +175,12 @@ export default function CurrencyExchangeScreen() {
         // حساب العميل: موجب دينار (استلم دينار - له)
         await updateAccountCurrencyBalance(clientAccount.id, LOCAL_CURRENCY, iqdAmount);
       } else if (paymentMode === "cash" && cashBoxAccount && currencyTradingAccount) {
-        // حساب التداول: موجب دولار (استلمنا دولار)
+        // شراء نقدي: التداول دائن بالعملة، الصندوق مدين (عكسه)
         await updateAccountCurrencyBalance(currencyTradingAccount.id, foreignCurrency, foreignAmount);
-        // الصندوق: موجب دولار (دخل دولار)
-        await updateAccountCurrencyBalance(cashBoxAccount.id, foreignCurrency, foreignAmount);
-        // الصندوق: سالب دينار (خرج دينار)
-        await updateAccountCurrencyBalance(cashBoxAccount.id, LOCAL_CURRENCY, -iqdAmount);
-        // حساب التداول: سالب دينار (سلمنا دينار)
+        await updateAccountCurrencyBalance(cashBoxAccount.id, foreignCurrency, -foreignAmount);
+        // التداول مدين بالدينار، الصندوق دائن (عكسه)
         await updateAccountCurrencyBalance(currencyTradingAccount.id, LOCAL_CURRENCY, -iqdAmount);
+        await updateAccountCurrencyBalance(cashBoxAccount.id, LOCAL_CURRENCY, iqdAmount);
       }
     }
 

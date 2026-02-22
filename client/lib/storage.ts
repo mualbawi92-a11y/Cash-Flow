@@ -388,29 +388,29 @@ export async function recalculateAllBalances(): Promise<void> {
       const isCash = t.notes?.includes("نقدي");
 
       if (isCash) {
-        // Cash mode - affects cash_box
+        // نقدي: الصندوق دائماً عكس حساب التداول
         const cashBox = accounts.find(a => a.id === "sys_cash_box");
         const trading = accounts.find(a => a.id === "sys_currency_trading");
         if (cashBox && trading) {
           if (isSell) {
-            // Sell: cash_box loses foreign, gains IQD
+            // بيع: التداول مدين بالعملة، دائن بالدينار → الصندوق عكسه
             if (!cashBox.balances) cashBox.balances = {};
             if (!trading.balances) trading.balances = {};
-            cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
             trading.balances[currency] = (trading.balances[currency] || 0) - t.amount;
+            cashBox.balances[currency] = (cashBox.balances[currency] || 0) + t.amount;
             if (t.toAmount) {
-              cashBox.balances["IQD"] = (cashBox.balances["IQD"] || 0) + t.toAmount;
               trading.balances["IQD"] = (trading.balances["IQD"] || 0) + t.toAmount;
+              cashBox.balances["IQD"] = (cashBox.balances["IQD"] || 0) - t.toAmount;
             }
           } else if (isBuy) {
-            // Buy: cash_box gains foreign, loses IQD
+            // شراء: التداول دائن بالعملة، مدين بالدينار → الصندوق عكسه
             if (!cashBox.balances) cashBox.balances = {};
             if (!trading.balances) trading.balances = {};
-            cashBox.balances[currency] = (cashBox.balances[currency] || 0) + t.amount;
             trading.balances[currency] = (trading.balances[currency] || 0) + t.amount;
+            cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
             if (t.toAmount) {
-              cashBox.balances["IQD"] = (cashBox.balances["IQD"] || 0) - t.toAmount;
               trading.balances["IQD"] = (trading.balances["IQD"] || 0) - t.toAmount;
+              cashBox.balances["IQD"] = (cashBox.balances["IQD"] || 0) + t.toAmount;
             }
           }
         }
@@ -447,12 +447,18 @@ export async function recalculateAllBalances(): Promise<void> {
     const isCashTransaction = t.senderName && !t.accountId;
     
     if (t.type === "bank_deposit" && isCashTransaction) {
-      // Cash bank deposit: subtract from cash_box
+      // إيداع بنكي نقدي: البنك مدين (استلم فلوس)، الصندوق دائن (طلعت فلوس)
       const cashBox = accounts.find(a => a.id === "sys_cash_box");
+      const bankAcc = accounts.find(a => a.id === t.toAccountId);
       if (cashBox) {
         if (!cashBox.balances) cashBox.balances = {};
-        cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
+        cashBox.balances[currency] = (cashBox.balances[currency] || 0) + t.amount;
       }
+      if (bankAcc) {
+        if (!bankAcc.balances) bankAcc.balances = {};
+        bankAcc.balances[currency] = (bankAcc.balances[currency] || 0) - t.amount;
+      }
+      continue;
     }
 
     if ((t.type === "transfer" || t.type === "outgoing_transfer") && isCashTransaction) {

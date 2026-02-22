@@ -102,10 +102,12 @@ export default function AccountDetailsScreen() {
           
           if (isCashBoxExchange) {
             if (isSell) {
-              debit = t.amount;
+              // بيع: التداول مدين بالعملة → الصندوق دائن بالعملة
+              credit = t.amount;
               description = `صرف عملات نقدي - بيع ${t.currency}`;
             } else if (isBuy) {
-              credit = t.amount;
+              // شراء: التداول دائن بالعملة → الصندوق مدين بالعملة
+              debit = t.amount;
               description = `صرف عملات نقدي - شراء ${t.currency}`;
             }
             
@@ -134,10 +136,12 @@ export default function AccountDetailsScreen() {
               let iqd_description = "";
               
               if (isSell) {
-                iqd_credit = t.toAmount;
+                // بيع: التداول دائن بالدينار → الصندوق مدين بالدينار
+                iqd_debit = t.toAmount;
                 iqd_description = `صرف عملات نقدي - مقابل بيع ${t.currency} (${t.toCurrency})`;
               } else if (isBuy) {
-                iqd_debit = t.toAmount;
+                // شراء: التداول مدين بالدينار → الصندوق دائن بالدينار
+                iqd_credit = t.toAmount;
                 iqd_description = `صرف عملات نقدي - مقابل شراء ${t.currency} (${t.toCurrency})`;
               }
               
@@ -344,8 +348,13 @@ export default function AccountDetailsScreen() {
             }
             if (t.toAccountName) description += ` (${t.toAccountName})`;
           } else if (isCashBoxView && isCashTx && t.type === "bank_deposit") {
+            // إيداع نقدي: الصندوق دائن (طلعت فلوس)
             credit = t.amount;
             description = `إيداع بنكي نقدي - ${t.toAccountName || t.bankName || ""}`;
+          } else if (!isCashBoxView && isCashTx && t.type === "bank_deposit" && t.toAccountId === initialAccount.id) {
+            // إيداع نقدي: البنك مدين (استلم فلوس)
+            debit = t.amount;
+            description = `إيداع بنكي نقدي - ${t.senderName || ""}`;
           } else if (t.accountId === initialAccount.id) {
             debit = t.amount;
             if (t.toAccountName) description += ` → ${t.toAccountName}`;

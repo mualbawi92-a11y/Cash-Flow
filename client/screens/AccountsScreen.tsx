@@ -139,18 +139,23 @@ export default function AccountsScreen() {
         const isCashBoxExchange = accountId === "sys_cash_box" && isCashExchange;
         
         if (isCashBoxExchange) {
+          // الصندوق دائماً عكس التداول
           if (!balances[t.currency]) balances[t.currency] = 0;
           if (isSell) {
-            balances[t.currency] -= t.amount;
-          } else if (isBuy) {
+            // بيع: التداول مدين بالعملة → الصندوق دائن
             balances[t.currency] += t.amount;
+          } else if (isBuy) {
+            // شراء: التداول دائن بالعملة → الصندوق مدين
+            balances[t.currency] -= t.amount;
           }
           if (t.toAmount && t.toCurrency) {
             if (!balances[t.toCurrency]) balances[t.toCurrency] = 0;
             if (isSell) {
-              balances[t.toCurrency] += t.toAmount;
-            } else if (isBuy) {
+              // بيع: التداول دائن بالدينار → الصندوق مدين
               balances[t.toCurrency] -= t.toAmount;
+            } else if (isBuy) {
+              // شراء: التداول مدين بالدينار → الصندوق دائن
+              balances[t.toCurrency] += t.toAmount;
             }
           }
         } else if (isClientAccount) {
@@ -218,8 +223,14 @@ export default function AccountsScreen() {
               balances[currency] += t.amount;
             }
           }
-        } else if (isCashBoxAccount && isCashTx && t.type === "bank_deposit") {
-          balances[currency] += t.amount;
+        } else if (isCashTx && t.type === "bank_deposit") {
+          // إيداع نقدي: البنك مدين، الصندوق دائن
+          if (isCashBoxAccount) {
+            balances[currency] += t.amount;
+          }
+          if (t.toAccountId === accountId) {
+            balances[currency] -= t.amount;
+          }
         } else if (t.type === "receipt") {
           if (t.accountId === accountId) balances[currency] += t.amount;
           else if (t.toAccountId === accountId) balances[currency] -= t.amount;
