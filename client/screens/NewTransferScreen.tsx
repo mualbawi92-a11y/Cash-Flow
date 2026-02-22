@@ -178,7 +178,6 @@ export default function NewTransferScreen() {
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";
-          const sysCashBox = await getSystemAccount("cash_box");
           const description = isIncoming
             ? `عمولة حوالة واردة نقدي - ${senderName} → ${beneficiaryName}`
             : `عمولة حوالة صادرة نقدي - ${senderName} → ${beneficiaryName}`;
@@ -189,8 +188,8 @@ export default function NewTransferScreen() {
             commAmount,
             currency,
             description,
-            sysCashBox?.id || "sys_cash_box",
-            sysCashBox?.name || "الصندوق"
+            creditAccount!.id,
+            creditAccount!.name
           );
         }
       } else {
@@ -267,7 +266,6 @@ export default function NewTransferScreen() {
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";
-          const sysCashBox = await getSystemAccount("cash_box");
           const description = isIncoming
             ? `عمولة حوالة واردة نقدي - ${senderName} → ${beneficiaryName}`
             : `عمولة حوالة صادرة نقدي - ${senderName} → ${beneficiaryName}`;
@@ -278,8 +276,8 @@ export default function NewTransferScreen() {
             commAmount,
             currency,
             description,
-            sysCashBox?.id || "sys_cash_box",
-            sysCashBox?.name || "الصندوق"
+            creditAccount!.id,
+            creditAccount!.name
           );
         }
       } else {
