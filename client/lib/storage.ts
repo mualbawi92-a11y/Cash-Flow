@@ -324,14 +324,16 @@ export async function createCommissionFromTransaction(
   await saveCommission(commission);
 
   if (commissionAccount) {
-    await updateAccountBalance(commissionAccount.id, amount);
+    await updateAccountCurrencyBalance(commissionAccount.id, currency, amount);
   }
 
   if (clientAccountId) {
     if (commissionType === "earned") {
-      await updateAccountBalance(clientAccountId, -amount);
+      // عمولة محصلة: العميل/الصندوق مدين (عليه)
+      await updateAccountCurrencyBalance(clientAccountId, currency, -amount);
     } else {
-      await updateAccountBalance(clientAccountId, amount);
+      // عمولة مدفوعة: العميل/الصندوق دائن (له)
+      await updateAccountCurrencyBalance(clientAccountId, currency, amount);
     }
   }
 }
@@ -341,15 +343,18 @@ export async function reverseCommission(transactionId: string): Promise<void> {
   const commission = commissions.find((c) => c.transactionId === transactionId);
 
   if (commission) {
+    const currency = commission.currency || "USD";
     if (commission.commissionAccountId) {
-      await updateAccountBalance(commission.commissionAccountId, -commission.amount);
+      await updateAccountCurrencyBalance(commission.commissionAccountId, currency, -commission.amount);
     }
 
     if (commission.accountId) {
       if (commission.type === "earned") {
-        await updateAccountBalance(commission.accountId, commission.amount);
+        // عكس العمولة المحصلة: كان مدين → نرجعه دائن
+        await updateAccountCurrencyBalance(commission.accountId, currency, commission.amount);
       } else {
-        await updateAccountBalance(commission.accountId, -commission.amount);
+        // عكس العمولة المدفوعة: كان دائن → نرجعه مدين
+        await updateAccountCurrencyBalance(commission.accountId, currency, -commission.amount);
       }
     }
 
@@ -559,19 +564,7 @@ export async function recalculateAllBalances(): Promise<void> {
     const currency = c.currency || "USD";
 
     if (c.type === "earned") {
-      // Earned commission: client pays us
-      const clientAcc = accounts.find(a => a.id === c.accountId);
-      const commAcc = accounts.find(a => a.id === c.commissionAccountId);
-      if (clientAcc) {
-        if (!clientAcc.balances) clientAcc.balances = {};
-        clientAcc.balances[currency] = (clientAcc.balances[currency] || 0) + c.amount; // Client owes more
-      }
-      if (commAcc) {
-        if (!commAcc.balances) commAcc.balances = {};
-        commAcc.balances[currency] = (commAcc.balances[currency] || 0) + c.amount; // Commission income
-      }
-    } else if (c.type === "paid") {
-      // Paid commission: we pay someone
+      // عمولة محصلة: العميل/الصندوق يدفع لنا → مدين (عليه)
       const clientAcc = accounts.find(a => a.id === c.accountId);
       const commAcc = accounts.find(a => a.id === c.commissionAccountId);
       if (clientAcc) {
@@ -580,7 +573,19 @@ export async function recalculateAllBalances(): Promise<void> {
       }
       if (commAcc) {
         if (!commAcc.balances) commAcc.balances = {};
-        commAcc.balances[currency] = (commAcc.balances[currency] || 0) - c.amount;
+        commAcc.balances[currency] = (commAcc.balances[currency] || 0) + c.amount;
+      }
+    } else if (c.type === "paid") {
+      // عمولة مدفوعة: ندفع للعميل → دائن (له)
+      const clientAcc = accounts.find(a => a.id === c.accountId);
+      const commAcc = accounts.find(a => a.id === c.commissionAccountId);
+      if (clientAcc) {
+        if (!clientAcc.balances) clientAcc.balances = {};
+        clientAcc.balances[currency] = (clientAcc.balances[currency] || 0) + c.amount;
+      }
+      if (commAcc) {
+        if (!commAcc.balances) commAcc.balances = {};
+        commAcc.balances[currency] = (commAcc.balances[currency] || 0) + c.amount;
       }
     }
   }
