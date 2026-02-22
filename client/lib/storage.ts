@@ -447,16 +447,15 @@ export async function recalculateAllBalances(): Promise<void> {
     }
 
     if ((t.type === "transfer" || t.type === "outgoing_transfer") && isCashTransaction) {
-      // Cash transfer
       const cashBox = accounts.find(a => a.id === "cash_box");
       if (cashBox) {
         if (!cashBox.balances) cashBox.balances = {};
         if (t.type === "transfer") {
-          // Incoming cash: add to cash_box
-          cashBox.balances[currency] = (cashBox.balances[currency] || 0) + t.amount;
-        } else {
-          // Outgoing cash: subtract from cash_box
+          // حوالة واردة نقدي: استلمنا نقد → الصندوق يصير أكثر سالب
           cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
+        } else {
+          // حوالة صادرة نقدي: دفعنا نقد → الصندوق يصير أقل سالب
+          cashBox.balances[currency] = (cashBox.balances[currency] || 0) + t.amount;
         }
       }
     }
