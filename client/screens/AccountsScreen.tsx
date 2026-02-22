@@ -134,9 +134,26 @@ export default function AccountsScreen() {
         const isSell = t.notes?.includes("بيع");
         const isBuy = t.notes?.includes("شراء");
         const isClientAccount = t.accountId === accountId;
-        const isTradingAccount = t.toAccountId === accountId;
+        const isTradingAccount = t.toAccountId === accountId || accountId === "sys_currency_trading";
+        const isCashExchange = t.notes?.includes("نقدي");
+        const isCashBoxExchange = accountId === "sys_cash_box" && isCashExchange;
         
-        if (isClientAccount) {
+        if (isCashBoxExchange) {
+          if (!balances[t.currency]) balances[t.currency] = 0;
+          if (isSell) {
+            balances[t.currency] -= t.amount;
+          } else if (isBuy) {
+            balances[t.currency] += t.amount;
+          }
+          if (t.toAmount && t.toCurrency) {
+            if (!balances[t.toCurrency]) balances[t.toCurrency] = 0;
+            if (isSell) {
+              balances[t.toCurrency] += t.toAmount;
+            } else if (isBuy) {
+              balances[t.toCurrency] -= t.toAmount;
+            }
+          }
+        } else if (isClientAccount) {
           if (!balances[t.currency]) balances[t.currency] = 0;
           if (isSell) {
             balances[t.currency] += t.amount;
@@ -179,7 +196,18 @@ export default function AccountsScreen() {
         const currency = t.currency || "USD";
         if (!balances[currency]) balances[currency] = 0;
         
-        if (t.type === "receipt") {
+        const isCashTx = t.senderName && !t.accountId;
+        const isCashBoxAccount = accountId === "sys_cash_box";
+        
+        if (isCashBoxAccount && isCashTx && (t.type === "transfer" || t.type === "outgoing_transfer")) {
+          if (t.type === "transfer") {
+            balances[currency] -= t.amount;
+          } else {
+            balances[currency] += t.amount;
+          }
+        } else if (isCashBoxAccount && isCashTx && t.type === "bank_deposit") {
+          balances[currency] += t.amount;
+        } else if (t.type === "receipt") {
           if (t.accountId === accountId) balances[currency] += t.amount;
           else if (t.toAccountId === accountId) balances[currency] -= t.amount;
         } else if (t.type === "payment") {
