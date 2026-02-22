@@ -334,10 +334,12 @@ export default function AccountDetailsScreen() {
 
           if (isCashBoxView && isCashTx && (t.type === "transfer" || t.type === "outgoing_transfer")) {
             if (t.type === "transfer") {
-              debit = t.amount;
+              // واردة: ندفع من الصندوق → دائن
+              credit = t.amount;
               description = `حوالة واردة نقدي - ${t.senderName} → ${t.beneficiaryName || ""}`;
             } else {
-              credit = t.amount;
+              // صادرة: نستلم نقد بالصندوق → مدين
+              debit = t.amount;
               description = `حوالة صادرة نقدي - ${t.senderName} → ${t.beneficiaryName || ""}`;
             }
             if (t.toAccountName) description += ` (${t.toAccountName})`;
@@ -349,9 +351,21 @@ export default function AccountDetailsScreen() {
             if (t.toAccountName) description += ` → ${t.toAccountName}`;
             if (t.beneficiaryName) description += ` (${t.beneficiaryName})`;
           } else if (t.toAccountId === initialAccount.id) {
-            credit = t.amount;
-            if (t.accountName) description += ` ← ${t.accountName}`;
-            else if (t.senderName) description += ` ← ${t.senderName}`;
+            if (isCashTx && (t.type === "transfer" || t.type === "outgoing_transfer")) {
+              if (t.type === "transfer") {
+                // واردة: المسؤول استلم نقد ليسلم → مدين
+                debit = t.amount;
+                description = `حوالة واردة نقدي - ${t.senderName} → ${t.beneficiaryName || ""}`;
+              } else {
+                // صادرة: المسؤول عليه تسليم → دائن
+                credit = t.amount;
+                description = `حوالة صادرة نقدي - ${t.senderName} → ${t.beneficiaryName || ""}`;
+              }
+            } else {
+              credit = t.amount;
+              if (t.accountName) description += ` ← ${t.accountName}`;
+              else if (t.senderName) description += ` ← ${t.senderName}`;
+            }
           }
         }
 

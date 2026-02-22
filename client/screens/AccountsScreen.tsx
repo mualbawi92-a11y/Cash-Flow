@@ -199,11 +199,24 @@ export default function AccountsScreen() {
         const isCashTx = t.senderName && !t.accountId;
         const isCashBoxAccount = accountId === "sys_cash_box";
         
-        if (isCashBoxAccount && isCashTx && (t.type === "transfer" || t.type === "outgoing_transfer")) {
-          if (t.type === "transfer") {
-            balances[currency] -= t.amount;
-          } else {
-            balances[currency] += t.amount;
+        if (isCashTx && (t.type === "transfer" || t.type === "outgoing_transfer")) {
+          if (isCashBoxAccount) {
+            if (t.type === "transfer") {
+              // واردة: ندفع من الصندوق → دائن (أقل سالب)
+              balances[currency] += t.amount;
+            } else {
+              // صادرة: نستلم نقد → مدين (أكثر سالب)
+              balances[currency] -= t.amount;
+            }
+          }
+          if (t.toAccountId === accountId) {
+            if (t.type === "transfer") {
+              // واردة: المسؤول استلم ليسلم → مدين
+              balances[currency] -= t.amount;
+            } else {
+              // صادرة: المسؤول عليه تسليم → دائن
+              balances[currency] += t.amount;
+            }
           }
         } else if (isCashBoxAccount && isCashTx && t.type === "bank_deposit") {
           balances[currency] += t.amount;

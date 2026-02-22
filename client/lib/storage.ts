@@ -460,13 +460,27 @@ export async function recalculateAllBalances(): Promise<void> {
       if (cashBox) {
         if (!cashBox.balances) cashBox.balances = {};
         if (t.type === "transfer") {
-          // حوالة واردة نقدي: استلمنا نقد → الصندوق يصير أكثر سالب
-          cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
-        } else {
-          // حوالة صادرة نقدي: دفعنا نقد → الصندوق يصير أقل سالب
+          // حوالة واردة نقدي: ندفع للمستفيد من الصندوق → دائن (أقل سالب)
           cashBox.balances[currency] = (cashBox.balances[currency] || 0) + t.amount;
+        } else {
+          // حوالة صادرة نقدي: نستلم نقد من الزبون → مدين (أكثر سالب)
+          cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
         }
       }
+
+      // تحديث رصيد المسؤول عن التسليم
+      const deliveryAcc = accounts.find(a => a.id === t.toAccountId);
+      if (deliveryAcc) {
+        if (!deliveryAcc.balances) deliveryAcc.balances = {};
+        if (t.type === "transfer") {
+          // واردة: المسؤول استلم نقد منا ليسلم → مدين
+          deliveryAcc.balances[currency] = (deliveryAcc.balances[currency] || 0) - t.amount;
+        } else {
+          // صادرة: المسؤول عليه تسليم → دائن
+          deliveryAcc.balances[currency] = (deliveryAcc.balances[currency] || 0) + t.amount;
+        }
+      }
+      continue;
     }
 
     if (t.type === "receipt") {

@@ -168,11 +168,11 @@ export default function NewTransferScreen() {
         const cashBoxAccount = await getSystemAccount("cash_box");
         if (cashBoxAccount) {
           if (isIncoming) {
-            // حوالة واردة نقدي: استلمنا نقد → الصندوق يصير أكثر سالب
-            await updateAccountCurrencyBalance(cashBoxAccount.id, currency, -amountValue);
-          } else {
-            // حوالة صادرة نقدي: دفعنا نقد → الصندوق يصير أقل سالب
+            // حوالة واردة نقدي: ندفع للمستفيد → الصندوق دائن (أقل سالب)
             await updateAccountCurrencyBalance(cashBoxAccount.id, currency, amountValue);
+          } else {
+            // حوالة صادرة نقدي: نستلم نقد → الصندوق مدين (أكثر سالب)
+            await updateAccountCurrencyBalance(cashBoxAccount.id, currency, -amountValue);
           }
         }
 
@@ -257,11 +257,11 @@ export default function NewTransferScreen() {
         const cashBoxAccount = await getSystemAccount("cash_box");
         if (cashBoxAccount) {
           if (isIncoming) {
-            // حوالة واردة نقدي: استلمنا نقد → الصندوق يصير أكثر سالب
-            await updateAccountCurrencyBalance(cashBoxAccount.id, currency, -amountValue);
-          } else {
-            // حوالة صادرة نقدي: دفعنا نقد → الصندوق يصير أقل سالب
+            // حوالة واردة نقدي: ندفع للمستفيد → الصندوق دائن (أقل سالب)
             await updateAccountCurrencyBalance(cashBoxAccount.id, currency, amountValue);
+          } else {
+            // حوالة صادرة نقدي: نستلم نقد → الصندوق مدين (أكثر سالب)
+            await updateAccountCurrencyBalance(cashBoxAccount.id, currency, -amountValue);
           }
         }
 
