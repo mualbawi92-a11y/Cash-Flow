@@ -119,8 +119,17 @@ export async function cancelTransaction(id: string): Promise<void> {
 export async function getTransactionsForAccount(accountId: string): Promise<Transaction[]> {
   const transactions = await getTransactions();
   return transactions.filter(
-    (t) => t.accountId === accountId || t.toAccountId === accountId ||
-      (t.type === "accounting_entry" && t.journalLines?.some(l => l.accountId === accountId))
+    (t) => {
+      if (t.accountId === accountId || t.toAccountId === accountId) return true;
+      if (t.type === "accounting_entry" && t.journalLines?.some(l => l.accountId === accountId)) return true;
+      if (accountId === "sys_cash_box") {
+        const isCashTransaction = t.senderName && !t.accountId;
+        if (isCashTransaction && (t.type === "transfer" || t.type === "outgoing_transfer" || t.type === "bank_deposit")) return true;
+        if (t.type === "currency_exchange" && t.notes?.includes("نقدي")) return true;
+      }
+      if (accountId === "sys_currency_trading" && t.type === "currency_exchange") return true;
+      return false;
+    }
   );
 }
 
@@ -185,11 +194,11 @@ export async function saveAccount(account: Account): Promise<void> {
 }
 
 export async function getAccountCurrenciesWithTransactions(accountId: string): Promise<string[]> {
-  const transactions = await getTransactions();
+  const accountTransactions = await getTransactionsForAccount(accountId);
   const currencies = new Set<string>();
   
-  transactions.forEach((t) => {
-    if ((t.accountId === accountId || t.toAccountId === accountId) && t.status !== "cancelled") {
+  accountTransactions.forEach((t) => {
+    if (t.status !== "cancelled") {
       currencies.add(t.currency);
     }
   });
@@ -380,8 +389,8 @@ export async function recalculateAllBalances(): Promise<void> {
 
       if (isCash) {
         // Cash mode - affects cash_box
-        const cashBox = accounts.find(a => a.id === "cash_box");
-        const trading = accounts.find(a => a.id === "currency_trading");
+        const cashBox = accounts.find(a => a.id === "sys_cash_box");
+        const trading = accounts.find(a => a.id === "sys_currency_trading");
         if (cashBox && trading) {
           if (isSell) {
             // Sell: cash_box loses foreign, gains IQD
@@ -408,7 +417,7 @@ export async function recalculateAllBalances(): Promise<void> {
       } else {
         // Deferred mode - affects client account
         const clientAcc = accounts.find(a => a.id === t.accountId);
-        const trading = accounts.find(a => a.id === "currency_trading");
+        const trading = accounts.find(a => a.id === "sys_currency_trading");
         if (clientAcc && trading) {
           if (!clientAcc.balances) clientAcc.balances = {};
           if (!trading.balances) trading.balances = {};
@@ -439,7 +448,7 @@ export async function recalculateAllBalances(): Promise<void> {
     
     if (t.type === "bank_deposit" && isCashTransaction) {
       // Cash bank deposit: subtract from cash_box
-      const cashBox = accounts.find(a => a.id === "cash_box");
+      const cashBox = accounts.find(a => a.id === "sys_cash_box");
       if (cashBox) {
         if (!cashBox.balances) cashBox.balances = {};
         cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
@@ -447,7 +456,7 @@ export async function recalculateAllBalances(): Promise<void> {
     }
 
     if ((t.type === "transfer" || t.type === "outgoing_transfer") && isCashTransaction) {
-      const cashBox = accounts.find(a => a.id === "cash_box");
+      const cashBox = accounts.find(a => a.id === "sys_cash_box");
       if (cashBox) {
         if (!cashBox.balances) cashBox.balances = {};
         if (t.type === "transfer") {
