@@ -148,7 +148,7 @@ export default function NewBankDepositScreen() {
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";
-          const cashBox = cashAccounts.length > 0 ? cashAccounts[0] : null;
+          const sysCashBox = await getSystemAccount("cash_box");
           const description = `عمولة إيداع بنكي نقدي - ${senderName} → ${bankAccount.name}`;
 
           await createCommissionFromTransaction(
@@ -157,8 +157,8 @@ export default function NewBankDepositScreen() {
             commAmount,
             currency,
             description,
-            cashBox?.id || "cash",
-            cashBox?.name || "الصندوق"
+            sysCashBox?.id || "sys_cash_box",
+            sysCashBox?.name || "الصندوق"
           );
         }
       } else {
@@ -225,7 +225,7 @@ export default function NewBankDepositScreen() {
 
         if (commissionType !== "none" && commAmount > 0) {
           const commType = commissionType === "earned" ? "earned" : "paid";
-          const cashBox = cashAccounts.length > 0 ? cashAccounts[0] : null;
+          const sysCashBox = await getSystemAccount("cash_box");
           const description = `عمولة إيداع بنكي نقدي - ${senderName} → ${bankAccount.name}`;
 
           await createCommissionFromTransaction(
@@ -234,8 +234,8 @@ export default function NewBankDepositScreen() {
             commAmount,
             currency,
             description,
-            cashBox?.id || "cash",
-            cashBox?.name || "الصندوق"
+            sysCashBox?.id || "sys_cash_box",
+            sysCashBox?.name || "الصندوق"
           );
         }
       } else {
