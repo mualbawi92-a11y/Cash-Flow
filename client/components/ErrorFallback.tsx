@@ -33,6 +33,12 @@ export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
           يرجى إعادة تشغيل التطبيق للمتابعة
         </Text>
 
+        <View style={styles.errorBox}>
+          <Text style={styles.errorText} selectable>
+            {error.message}
+          </Text>
+        </View>
+
         <Pressable
           onPress={handleRestart}
           style={({ pressed }) => [
@@ -78,6 +84,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: "rgba(255,255,255,0.7)",
     lineHeight: 24,
+  },
+  errorBox: {
+    backgroundColor: "rgba(255,255,255,0.08)",
+    borderRadius: 8,
+    padding: 12,
+    width: "100%",
+    marginTop: 8,
+  },
+  errorText: {
+    color: "rgba(255,255,255,0.5)",
+    fontSize: 12,
+    textAlign: "left",
+    lineHeight: 18,
   },
   button: {
     paddingVertical: 16,
