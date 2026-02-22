@@ -95,10 +95,74 @@ export default function AccountDetailsScreen() {
           const cancelled = t.status === "cancelled";
           const isSell = t.notes?.includes("بيع");
           const isBuy = t.notes?.includes("شراء");
+          const isCashExchange = t.notes?.includes("نقدي");
           const isClientAccount = t.accountId === initialAccount.id;
-          const isTradingAccount = t.toAccountId === initialAccount.id;
+          const isTradingAccount = t.toAccountId === initialAccount.id || initialAccount.id === "sys_currency_trading";
+          const isCashBoxExchange = initialAccount.id === "sys_cash_box" && isCashExchange;
           
-          if (isClientAccount) {
+          if (isCashBoxExchange) {
+            if (isSell) {
+              debit = t.amount;
+              description = `صرف عملات نقدي - بيع ${t.currency}`;
+            } else if (isBuy) {
+              credit = t.amount;
+              description = `صرف عملات نقدي - شراء ${t.currency}`;
+            }
+            
+            if (!cancelled) {
+              runningBalance = runningBalance - debit + credit;
+            }
+            
+            results.push({
+              id: t.id + "-foreign",
+              date: new Date(t.createdAt).toLocaleDateString("en-GB", {
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+              }),
+              description: cancelled ? `${description} (ملغية)` : description,
+              debit,
+              credit,
+              balance: runningBalance,
+              transaction: { ...t, currency: t.currency },
+              isCancelled: cancelled,
+            });
+            
+            if (t.toAmount && t.toAmount > 0) {
+              let iqd_debit = 0;
+              let iqd_credit = 0;
+              let iqd_description = "";
+              
+              if (isSell) {
+                iqd_credit = t.toAmount;
+                iqd_description = `صرف عملات نقدي - مقابل بيع ${t.currency} (${t.toCurrency})`;
+              } else if (isBuy) {
+                iqd_debit = t.toAmount;
+                iqd_description = `صرف عملات نقدي - مقابل شراء ${t.currency} (${t.toCurrency})`;
+              }
+              
+              if (!cancelled) {
+                runningBalance = runningBalance - iqd_debit + iqd_credit;
+              }
+              
+              results.push({
+                id: t.id + "-iqd",
+                date: new Date(t.createdAt).toLocaleDateString("en-GB", {
+                  year: "numeric",
+                  month: "2-digit",
+                  day: "2-digit",
+                }),
+                description: cancelled ? `${iqd_description} (ملغية)` : iqd_description,
+                debit: iqd_debit,
+                credit: iqd_credit,
+                balance: runningBalance,
+                transaction: { ...t, currency: t.toCurrency || "IQD", amount: t.toAmount },
+                isCancelled: cancelled,
+              });
+            }
+            
+            return results;
+          } else if (isClientAccount) {
             if (isSell) {
               credit = t.amount;
               description = `صرف عملات - بيع ${t.currency}`;
@@ -265,7 +329,22 @@ export default function AccountDetailsScreen() {
             if (t.accountName) description += ` ← ${t.accountName || "الصندوق"}`;
           }
         } else {
-          if (t.accountId === initialAccount.id) {
+          const isCashTx = t.senderName && !t.accountId;
+          const isCashBoxView = initialAccount.id === "sys_cash_box";
+
+          if (isCashBoxView && isCashTx && (t.type === "transfer" || t.type === "outgoing_transfer")) {
+            if (t.type === "transfer") {
+              debit = t.amount;
+              description = `حوالة واردة نقدي - ${t.senderName} → ${t.beneficiaryName || ""}`;
+            } else {
+              credit = t.amount;
+              description = `حوالة صادرة نقدي - ${t.senderName} → ${t.beneficiaryName || ""}`;
+            }
+            if (t.toAccountName) description += ` (${t.toAccountName})`;
+          } else if (isCashBoxView && isCashTx && t.type === "bank_deposit") {
+            credit = t.amount;
+            description = `إيداع بنكي نقدي - ${t.toAccountName || t.bankName || ""}`;
+          } else if (t.accountId === initialAccount.id) {
             debit = t.amount;
             if (t.toAccountName) description += ` → ${t.toAccountName}`;
             if (t.beneficiaryName) description += ` (${t.beneficiaryName})`;
