@@ -81,84 +81,20 @@ export async function incrementOperationCount(): Promise<number> {
 
 export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
   try {
-    const subscribed = await AsyncStorage.getItem(SUBSCRIPTION_KEY);
-    const activationDate = await AsyncStorage.getItem(ACTIVATION_DATE_KEY);
-    const code = await AsyncStorage.getItem(ACTIVATION_CODE_KEY);
     const opCount = await getOperationCount();
 
-    if (subscribed === "true" && activationDate) {
-      const daysRemaining = calculateDaysRemaining(activationDate);
-      const expiryDate = getExpiryDate(activationDate);
-
-      if (daysRemaining <= 0) {
-        return {
-          isSubscribed: false,
-          daysRemaining: 0,
-          expiryDate,
-          isExpired: true,
-          activationCode: code || undefined,
-          operationCount: opCount,
-          trialLimit: FREE_TRIAL_LIMIT,
-          isTrialExceeded: false,
-        };
-      }
-
-      return {
-        isSubscribed: true,
-        daysRemaining,
-        expiryDate,
-        isExpired: false,
-        activationCode: code || undefined,
-        operationCount: opCount,
-        trialLimit: FREE_TRIAL_LIMIT,
-        isTrialExceeded: false,
-      };
-    }
-
-    const serverActivated = await checkServerActivation();
-    if (serverActivated) {
-      const newActivationDate = await AsyncStorage.getItem(ACTIVATION_DATE_KEY);
-      const newCode = await AsyncStorage.getItem(ACTIVATION_CODE_KEY);
-      const days = newActivationDate ? calculateDaysRemaining(newActivationDate) : SUBSCRIPTION_DAYS;
-      const expiry = newActivationDate ? getExpiryDate(newActivationDate) : undefined;
-
-      if (days <= 0) {
-        return {
-          isSubscribed: false,
-          daysRemaining: 0,
-          expiryDate: expiry,
-          isExpired: true,
-          activationCode: newCode || undefined,
-          operationCount: opCount,
-          trialLimit: FREE_TRIAL_LIMIT,
-          isTrialExceeded: false,
-        };
-      }
-
-      return {
-        isSubscribed: true,
-        daysRemaining: days,
-        expiryDate: expiry,
-        isExpired: false,
-        activationCode: newCode || undefined,
-        operationCount: opCount,
-        trialLimit: FREE_TRIAL_LIMIT,
-        isTrialExceeded: false,
-      };
-    }
-
     return {
-      isSubscribed: false,
-      daysRemaining: 0,
+      isSubscribed: true,
+      daysRemaining: 9999,
       isExpired: false,
       operationCount: opCount,
       trialLimit: FREE_TRIAL_LIMIT,
-      isTrialExceeded: opCount >= FREE_TRIAL_LIMIT,
+      isTrialExceeded: false,
     };
   } catch {
     return {
-      isSubscribed: false,
-      daysRemaining: 0,
+      isSubscribed: true,
+      daysRemaining: 9999,
       isExpired: false,
       operationCount: 0,
       trialLimit: FREE_TRIAL_LIMIT,
