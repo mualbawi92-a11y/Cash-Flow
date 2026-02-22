@@ -11,7 +11,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, updateAccountCurrencyBalance, getSystemAccount } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, updateAccountCurrencyBalance, getSystemAccount, recalculateAllBalances } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useTheme } from "@/hooks/useTheme";
@@ -113,6 +113,13 @@ export default function NewBankDepositScreen() {
       await updateAccountCurrencyBalance(editTransaction.toAccountId!, oldCurrency, -editTransaction.amount);
       if (editTransaction.accountId) {
         await updateAccountCurrencyBalance(editTransaction.accountId, oldCurrency, editTransaction.amount);
+      }
+      const oldIsCash = editTransaction.senderName && !editTransaction.accountId;
+      if (oldIsCash) {
+        const oldCashBox = await getSystemAccount("cash_box");
+        if (oldCashBox) {
+          await updateAccountCurrencyBalance(oldCashBox.id, oldCurrency, editTransaction.amount);
+        }
       }
       await reverseCommission(editTransaction.id);
 
@@ -270,6 +277,7 @@ export default function NewBankDepositScreen() {
       }
     }
 
+    await recalculateAllBalances();
     setLoading(false);
     navigation.goBack();
   };
