@@ -44,7 +44,7 @@ export default function CurrencyExchangeScreen() {
   const [accountModalVisible, setAccountModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
 
-  const { checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
+  const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isEditing = !!editTransaction;
   const LOCAL_CURRENCY = "IQD";
 

@@ -45,7 +45,7 @@ export default function NewAccountingEntryScreen() {
   const route = useRoute<AccountingEntryRouteProp>();
   const editTransaction = route.params?.transaction;
   const isEditing = !!editTransaction;
-  const { checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
+  const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
 
   const [currency, setCurrency] = useState("IQD");
   const [notes, setNotes] = useState("");

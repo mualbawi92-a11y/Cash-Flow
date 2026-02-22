@@ -51,7 +51,7 @@ export default function NewTransferScreen() {
   const [cityModalVisible, setCityModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
 
-  const { checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
+  const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isIncoming = type === "transfer";
   const isEditing = !!editTransaction;
   const isCash = paymentMode === "cash";

@@ -29,7 +29,7 @@ export default function NewJournalEntryScreen() {
   const route = useRoute<ScreenRouteProp>();
   const editTransaction = route.params?.transaction;
   const isEditing = !!editTransaction;
-  const { checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
+  const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
 
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");

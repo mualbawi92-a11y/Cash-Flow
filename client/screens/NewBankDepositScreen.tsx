@@ -47,7 +47,7 @@ export default function NewBankDepositScreen() {
   const [fromAccountModalVisible, setFromAccountModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
 
-  const { checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
+  const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isEditing = !!editTransaction;
   const isCash = paymentMode === "cash";
 

@@ -31,7 +31,7 @@ export default function NewCashTransactionScreen() {
   const editTransaction = route.params?.transaction;
 
   const [type, setType] = useState<"receipt" | "payment">(passedType || "receipt");
-  const { checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
+  const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isEditing = !!editTransaction;
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
