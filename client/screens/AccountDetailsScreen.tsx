@@ -8,6 +8,7 @@ import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/dat
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import * as Haptics from "expo-haptics";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
@@ -53,6 +54,32 @@ export default function AccountDetailsScreen() {
   const [showEndPicker, setShowEndPicker] = useState(false);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+  const [reconciledIds, setReconciledIds] = useState<Set<string>>(new Set());
+
+  const reconciliationKey = `reconciled_${initialAccount.id}`;
+
+  const loadReconciled = useCallback(async () => {
+    try {
+      const stored = await AsyncStorage.getItem(reconciliationKey);
+      if (stored) {
+        setReconciledIds(new Set(JSON.parse(stored)));
+      }
+    } catch {}
+  }, [reconciliationKey]);
+
+  const toggleReconciled = useCallback(async (entryId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setReconciledIds(prev => {
+      const next = new Set(prev);
+      if (next.has(entryId)) {
+        next.delete(entryId);
+      } else {
+        next.add(entryId);
+      }
+      AsyncStorage.setItem(reconciliationKey, JSON.stringify([...next]));
+      return next;
+    });
+  }, [reconciliationKey]);
 
   const loadData = useCallback(async () => {
     const [updatedAccount, txns, comms, settings] = await Promise.all([
@@ -715,7 +742,8 @@ export default function AccountDetailsScreen() {
   useFocusEffect(
     useCallback(() => {
       loadData();
-    }, [loadData])
+      loadReconciled();
+    }, [loadData, loadReconciled])
   );
 
   const onRefresh = async () => {
@@ -865,6 +893,9 @@ export default function AccountDetailsScreen() {
           </View>
           
           <View style={[styles.tableHeader, { backgroundColor: theme.primary }]}>
+            <View style={styles.reconcileCol}>
+              <Feather name="check-square" size={12} color="#FFFFFF" />
+            </View>
             <ThemedText style={[styles.colAmount, styles.headerText]}>مدين</ThemedText>
             <ThemedText style={[styles.colAmount, styles.headerText]}>دائن</ThemedText>
             <ThemedText style={[styles.colAmount, styles.headerText]}>الرصيد</ThemedText>
@@ -891,45 +922,62 @@ export default function AccountDetailsScreen() {
     }
   };
 
-  const renderItem = ({ item }: { item: StatementEntry }) => (
-    <Pressable
-      onPress={() => handleStatementPress(item)}
-      style={({ pressed }) => [
-        styles.tableRow,
-        {
-          backgroundColor: pressed ? theme.backgroundSecondary : theme.backgroundDefault,
-          borderBottomColor: theme.border,
-          opacity: item.isCancelled ? 0.5 : 1,
-        },
-      ]}
-    >
-      <ThemedText 
-        style={[styles.colAmount, styles.cellText, { color: item.debit > 0 ? theme.error : theme.textSecondary }, item.isCancelled ? styles.cancelledEntry : null]}
-        numberOfLines={1}
+  const renderItem = ({ item }: { item: StatementEntry }) => {
+    const isReconciled = reconciledIds.has(item.id);
+    return (
+      <Pressable
+        onPress={() => handleStatementPress(item)}
+        style={({ pressed }) => [
+          styles.tableRow,
+          {
+            backgroundColor: isReconciled
+              ? "#E8F5E9"
+              : pressed
+                ? theme.backgroundSecondary
+                : theme.backgroundDefault,
+            borderBottomColor: isReconciled ? "#A5D6A7" : theme.border,
+            opacity: item.isCancelled ? 0.5 : 1,
+          },
+        ]}
       >
-        {item.debit > 0 ? item.debit.toLocaleString("en-US") : "-"}
-      </ThemedText>
-      <ThemedText 
-        style={[styles.colAmount, styles.cellText, { color: item.credit > 0 ? theme.success : theme.textSecondary }, item.isCancelled ? styles.cancelledEntry : null]}
-        numberOfLines={1}
-      >
-        {item.credit > 0 ? item.credit.toLocaleString("en-US") : "-"}
-      </ThemedText>
-      <ThemedText 
-        style={[styles.colAmount, styles.cellText, { color: item.balance >= 0 ? theme.success : theme.error, fontWeight: "600" }]}
-        numberOfLines={1}
-      >
-        {Math.abs(item.balance).toLocaleString("en-US")}
-      </ThemedText>
-      <ThemedText style={[styles.colDesc, styles.cellText, item.isCancelled ? styles.cancelledEntry : null]} numberOfLines={2}>
-        {item.description}
-      </ThemedText>
-      <ThemedText style={[styles.colDate, styles.cellText, { color: theme.textSecondary }]} numberOfLines={1}>
-        {item.date}
-      </ThemedText>
-      <Feather name="chevron-left" size={10} color={theme.textSecondary} />
-    </Pressable>
-  );
+        <Pressable
+          onPress={() => toggleReconciled(item.id)}
+          hitSlop={8}
+          style={styles.reconcileBtn}
+        >
+          <Feather
+            name={isReconciled ? "check-circle" : "circle"}
+            size={16}
+            color={isReconciled ? "#2E7D32" : theme.textSecondary}
+          />
+        </Pressable>
+        <ThemedText 
+          style={[styles.colAmount, styles.cellText, { color: item.debit > 0 ? theme.error : theme.textSecondary }, item.isCancelled ? styles.cancelledEntry : null]}
+          numberOfLines={1}
+        >
+          {item.debit > 0 ? item.debit.toLocaleString("en-US") : "-"}
+        </ThemedText>
+        <ThemedText 
+          style={[styles.colAmount, styles.cellText, { color: item.credit > 0 ? theme.success : theme.textSecondary }, item.isCancelled ? styles.cancelledEntry : null]}
+          numberOfLines={1}
+        >
+          {item.credit > 0 ? item.credit.toLocaleString("en-US") : "-"}
+        </ThemedText>
+        <ThemedText 
+          style={[styles.colAmount, styles.cellText, { color: item.balance >= 0 ? theme.success : theme.error, fontWeight: "600" }]}
+          numberOfLines={1}
+        >
+          {Math.abs(item.balance).toLocaleString("en-US")}
+        </ThemedText>
+        <ThemedText style={[styles.colDesc, styles.cellText, item.isCancelled ? styles.cancelledEntry : null]} numberOfLines={2}>
+          {item.description}
+        </ThemedText>
+        <ThemedText style={[styles.colDate, styles.cellText, { color: theme.textSecondary }]} numberOfLines={1}>
+          {item.date}
+        </ThemedText>
+      </Pressable>
+    );
+  };
 
   return (
     <GradientBackground>
@@ -1119,4 +1167,6 @@ const styles = StyleSheet.create({
   clearButton: { flex: 1, alignItems: "center", justifyContent: "center", padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
   applyButton: { flex: 1 },
   cancelledEntry: { textDecorationLine: "line-through" as const },
+  reconcileBtn: { width: 24, alignItems: "center" as const, justifyContent: "center" as const },
+  reconcileCol: { width: 24, alignItems: "center" as const, justifyContent: "center" as const },
 });
