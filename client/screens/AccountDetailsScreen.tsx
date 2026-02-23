@@ -931,11 +931,11 @@ export default function AccountDetailsScreen() {
           styles.tableRow,
           {
             backgroundColor: isReconciled
-              ? "#E8F5E9"
+              ? "#C8E6C9"
               : pressed
                 ? theme.backgroundSecondary
                 : theme.backgroundDefault,
-            borderBottomColor: isReconciled ? "#A5D6A7" : theme.border,
+            borderBottomColor: isReconciled ? "#81C784" : theme.border,
             opacity: item.isCancelled ? 0.5 : 1,
           },
         ]}
