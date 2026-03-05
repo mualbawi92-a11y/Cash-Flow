@@ -120,6 +120,7 @@ export default function AccountsScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCurrencies, setActiveCurrencies] = useState<string[]>(["USD"]);
   const [selectedCurrency, setSelectedCurrency] = useState<string>("USD");
+  const [balanceFilter, setBalanceFilter] = useState<"all" | "creditor" | "debtor">("all");
 
   const calculateAccountBalances = async (accountId: string): Promise<Record<string, number>> => {
     const [txns, comms] = await Promise.all([
@@ -289,9 +290,15 @@ export default function AccountsScreen() {
     setRefreshing(false);
   };
 
-  const filteredAccounts = accounts.filter((a) =>
-    a.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredAccounts = accounts.filter((a) => {
+    if (!a.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    if (balanceFilter !== "all") {
+      const bal = accountBalances[a.id]?.[selectedCurrency] ?? 0;
+      if (balanceFilter === "creditor" && bal <= 0) return false;
+      if (balanceFilter === "debtor" && bal >= 0) return false;
+    }
+    return true;
+  });
 
   const handleAccountPress = (account: Account) => {
     navigation.navigate("AccountDetails", { account });
@@ -329,6 +336,39 @@ export default function AccountsScreen() {
             );
           })}
         </View>
+      </View>
+
+      <View style={styles.balanceFilterRow}>
+        {([
+          { key: "all" as const, label: "الكل" },
+          { key: "creditor" as const, label: "له (دائن)" },
+          { key: "debtor" as const, label: "عليه (مدين)" },
+        ]).map((item) => (
+          <Pressable
+            key={item.key}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setBalanceFilter(item.key);
+            }}
+            style={[
+              styles.balanceFilterButton,
+              {
+                backgroundColor: balanceFilter === item.key ? theme.primary : theme.backgroundSecondary,
+              },
+            ]}
+          >
+            <ThemedText
+              type="small"
+              style={{ color: balanceFilter === item.key ? "#FFFFFF" : theme.textSecondary }}
+            >
+              {item.label}
+            </ThemedText>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={styles.resultRow}>
+        <ThemedText type="body" style={{ color: theme.textSecondary }}>{filteredAccounts.length} حساب</ThemedText>
       </View>
     </View>
   );
@@ -478,5 +518,21 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
+  },
+  balanceFilterRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  balanceFilterButton: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+  },
+  resultRow: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginBottom: Spacing.md,
   },
 });
