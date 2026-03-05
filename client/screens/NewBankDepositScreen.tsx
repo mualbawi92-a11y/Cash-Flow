@@ -34,6 +34,7 @@ export default function NewBankDepositScreen() {
   const [amount, setAmount] = useState(editTransaction?.amount ? formatAmountInput(editTransaction.amount.toString()) : "");
   const [currency, setCurrency] = useState(editTransaction?.currency || "USD");
   const [senderName, setSenderName] = useState(editTransaction?.senderName || "");
+  const [beneficiaryName, setBeneficiaryName] = useState(editTransaction?.beneficiaryName || "");
   const [bankAccount, setBankAccount] = useState<Account | null>(null);
   const [fromAccount, setFromAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -204,6 +205,7 @@ export default function NewBankDepositScreen() {
           amount: amountValue,
           currency,
           senderName: senderName.trim(),
+          beneficiaryName: beneficiaryName.trim() || undefined,
           bankName: bankAccount.name,
           toAccountId: bankAccount.id,
           toAccountName: bankAccount.name,
@@ -244,6 +246,7 @@ export default function NewBankDepositScreen() {
           type: "bank_deposit",
           amount: amountValue,
           currency,
+          beneficiaryName: beneficiaryName.trim() || undefined,
           bankName: bankAccount.name,
           accountId: fromAccount!.id,
           accountName: fromAccount!.name,
@@ -415,42 +418,72 @@ export default function NewBankDepositScreen() {
       <CurrencyPicker value={currency} onChange={setCurrency} label="العملة" />
 
       {isCash ? (
-        <View style={styles.inputSection}>
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-            اسم المرسل *
-          </ThemedText>
-          <TextInput
-            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-            placeholder="أدخل اسم المرسل"
-            placeholderTextColor={theme.textSecondary}
-            value={senderName}
-            onChangeText={setSenderName}
-            textAlign="right"
-          />
-        </View>
+        <>
+          <View style={styles.inputSection}>
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+              اسم المرسل *
+            </ThemedText>
+            <TextInput
+              style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+              placeholder="أدخل اسم المرسل"
+              placeholderTextColor={theme.textSecondary}
+              value={senderName}
+              onChangeText={setSenderName}
+              textAlign="right"
+            />
+          </View>
+          <View style={styles.inputSection}>
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+              اسم المستفيد
+            </ThemedText>
+            <TextInput
+              style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+              placeholder="أدخل اسم المستفيد"
+              placeholderTextColor={theme.textSecondary}
+              value={beneficiaryName}
+              onChangeText={setBeneficiaryName}
+              textAlign="right"
+            />
+          </View>
+        </>
       ) : (
-        <View style={styles.inputSection}>
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-            من حساب (مدين) *
-          </ThemedText>
-          <Pressable
-            onPress={() => setFromAccountModalVisible(true)}
-            style={[styles.accountSelector, { backgroundColor: theme.error + "10", borderColor: theme.error }]}
-          >
-            <View style={styles.accountSelectorContent}>
-              <Feather name="arrow-up-right" size={20} color={theme.error} />
-              {fromAccount ? (
-                <View>
-                  <ThemedText type="body">{fromAccount.name}</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(fromAccount.type)}</ThemedText>
-                </View>
-              ) : (
-                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب المدين...</ThemedText>
-              )}
-            </View>
-            <Feather name="chevron-down" size={20} color={theme.textSecondary} />
-          </Pressable>
-        </View>
+        <>
+          <View style={styles.inputSection}>
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+              من حساب (مدين) *
+            </ThemedText>
+            <Pressable
+              onPress={() => setFromAccountModalVisible(true)}
+              style={[styles.accountSelector, { backgroundColor: theme.error + "10", borderColor: theme.error }]}
+            >
+              <View style={styles.accountSelectorContent}>
+                <Feather name="arrow-up-right" size={20} color={theme.error} />
+                {fromAccount ? (
+                  <View>
+                    <ThemedText type="body">{fromAccount.name}</ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(fromAccount.type)}</ThemedText>
+                  </View>
+                ) : (
+                  <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب المدين...</ThemedText>
+                )}
+              </View>
+              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+            </Pressable>
+          </View>
+          <View style={styles.inputSection}>
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+              اسم المستفيد
+            </ThemedText>
+            <TextInput
+              style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+              placeholder="أدخل اسم المستفيد"
+              placeholderTextColor={theme.textSecondary}
+              value={beneficiaryName}
+              onChangeText={setBeneficiaryName}
+              textAlign="right"
+            />
+          </View>
+        </>
       )}
 
       <View style={styles.inputSection}>
