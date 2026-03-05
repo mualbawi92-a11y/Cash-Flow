@@ -76,3 +76,8 @@ task = "shell.exec"
 args = "npm run expo:dev"
 waitForPort = 8081
 ensurePreviewReachable = "/status"
+
+[userenv]
+
+[userenv.shared]
+EXPO_PUBLIC_GOOGLE_CLIENT_ID = "1045987950696-hs16oomke1tp8v0kdd06f34oqdf68oq3.apps.googleusercontent.com"
