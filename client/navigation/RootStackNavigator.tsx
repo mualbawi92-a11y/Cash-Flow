@@ -13,6 +13,9 @@ import NewJournalEntryScreen from "@/screens/NewJournalEntryScreen";
 import NewAccountingEntryScreen from "@/screens/NewAccountingEntryScreen";
 import CurrencyExchangeScreen from "@/screens/CurrencyExchangeScreen";
 import TrialBalanceScreen from "@/screens/TrialBalanceScreen";
+import CashReceiptsScreen from "@/screens/CashReceiptsScreen";
+import CashPaymentsScreen from "@/screens/CashPaymentsScreen";
+import CurrencyExchangeListScreen from "@/screens/CurrencyExchangeListScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Transaction, TransactionType, Account } from "@/types/transaction";
 
@@ -30,6 +33,9 @@ export type RootStackParamList = {
   NewAccountingEntry: { transaction?: Transaction } | undefined;
   CurrencyExchange: { transaction?: Transaction } | undefined;
   TrialBalance: undefined;
+  CashReceiptsList: undefined;
+  CashPaymentsList: undefined;
+  CurrencyExchangeList: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -135,6 +141,27 @@ export default function RootStackNavigator() {
         component={TrialBalanceScreen}
         options={{
           headerTitle: "ميزان المراجعة",
+        }}
+      />
+      <Stack.Screen
+        name="CashReceiptsList"
+        component={CashReceiptsScreen}
+        options={{
+          headerTitle: "القبض",
+        }}
+      />
+      <Stack.Screen
+        name="CashPaymentsList"
+        component={CashPaymentsScreen}
+        options={{
+          headerTitle: "الصرف",
+        }}
+      />
+      <Stack.Screen
+        name="CurrencyExchangeList"
+        component={CurrencyExchangeListScreen}
+        options={{
+          headerTitle: "الصيرفة",
         }}
       />
     </Stack.Navigator>
