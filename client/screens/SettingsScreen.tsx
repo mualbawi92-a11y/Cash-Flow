@@ -452,18 +452,29 @@ export default function SettingsScreen() {
       const keys = await AsyncStorage.getAllKeys();
       const data = await AsyncStorage.multiGet(keys);
       const backupData = Object.fromEntries(data);
-      
       const backupString = JSON.stringify(backupData, null, 2);
       const fileName = `mohaseb_backup_${new Date().toISOString().split('T')[0]}.json`;
-      
-      const backupFile = new File(Paths.cache, fileName);
-      await backupFile.write(backupString);
-      
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(backupFile.uri);
+
+      if (Platform.OS === "web") {
+        const blob = new Blob([backupString], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else {
-        Alert.alert("نجاح", "تم حفظ النسخة الاحتياطية");
+        const backupFile = new File(Paths.cache, fileName);
+        await backupFile.write(backupString);
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(backupFile.uri);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } else {
+          Alert.alert("نجاح", "تم حفظ النسخة الاحتياطية");
+        }
       }
     } catch (error) {
       Alert.alert("خطأ", "فشل إنشاء النسخة الاحتياطية");
@@ -472,6 +483,40 @@ export default function SettingsScreen() {
 
   const restoreFromDevice = async () => {
     try {
+      if (Platform.OS === "web") {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".json,application/json";
+        input.onchange = async (e: any) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async (event) => {
+            try {
+              const content = event.target?.result as string;
+              const backupData = JSON.parse(content);
+              const confirmRestore = window.confirm("سيتم استبدال جميع البيانات الحالية. هل أنت متأكد؟");
+              if (confirmRestore) {
+                await AsyncStorage.clear();
+                for (const [key, value] of Object.entries(backupData)) {
+                  if (typeof value === "string") {
+                    await AsyncStorage.setItem(key, value);
+                  }
+                }
+                loadSettings();
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                window.alert("تم استعادة البيانات بنجاح");
+              }
+            } catch {
+              window.alert("فشل قراءة ملف النسخة الاحتياطية");
+            }
+          };
+          reader.readAsText(file);
+        };
+        input.click();
+        return;
+      }
+
       const result = await DocumentPicker.getDocumentAsync({
         type: "application/json",
       });
@@ -480,7 +525,7 @@ export default function SettingsScreen() {
         const restoreFile = new File(result.assets[0].uri);
         const content = await restoreFile.text();
         const backupData = JSON.parse(content);
-        
+
         Alert.alert(
           "استعادة النسخة الاحتياطية",
           "سيتم استبدال جميع البيانات الحالية. هل أنت متأكد؟",
