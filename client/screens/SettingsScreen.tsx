@@ -112,9 +112,11 @@ export default function SettingsScreen() {
 
     setGdriveLoading(true);
     try {
-      const serverUrl = getApiUrl();
+      const serverUrl = getApiUrl().replace(/\/+$/, '');
       const redirectUri = `${serverUrl}/api/auth/google/callback`;
       const appRedirectUri = Linking.createURL("auth/google");
+      console.log("REDIRECT URI:", redirectUri);
+      console.log("APP REDIRECT URI:", appRedirectUri);
       const scopes = [
         "https://www.googleapis.com/auth/drive.file",
         "https://www.googleapis.com/auth/userinfo.email",
