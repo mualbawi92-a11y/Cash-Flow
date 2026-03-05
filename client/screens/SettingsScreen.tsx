@@ -115,20 +115,20 @@ export default function SettingsScreen() {
       const serverUrl = getApiUrl().replace(/\/+$/, '');
       const redirectUri = `${serverUrl}/api/auth/google/callback`;
       const appRedirectUri = Linking.createURL("auth/google");
-      console.log("REDIRECT URI:", redirectUri);
-      console.log("APP REDIRECT URI:", appRedirectUri);
       const scopes = [
         "https://www.googleapis.com/auth/drive.file",
         "https://www.googleapis.com/auth/userinfo.email",
         "https://www.googleapis.com/auth/userinfo.profile",
       ].join(" ");
 
+      const stateData = btoa(appRedirectUri);
       const authUrl =
         `https://accounts.google.com/o/oauth2/v2/auth` +
         `?client_id=${encodeURIComponent(GOOGLE_CLIENT_ID)}` +
         `&redirect_uri=${encodeURIComponent(redirectUri)}` +
         `&response_type=token` +
         `&scope=${encodeURIComponent(scopes)}` +
+        `&state=${encodeURIComponent(stateData)}` +
         `&prompt=select_account`;
 
       const result = await WebBrowser.openAuthSessionAsync(authUrl, appRedirectUri);

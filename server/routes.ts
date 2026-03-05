@@ -449,8 +449,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         var parts = pair.split("=");
         if (parts[0] && parts[1]) params[parts[0]] = decodeURIComponent(parts[1]);
       });
+      if (!params.access_token) {
+        var qs = window.location.search.substring(1);
+        qs.split("&").forEach(function(pair) {
+          var parts = pair.split("=");
+          if (parts[0] && parts[1]) params[parts[0]] = decodeURIComponent(parts[1]);
+        });
+      }
       if (params.access_token) {
-        var appUrl = "mohaseb://auth/google?access_token=" + encodeURIComponent(params.access_token);
+        var returnUri = "mohaseb://auth/google";
+        if (params.state) {
+          try { returnUri = atob(params.state); } catch(e) {}
+        }
+        var separator = returnUri.indexOf("?") >= 0 ? "&" : "?";
+        var appUrl = returnUri + separator + "access_token=" + encodeURIComponent(params.access_token);
         if (params.expires_in) appUrl += "&expires_in=" + params.expires_in;
         window.location.href = appUrl;
         setTimeout(function() {
@@ -463,20 +475,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         document.querySelector("p").textContent = params.error_description || params.error;
         document.querySelector(".spinner").style.display = "none";
       } else {
-        var qs = window.location.search.substring(1);
-        qs.split("&").forEach(function(pair) {
-          var parts = pair.split("=");
-          if (parts[0] && parts[1]) params[parts[0]] = decodeURIComponent(parts[1]);
-        });
-        if (params.access_token) {
-          var appUrl2 = "mohaseb://auth/google?access_token=" + encodeURIComponent(params.access_token);
-          if (params.expires_in) appUrl2 += "&expires_in=" + params.expires_in;
-          window.location.href = appUrl2;
-        } else {
-          document.querySelector("h2").textContent = "خطأ";
-          document.querySelector("p").textContent = "لم يتم استلام رمز الدخول";
-          document.querySelector(".spinner").style.display = "none";
-        }
+        document.querySelector("h2").textContent = "خطأ";
+        document.querySelector("p").textContent = "لم يتم استلام رمز الدخول";
+        document.querySelector(".spinner").style.display = "none";
       }
     })();
   </script>
