@@ -34,6 +34,7 @@ import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
 import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances, importExcelData, importBalanceSheet } from "@/lib/storage";
+import { getApiUrl } from "@/lib/query-client";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, ThemesList, ThemeName } from "@/constants/theme";
@@ -111,7 +112,9 @@ export default function SettingsScreen() {
 
     setGdriveLoading(true);
     try {
-      const redirectUri = Linking.createURL("auth/google");
+      const serverUrl = getApiUrl();
+      const redirectUri = `${serverUrl}/api/auth/google/callback`;
+      const appRedirectUri = Linking.createURL("auth/google");
       const scopes = [
         "https://www.googleapis.com/auth/drive.file",
         "https://www.googleapis.com/auth/userinfo.email",
@@ -126,13 +129,13 @@ export default function SettingsScreen() {
         `&scope=${encodeURIComponent(scopes)}` +
         `&prompt=select_account`;
 
-      const result = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, appRedirectUri);
 
       if (result.type === "success" && result.url) {
         const url = result.url;
-        const fragment = url.split("#")[1] || url.split("?")[1] || "";
+        const queryStr = url.split("?")[1] || "";
         const params: Record<string, string> = {};
-        fragment.split("&").forEach((pair) => {
+        queryStr.split("&").forEach((pair) => {
           const [key, val] = pair.split("=");
           if (key && val) params[key] = decodeURIComponent(val);
         });
