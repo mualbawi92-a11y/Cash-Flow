@@ -10,8 +10,8 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { Transaction, Account, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, updateTransaction } from "@/lib/storage";
+import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
+import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, updateTransaction, createCommissionFromTransaction } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useTheme } from "@/hooks/useTheme";
@@ -41,6 +41,10 @@ export default function NewJournalEntryScreen() {
   const [fromAccountModalVisible, setFromAccountModalVisible] = useState(false);
   const [toAccountModalVisible, setToAccountModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
+  const [debitCommissionType, setDebitCommissionType] = useState<CommissionType>("none");
+  const [debitCommissionAmount, setDebitCommissionAmount] = useState("");
+  const [creditCommissionType, setCreditCommissionType] = useState<CommissionType>("none");
+  const [creditCommissionAmount, setCreditCommissionAmount] = useState("");
 
   useEffect(() => {
     loadAccounts();
@@ -87,6 +91,18 @@ export default function NewJournalEntryScreen() {
       return;
     }
 
+    const debitCommAmt = parseFloat(parseAmountInput(debitCommissionAmount)) || 0;
+    const creditCommAmt = parseFloat(parseAmountInput(creditCommissionAmount)) || 0;
+
+    if (debitCommissionType !== "none" && debitCommAmt <= 0) {
+      Alert.alert("خطأ", "الرجاء إدخال مبلغ عمولة الحساب المدين");
+      return;
+    }
+    if (creditCommissionType !== "none" && creditCommAmt <= 0) {
+      Alert.alert("خطأ", "الرجاء إدخال مبلغ عمولة الحساب الدائن");
+      return;
+    }
+
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
@@ -114,8 +130,9 @@ export default function NewJournalEntryScreen() {
       await updateAccountCurrencyBalance(fromAccount.id, currency, -amountValue);
       await updateAccountCurrencyBalance(toAccount.id, currency, amountValue);
     } else {
+      const transactionId = generateId();
       const transaction: Transaction = {
-        id: generateId(),
+        id: transactionId,
         type: "journal_entry",
         amount: amountValue,
         currency,
@@ -132,6 +149,32 @@ export default function NewJournalEntryScreen() {
 
       await updateAccountCurrencyBalance(fromAccount.id, currency, -amountValue);
       await updateAccountCurrencyBalance(toAccount.id, currency, amountValue);
+
+      if (debitCommissionType !== "none" && debitCommAmt > 0) {
+        const commType = debitCommissionType === "earned" ? "earned" : "paid";
+        await createCommissionFromTransaction(
+          transactionId,
+          commType,
+          debitCommAmt,
+          currency,
+          `عمولة قيد مزدوج (مدين) - ${fromAccount.name}`,
+          fromAccount.id,
+          fromAccount.name
+        );
+      }
+
+      if (creditCommissionType !== "none" && creditCommAmt > 0) {
+        const commType = creditCommissionType === "earned" ? "earned" : "paid";
+        await createCommissionFromTransaction(
+          transactionId,
+          commType,
+          creditCommAmt,
+          currency,
+          `عمولة قيد مزدوج (دائن) - ${toAccount.name}`,
+          toAccount.id,
+          toAccount.name
+        );
+      }
     }
 
     setLoading(false);
@@ -264,6 +307,49 @@ export default function NewJournalEntryScreen() {
         </Pressable>
       </View>
 
+      <View style={styles.commissionSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          عمولة الحساب المدين
+        </ThemedText>
+        <View style={styles.commissionTypeRow}>
+          {COMMISSION_TYPES.map((ct) => (
+            <Pressable
+              key={`debit-${ct.code}`}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setDebitCommissionType(ct.code as CommissionType);
+              }}
+              style={[
+                styles.commissionTypeButton,
+                {
+                  backgroundColor: debitCommissionType === ct.code
+                    ? (ct.code === "earned" ? theme.success : ct.code === "paid" ? theme.error : theme.backgroundSecondary)
+                    : theme.backgroundSecondary,
+                },
+              ]}
+            >
+              <ThemedText
+                type="small"
+                style={{ color: debitCommissionType === ct.code ? "#FFFFFF" : theme.textSecondary, fontWeight: "600" }}
+              >
+                {ct.name}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+        {debitCommissionType !== "none" ? (
+          <TextInput
+            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text, marginTop: Spacing.sm }]}
+            placeholder="مبلغ العمولة"
+            placeholderTextColor={theme.textSecondary}
+            keyboardType="decimal-pad"
+            value={debitCommissionAmount}
+            onChangeText={(t) => setDebitCommissionAmount(formatAmountInput(t))}
+            textAlign="right"
+          />
+        ) : null}
+      </View>
+
       <View style={styles.arrowContainer}>
         <View style={[styles.arrowLine, { backgroundColor: theme.border }]} />
         <View style={[styles.arrowIcon, { backgroundColor: theme.backgroundDefault }]}>
@@ -293,6 +379,49 @@ export default function NewJournalEntryScreen() {
           </View>
           <Feather name="chevron-down" size={20} color={theme.textSecondary} />
         </Pressable>
+      </View>
+
+      <View style={styles.commissionSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          عمولة الحساب الدائن
+        </ThemedText>
+        <View style={styles.commissionTypeRow}>
+          {COMMISSION_TYPES.map((ct) => (
+            <Pressable
+              key={`credit-${ct.code}`}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                setCreditCommissionType(ct.code as CommissionType);
+              }}
+              style={[
+                styles.commissionTypeButton,
+                {
+                  backgroundColor: creditCommissionType === ct.code
+                    ? (ct.code === "earned" ? theme.success : ct.code === "paid" ? theme.error : theme.backgroundSecondary)
+                    : theme.backgroundSecondary,
+                },
+              ]}
+            >
+              <ThemedText
+                type="small"
+                style={{ color: creditCommissionType === ct.code ? "#FFFFFF" : theme.textSecondary, fontWeight: "600" }}
+              >
+                {ct.name}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+        {creditCommissionType !== "none" ? (
+          <TextInput
+            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text, marginTop: Spacing.sm }]}
+            placeholder="مبلغ العمولة"
+            placeholderTextColor={theme.textSecondary}
+            keyboardType="decimal-pad"
+            value={creditCommissionAmount}
+            onChangeText={(t) => setCreditCommissionAmount(formatAmountInput(t))}
+            textAlign="right"
+          />
+        ) : null}
       </View>
 
       <View style={styles.inputSection}>
@@ -347,4 +476,7 @@ const styles = StyleSheet.create({
   emptyAccounts: { padding: Spacing.xl, alignItems: "center" },
   searchContainer: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
   searchInput: { flex: 1, fontSize: 16 },
+  commissionSection: { marginBottom: Spacing.lg },
+  commissionTypeRow: { flexDirection: "row", gap: Spacing.sm },
+  commissionTypeButton: { flex: 1, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, alignItems: "center" },
 });
