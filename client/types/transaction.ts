@@ -83,17 +83,21 @@ export interface UserProfile {
 }
 
 export const CURRENCIES = [
-  { code: "USD", name: "دولار أمريكي", symbol: "$" },
-  { code: "EUR", name: "يورو", symbol: "€" },
-  { code: "GBP", name: "جنيه إسترليني", symbol: "£" },
-  { code: "SAR", name: "ريال سعودي", symbol: "﷼" },
-  { code: "AED", name: "درهم إماراتي", symbol: "د.إ" },
-  { code: "KWD", name: "دينار كويتي", symbol: "د.ك" },
-  { code: "IQD", name: "دينار عراقي", symbol: "د.ع" },
-  { code: "JOD", name: "دينار أردني", symbol: "د.أ" },
-  { code: "EGP", name: "جنيه مصري", symbol: "ج.م" },
-  { code: "TRY", name: "ليرة تركية", symbol: "₺" },
+  { code: "USD", name: "دولار أمريكي", symbol: "$", flag: "\u{1F1FA}\u{1F1F8}" },
+  { code: "EUR", name: "يورو", symbol: "€", flag: "\u{1F1EA}\u{1F1FA}" },
+  { code: "GBP", name: "جنيه إسترليني", symbol: "£", flag: "\u{1F1EC}\u{1F1E7}" },
+  { code: "SAR", name: "ريال سعودي", symbol: "﷼", flag: "\u{1F1F8}\u{1F1E6}" },
+  { code: "AED", name: "درهم إماراتي", symbol: "د.إ", flag: "\u{1F1E6}\u{1F1EA}" },
+  { code: "KWD", name: "دينار كويتي", symbol: "د.ك", flag: "\u{1F1F0}\u{1F1FC}" },
+  { code: "IQD", name: "دينار عراقي", symbol: "د.ع", flag: "\u{1F1EE}\u{1F1F6}" },
+  { code: "JOD", name: "دينار أردني", symbol: "د.أ", flag: "\u{1F1EF}\u{1F1F4}" },
+  { code: "EGP", name: "جنيه مصري", symbol: "ج.م", flag: "\u{1F1EA}\u{1F1EC}" },
+  { code: "TRY", name: "ليرة تركية", symbol: "₺", flag: "\u{1F1F9}\u{1F1F7}" },
 ];
+
+export const getCurrencyFlag = (code: string): string => {
+  return CURRENCIES.find((c) => c.code === code)?.flag || "";
+};
 
 export const ACCOUNT_TYPES = [
   { code: "client", name: "عميل" },

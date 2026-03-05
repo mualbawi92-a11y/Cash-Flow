@@ -14,7 +14,7 @@ import Animated, {
 
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
-import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getCurrencySymbol, getTransactionTypeName } from "@/types/transaction";
+import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getCurrencySymbol, getTransactionTypeName, getCurrencyFlag } from "@/types/transaction";
 import { getAccounts, getSettings, getTransactionsForAccount, getCommissionsForAccount } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
@@ -330,7 +330,7 @@ export default function AccountsScreen() {
                   type="small"
                   style={{ color: isSelected ? "#FFFFFF" : theme.text, fontWeight: isSelected ? "700" : "400" }}
                 >
-                  {getCurrencySymbol(cur)} {cur}
+                  {getCurrencyFlag(cur)} {cur}
                 </ThemedText>
               </Pressable>
             );
