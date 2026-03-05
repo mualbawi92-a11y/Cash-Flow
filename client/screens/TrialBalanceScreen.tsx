@@ -12,7 +12,7 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { Account, formatCurrency, getAccountTypeName, CURRENCIES, getCurrencySymbol } from "@/types/transaction";
-import { getAccounts, getTransactions, getCommissions, getTransactionsForAccount, getCommissionsForAccount, getSettings } from "@/lib/storage";
+import { getAccounts, getSettings } from "@/lib/storage";
 
 interface TrialBalanceRow {
   accountId: string;
@@ -32,79 +32,6 @@ export default function TrialBalanceScreen() {
   const [activeCurrencies, setActiveCurrencies] = useState<string[]>(["IQD"]);
   const [selectedCurrency, setSelectedCurrency] = useState<string>("IQD");
 
-  const calculateAccountBalance = async (accountId: string): Promise<Record<string, number>> => {
-    const [txns, comms] = await Promise.all([
-      getTransactionsForAccount(accountId),
-      getCommissionsForAccount(accountId),
-    ]);
-
-    const balances: Record<string, number> = {};
-
-    txns.filter(t => t.status !== "cancelled").forEach(t => {
-      if (t.type === "currency_exchange") {
-        const isSell = t.notes?.includes("بيع");
-        const isBuy = t.notes?.includes("شراء");
-        const isClientAccount = t.accountId === accountId;
-        const isTradingAccount = t.toAccountId === accountId;
-
-        if (isClientAccount) {
-          if (!balances[t.currency]) balances[t.currency] = 0;
-          if (isSell) balances[t.currency] += t.amount;
-          else if (isBuy) balances[t.currency] -= t.amount;
-          if (t.toAmount && t.toCurrency) {
-            if (!balances[t.toCurrency]) balances[t.toCurrency] = 0;
-            if (isSell) balances[t.toCurrency] -= t.toAmount;
-            else if (isBuy) balances[t.toCurrency] += t.toAmount;
-          }
-        } else if (isTradingAccount) {
-          if (!balances[t.currency]) balances[t.currency] = 0;
-          if (isSell) balances[t.currency] -= t.amount;
-          else if (isBuy) balances[t.currency] += t.amount;
-          if (t.toAmount && t.toCurrency) {
-            if (!balances[t.toCurrency]) balances[t.toCurrency] = 0;
-            if (isSell) balances[t.toCurrency] += t.toAmount;
-            else if (isBuy) balances[t.toCurrency] -= t.toAmount;
-          }
-        }
-      } else if (t.type === "accounting_entry" && t.journalLines) {
-        t.journalLines.forEach(line => {
-          if (line.accountId === accountId) {
-            const lineCurrency = t.currency || "USD";
-            if (!balances[lineCurrency]) balances[lineCurrency] = 0;
-            balances[lineCurrency] = balances[lineCurrency] + line.credit - line.debit;
-          }
-        });
-      } else {
-        const currency = t.currency || "USD";
-        if (!balances[currency]) balances[currency] = 0;
-
-        if (t.type === "receipt") {
-          if (t.accountId === accountId) balances[currency] += t.amount;
-          else if (t.toAccountId === accountId) balances[currency] -= t.amount;
-        } else if (t.type === "payment") {
-          if (t.accountId === accountId) balances[currency] += t.amount;
-          else if (t.toAccountId === accountId) balances[currency] -= t.amount;
-        } else {
-          if (t.accountId === accountId) balances[currency] -= t.amount;
-          else if (t.toAccountId === accountId) balances[currency] += t.amount;
-        }
-      }
-    });
-
-    comms.filter(c => c.status === "completed").forEach(c => {
-      const currency = c.currency || "USD";
-      if (!balances[currency]) balances[currency] = 0;
-      if (c.accountId === accountId) {
-        if (c.type === "earned") balances[currency] -= c.amount;
-        else balances[currency] += c.amount;
-      } else if (c.commissionAccountId === accountId) {
-        balances[currency] += c.amount;
-      }
-    });
-
-    return balances;
-  };
-
   const loadData = useCallback(async () => {
     const [accounts, settings] = await Promise.all([getAccounts(), getSettings()]);
     const currencies = settings.activeCurrencies || ["IQD"];
@@ -116,8 +43,7 @@ export default function TrialBalanceScreen() {
     const allRows: TrialBalanceRow[] = [];
 
     for (const account of accounts) {
-      const balances = await calculateAccountBalance(account.id);
-      const bal = balances[selectedCurrency] || 0;
+      const bal = account.balances?.[selectedCurrency] ?? (account.currency === selectedCurrency ? account.balance : 0);
 
       allRows.push({
         accountId: account.id,
@@ -163,12 +89,11 @@ export default function TrialBalanceScreen() {
     setSelectedCurrency(currency);
     setLoading(true);
 
-    const [accounts, settings] = await Promise.all([getAccounts(), getSettings()]);
+    const accounts = await getAccounts();
     const allRows: TrialBalanceRow[] = [];
 
     for (const account of accounts) {
-      const balances = await calculateAccountBalance(account.id);
-      const bal = balances[currency] || 0;
+      const bal = account.balances?.[currency] ?? (account.currency === currency ? account.balance : 0);
 
       allRows.push({
         accountId: account.id,
