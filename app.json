@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "mohaseb",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mohaseb.app"
@@ -17,10 +17,9 @@
         "backgroundColor": "#4DAF88",
         "foregroundImage": "./assets/images/adaptive-icon.png"
       },
-      "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false,
+      "edgeToEdgeEnabled": false,
       "package": "com.mohaseb.app",
-      "versionCode": 1,
+      "versionCode": 2,
       "permissions": []
     },
     "web": {
@@ -50,11 +49,10 @@
             "backgroundColor": "#000000"
           }
         }
-      ],
-      "expo-web-browser"
+      ]
     ],
     "experiments": {
-      "reactCompiler": true
+      "reactCompiler": false
     },
     "owner": "mualbawi92",
     "extra": {
