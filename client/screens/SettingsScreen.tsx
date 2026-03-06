@@ -410,7 +410,19 @@ export default function SettingsScreen() {
     });
 
     if (!result.canceled && result.assets[0]) {
-      const base64Logo = `data:image/jpeg;base64,${result.assets[0].base64}`;
+      const asset = result.assets[0];
+      const uri = asset.uri || "";
+      let mimeType = asset.mimeType || "image/jpeg";
+      if (!asset.mimeType) {
+        const ext = uri.split(".").pop()?.toLowerCase();
+        if (ext === "png") mimeType = "image/png";
+        else if (ext === "jpg" || ext === "jpeg") mimeType = "image/jpeg";
+        else if (ext === "webp") mimeType = "image/webp";
+        else if (ext === "gif") mimeType = "image/gif";
+        else if (ext === "bmp") mimeType = "image/bmp";
+        else if (ext === "svg") mimeType = "image/svg+xml";
+      }
+      const base64Logo = `data:${mimeType};base64,${asset.base64}`;
       const newSettings = { ...settings, company: { ...settings.company, logo: base64Logo } };
       setSettings(newSettings);
       await saveSettings(newSettings);
