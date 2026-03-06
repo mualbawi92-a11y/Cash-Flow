@@ -1,0 +1,122 @@
+{
+  "id": "e6f359fb-987f-42b0-b2b5-afa20c7b4455",
+  "createdAt": "2026-03-06T01:59:09.716Z",
+  "runtimeVersion": "exposdk:54.0.0",
+  "launchAsset": {
+    "key": "bundle-1772762349716-18442",
+    "contentType": "application/javascript",
+    "url": "https://e50f9c2a-6981-4ebc-a21d-ad2512d1436c-00-3hk225zico79p.riker.replit.dev/1772762349716-18442/_expo/static/js/ios/bundle.js"
+  },
+  "assets": [],
+  "metadata": {},
+  "extra": {
+    "eas": {
+      "projectId": "55680356-b419-4dd2-95ff-ff53450a8477"
+    },
+    "expoClient": {
+      "name": "محاسب",
+      "slug": "mohaseb-app",
+      "version": "1.0.0",
+      "orientation": "portrait",
+      "icon": "./assets/images/icon.png",
+      "scheme": "mohaseb",
+      "userInterfaceStyle": "automatic",
+      "newArchEnabled": true,
+      "ios": {
+        "supportsTablet": true,
+        "bundleIdentifier": "com.mohaseb.app"
+      },
+      "android": {
+        "adaptiveIcon": {
+          "backgroundColor": "#4DAF88",
+          "foregroundImage": "./assets/images/adaptive-icon.png",
+          "foregroundImageUrl": "https://e50f9c2a-6981-4ebc-a21d-ad2512d1436c-00-3hk225zico79p.riker.replit.dev/assets/./assets/images/adaptive-icon.png"
+        },
+        "edgeToEdgeEnabled": true,
+        "predictiveBackGestureEnabled": false,
+        "package": "com.mohaseb.app",
+        "versionCode": 1,
+        "permissions": []
+      },
+      "web": {
+        "output": "single",
+        "favicon": "./assets/images/icon.png",
+        "name": "محاسب",
+        "shortName": "محاسب",
+        "description": "تطبيق محاسبي متكامل لإدارة الحسابات والحوالات وصرف العملات",
+        "lang": "ar",
+        "dir": "rtl",
+        "themeColor": "#4DAF88",
+        "backgroundColor": "#000000",
+        "display": "standalone",
+        "orientation": "portrait",
+        "startUrl": "/",
+        "scope": "/"
+      },
+      "plugins": [
+        [
+          "expo-splash-screen",
+          {
+            "image": "./assets/images/splash-icon.png",
+            "imageWidth": 200,
+            "resizeMode": "contain",
+            "backgroundColor": "#ffffff",
+            "dark": {
+              "backgroundColor": "#000000"
+            }
+          }
+        ],
+        "expo-web-browser"
+      ],
+      "experiments": {
+        "reactCompiler": true
+      },
+      "owner": "mualbawi92",
+      "extra": {
+        "eas": {
+          "projectId": "55680356-b419-4dd2-95ff-ff53450a8477"
+        }
+      },
+      "_internal": {
+        "isDebug": false,
+        "projectRoot": "/home/runner/workspace",
+        "dynamicConfigPath": {},
+        "staticConfigPath": "/home/runner/workspace/app.json",
+        "packageJsonPath": "/home/runner/workspace/package.json",
+        "pluginHistory": {
+          "expo-splash-screen": {
+            "name": "expo-splash-screen",
+            "version": "31.0.11"
+          },
+          "expo-web-browser": {
+            "name": "expo-web-browser",
+            "version": "15.0.9"
+          }
+        }
+      },
+      "sdkVersion": "54.0.0",
+      "platforms": [
+        "ios",
+        "android",
+        "web"
+      ],
+      "androidStatusBar": {
+        "backgroundColor": "#ffffff"
+      },
+      "iconUrl": "https://e50f9c2a-6981-4ebc-a21d-ad2512d1436c-00-3hk225zico79p.riker.replit.dev/assets/./assets/images/icon.png",
+      "hostUri": "e50f9c2a-6981-4ebc-a21d-ad2512d1436c-00-3hk225zico79p.riker.replit.dev/ios"
+    },
+    "expoGo": {
+      "debuggerHost": "e50f9c2a-6981-4ebc-a21d-ad2512d1436c-00-3hk225zico79p.riker.replit.dev/ios",
+      "developer": {
+        "tool": "expo-cli",
+        "projectRoot": "/home/runner/workspace"
+      },
+      "packagerOpts": {
+        "dev": false
+      },
+      "mainModuleName": "client/index"
+    },
+    "scopeKey": "@anonymous/mohaseb-app-333a7552-0468-43ad-a09e-0aba0d7cf974"
+  }
+}

@@ -197,7 +197,7 @@ export default function TrialBalanceScreen() {
     if (!hasBalance) return null;
 
     return (
-      <View style={[styles.row, { backgroundColor: index % 2 === 0 ? theme.backgroundSecondary : theme.background }]}>
+      <View style={[styles.row, { backgroundColor: index % 2 === 0 ? theme.backgroundSecondary : theme.backgroundDefault }]}>
         <View style={styles.balanceCol}>
           <ThemedText style={[styles.amountText, { color: item.creditBalance > 0 ? theme.success : theme.textSecondary }]}>
             {item.creditBalance > 0 ? item.creditBalance.toLocaleString("en-US") : "-"}
