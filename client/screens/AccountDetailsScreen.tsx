@@ -55,6 +55,7 @@ export default function AccountDetailsScreen() {
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [reconciledIds, setReconciledIds] = useState<Set<string>>(new Set());
+  const [reconcileConfirm, setReconcileConfirm] = useState<{ id: string; isReconciled: boolean } | null>(null);
 
   const reconciliationKey = `reconciled_${initialAccount.id}`;
 
@@ -67,19 +68,27 @@ export default function AccountDetailsScreen() {
     } catch {}
   }, [reconciliationKey]);
 
-  const toggleReconciled = useCallback(async (entryId: string) => {
+  const toggleReconciled = useCallback((entryId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const isReconciled = reconciledIds.has(entryId);
+    setReconcileConfirm({ id: entryId, isReconciled });
+  }, [reconciledIds]);
+
+  const confirmReconcile = useCallback(() => {
+    if (!reconcileConfirm) return;
+    const { id } = reconcileConfirm;
     setReconciledIds(prev => {
       const next = new Set(prev);
-      if (next.has(entryId)) {
-        next.delete(entryId);
+      if (next.has(id)) {
+        next.delete(id);
       } else {
-        next.add(entryId);
+        next.add(id);
       }
       AsyncStorage.setItem(reconciliationKey, JSON.stringify([...next]));
       return next;
     });
-  }, [reconciliationKey]);
+    setReconcileConfirm(null);
+  }, [reconcileConfirm, reconciliationKey]);
 
   const loadData = useCallback(async () => {
     const [updatedAccount, txns, comms, settings] = await Promise.all([
@@ -1126,6 +1135,47 @@ export default function AccountDetailsScreen() {
           </View>
         </View>
       </Modal>
+
+      <Modal
+        visible={reconcileConfirm !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReconcileConfirm(null)}
+      >
+        <View style={styles.reconcileOverlay}>
+          <View style={[styles.reconcileDialog, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+            <View style={styles.reconcileIconWrap}>
+              <Feather
+                name={reconcileConfirm?.isReconciled ? "x-circle" : "check-circle"}
+                size={40}
+                color={reconcileConfirm?.isReconciled ? theme.error : theme.success}
+              />
+            </View>
+            <ThemedText type="h3" style={styles.reconcileTitle}>
+              {reconcileConfirm?.isReconciled ? "إلغاء المطابقة" : "تأكيد المطابقة"}
+            </ThemedText>
+            <ThemedText type="body" style={[styles.reconcileMessage, { color: theme.textSecondary }]}>
+              {reconcileConfirm?.isReconciled
+                ? "هل تريد إلغاء مطابقة هذا القيد؟"
+                : "هل تريد تأكيد مطابقة هذا القيد؟"}
+            </ThemedText>
+            <View style={styles.reconcileActions}>
+              <Pressable
+                onPress={() => setReconcileConfirm(null)}
+                style={[styles.reconcileBtn2, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+              >
+                <ThemedText type="body" style={{ fontWeight: "600" }}>إلغاء</ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={confirmReconcile}
+                style={[styles.reconcileBtn2, { backgroundColor: reconcileConfirm?.isReconciled ? theme.error : theme.success }]}
+              >
+                <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "600" }}>موافق</ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </GradientBackground>
   );
 }
@@ -1169,4 +1219,11 @@ const styles = StyleSheet.create({
   cancelledEntry: { textDecorationLine: "line-through" as const },
   reconcileBtn: { width: 24, alignItems: "center" as const, justifyContent: "center" as const },
   reconcileCol: { width: 24, alignItems: "center" as const, justifyContent: "center" as const },
+  reconcileOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: Spacing.xl },
+  reconcileDialog: { width: "100%", maxWidth: 340, borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl, alignItems: "center" },
+  reconcileIconWrap: { marginBottom: Spacing.md },
+  reconcileTitle: { marginBottom: Spacing.sm, textAlign: "center" },
+  reconcileMessage: { marginBottom: Spacing.xl, textAlign: "center" },
+  reconcileActions: { flexDirection: "row", gap: Spacing.md, width: "100%" },
+  reconcileBtn2: { flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, alignItems: "center" },
 });
