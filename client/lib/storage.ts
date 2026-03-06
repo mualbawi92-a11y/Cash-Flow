@@ -576,7 +576,7 @@ export async function recalculateAllBalances(): Promise<void> {
         commAcc.balances[currency] = (commAcc.balances[currency] || 0) + c.amount;
       }
     } else if (c.type === "paid") {
-      // عمولة مدفوعة: ندفع للعميل → دائن (له)
+      // عمولة مدفوعة: ندفع للعميل → العميل دائن (له)، حساب العمولات مدين (عليه)
       const clientAcc = accounts.find(a => a.id === c.accountId);
       const commAcc = accounts.find(a => a.id === c.commissionAccountId);
       if (clientAcc) {
@@ -585,7 +585,7 @@ export async function recalculateAllBalances(): Promise<void> {
       }
       if (commAcc) {
         if (!commAcc.balances) commAcc.balances = {};
-        commAcc.balances[currency] = (commAcc.balances[currency] || 0) + c.amount;
+        commAcc.balances[currency] = (commAcc.balances[currency] || 0) - c.amount;
       }
     }
   }
