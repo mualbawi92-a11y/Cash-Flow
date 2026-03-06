@@ -12,7 +12,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { FAB } from "@/components/FAB";
 import { StatCard } from "@/components/StatCard";
 import { DatePickerField } from "@/components/DatePickerField";
-import { CountryFlag } from "@/components/CountryFlag";
 import { Transaction, formatCurrency, CURRENCIES } from "@/types/transaction";
 import { getTransactions } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
@@ -119,10 +118,7 @@ export default function CurrencyExchangeListScreen() {
               onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCurrencyFilter(c.code); }}
               style={[styles.currencyButton, { backgroundColor: currencyFilter === c.code ? theme.primary : theme.backgroundSecondary }]}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                <CountryFlag countryCode={c.countryCode} size={14} />
-                <ThemedText type="small" style={{ color: currencyFilter === c.code ? "#FFFFFF" : theme.textSecondary }}>{c.code}</ThemedText>
-              </View>
+              <ThemedText type="small" style={{ color: currencyFilter === c.code ? "#FFFFFF" : theme.textSecondary }}>{c.code}</ThemedText>
             </Pressable>
           ))}
         </ScrollView>

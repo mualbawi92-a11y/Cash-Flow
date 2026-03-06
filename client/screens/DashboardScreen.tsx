@@ -14,7 +14,8 @@ import { HeaderTitle } from "@/components/HeaderTitle";
 import { StatCard } from "@/components/StatCard";
 import { TransactionCard } from "@/components/TransactionCard";
 import { EmptyState } from "@/components/EmptyState";
-import { Transaction, AccountBalance, getExchangeRate, Commission, CURRENCIES, getCurrencySymbol, Account } from "@/types/transaction";
+import { Transaction, AccountBalance, getExchangeRate, Commission, CURRENCIES, getCurrencySymbol, getCurrencyCountryCode, Account } from "@/types/transaction";
+import { CountryFlag } from "@/components/CountryFlag";
 import { getTransactions, getAccounts, getCommissions, getSettings, AppSettings } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
@@ -210,6 +211,7 @@ export default function DashboardScreen() {
           <View style={styles.balanceAmountContainer}>
             {balanceVisible ? (
               <View style={styles.balanceNumbers}>
+                <CountryFlag countryCode={getCurrencyCountryCode(selectedCurrency)} size={18} />
                 <ThemedText style={styles.balanceCurrencyCode}>{selectedCurrency}</ThemedText>
                 <ThemedText
                   style={[styles.balanceWhole, { fontSize: balanceParts.whole.length > 12 ? 18 : balanceParts.whole.length > 9 ? 22 : balanceParts.whole.length > 6 ? 26 : 30 }]}
@@ -223,6 +225,7 @@ export default function DashboardScreen() {
               </View>
             ) : (
               <View style={styles.balanceNumbers}>
+                <CountryFlag countryCode={getCurrencyCountryCode(selectedCurrency)} size={18} />
                 <ThemedText style={styles.balanceCurrencyCode}>{selectedCurrency}</ThemedText>
                 <ThemedText style={styles.balanceWhole}>***</ThemedText>
               </View>
