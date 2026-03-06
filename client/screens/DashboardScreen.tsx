@@ -187,6 +187,7 @@ export default function DashboardScreen() {
             style={styles.currencySelector}
             testID="currency-selector"
           >
+            <CountryFlag countryCode={getCurrencyCountryCode(selectedCurrency)} size={16} />
             <ThemedText style={styles.currencySelectorText}>
               {currencyInfo?.name || selectedCurrency}
             </ThemedText>
@@ -211,7 +212,6 @@ export default function DashboardScreen() {
           <View style={styles.balanceAmountContainer}>
             {balanceVisible ? (
               <View style={styles.balanceNumbers}>
-                <CountryFlag countryCode={getCurrencyCountryCode(selectedCurrency)} size={18} />
                 <ThemedText style={styles.balanceCurrencyCode}>{selectedCurrency}</ThemedText>
                 <ThemedText
                   style={[styles.balanceWhole, { fontSize: balanceParts.whole.length > 12 ? 18 : balanceParts.whole.length > 9 ? 22 : balanceParts.whole.length > 6 ? 26 : 30 }]}
@@ -225,7 +225,6 @@ export default function DashboardScreen() {
               </View>
             ) : (
               <View style={styles.balanceNumbers}>
-                <CountryFlag countryCode={getCurrencyCountryCode(selectedCurrency)} size={18} />
                 <ThemedText style={styles.balanceCurrencyCode}>{selectedCurrency}</ThemedText>
                 <ThemedText style={styles.balanceWhole}>***</ThemedText>
               </View>
