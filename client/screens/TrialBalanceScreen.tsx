@@ -12,7 +12,7 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { Account, formatCurrency, getAccountTypeName, CURRENCIES, getCurrencySymbol } from "@/types/transaction";
-import { getAccounts, getSettings } from "@/lib/storage";
+import { getAccounts, getSettings, recalculateAllBalances } from "@/lib/storage";
 
 interface TrialBalanceRow {
   accountId: string;
@@ -33,6 +33,7 @@ export default function TrialBalanceScreen() {
   const [selectedCurrency, setSelectedCurrency] = useState<string>("IQD");
 
   const loadData = useCallback(async () => {
+    await recalculateAllBalances();
     const [accounts, settings] = await Promise.all([getAccounts(), getSettings()]);
     const currencies = settings.activeCurrencies || ["IQD"];
     setActiveCurrencies(currencies);
@@ -89,6 +90,7 @@ export default function TrialBalanceScreen() {
     setSelectedCurrency(currency);
     setLoading(true);
 
+    await recalculateAllBalances();
     const accounts = await getAccounts();
     const allRows: TrialBalanceRow[] = [];
 
