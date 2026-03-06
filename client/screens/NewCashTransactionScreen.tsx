@@ -50,7 +50,7 @@ export default function NewCashTransactionScreen() {
 
   useEffect(() => {
     if (editTransaction) {
-      setAmount(editTransaction.amount?.toString() || "");
+      setAmount(editTransaction.amount ? formatAmountInput(editTransaction.amount.toString()) : "");
       setCurrency(editTransaction.currency || "USD");
       setNotes(editTransaction.notes || "");
       const accountId = editTransaction.type === "receipt" ? editTransaction.accountId : editTransaction.toAccountId;
@@ -159,6 +159,13 @@ export default function NewCashTransactionScreen() {
         </View>
       </View>
 
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          التاريخ
+        </ThemedText>
+        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
+      </View>
+
       <View style={styles.amountSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
           المبلغ
@@ -218,13 +225,6 @@ export default function NewCashTransactionScreen() {
           )}
           <Feather name="chevron-down" size={20} color={theme.textSecondary} />
         </Pressable>
-      </View>
-
-      <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          التاريخ
-        </ThemedText>
-        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
       </View>
 
       <View style={styles.inputSection}>

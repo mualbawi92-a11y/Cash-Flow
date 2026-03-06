@@ -403,6 +403,13 @@ export default function NewBankDepositScreen() {
         </Pressable>
       </View>
 
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          التاريخ
+        </ThemedText>
+        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
+      </View>
+
       <View style={styles.amountSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
           المبلغ
@@ -562,13 +569,6 @@ export default function NewBankDepositScreen() {
           />
         </View>
       ) : null}
-
-      <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          التاريخ
-        </ThemedText>
-        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
-      </View>
 
       <View style={styles.inputSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>

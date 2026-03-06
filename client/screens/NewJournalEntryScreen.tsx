@@ -54,7 +54,7 @@ export default function NewJournalEntryScreen() {
 
   useEffect(() => {
     if (editTransaction && accounts.length > 0) {
-      setAmount(editTransaction.amount?.toString() || "");
+      setAmount(editTransaction.amount ? formatAmountInput(editTransaction.amount.toString()) : "");
       setCurrency(editTransaction.currency || "USD");
       setNotes(editTransaction.notes || "");
       setTransactionDate(new Date(editTransaction.createdAt));
@@ -269,6 +269,13 @@ export default function NewJournalEntryScreen() {
         </View>
       </View>
 
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          التاريخ
+        </ThemedText>
+        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
+      </View>
+
       <View style={styles.amountSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
           المبلغ
@@ -426,13 +433,6 @@ export default function NewJournalEntryScreen() {
             textAlign="right"
           />
         ) : null}
-      </View>
-
-      <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          التاريخ
-        </ThemedText>
-        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
       </View>
 
       <View style={styles.inputSection}>

@@ -374,6 +374,13 @@ export default function CurrencyExchangeScreen() {
       )}
 
       <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          التاريخ
+        </ThemedText>
+        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
+      </View>
+
+      <View style={styles.inputSection}>
         <CurrencyPicker 
           value={foreignCurrency} 
           onChange={setForeignCurrency} 
@@ -429,13 +436,6 @@ export default function CurrencyExchangeScreen() {
             : `نشتري ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} من الزبون مقابل ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
           }
         </ThemedText>
-      </View>
-
-      <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          التاريخ
-        </ThemedText>
-        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
       </View>
 
       <View style={styles.inputSection}>

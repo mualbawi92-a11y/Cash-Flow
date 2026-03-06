@@ -234,6 +234,13 @@ export default function NewAccountingEntryScreen() {
           </View>
         </View>
 
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            التاريخ
+          </ThemedText>
+          <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
+        </View>
+
         <View style={styles.headerRow}>
           <View style={styles.headerField}>
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>رقم القيد</ThemedText>
@@ -345,13 +352,6 @@ export default function NewAccountingEntryScreen() {
             <ThemedText type="small" style={{ color: theme.textSecondary }}>فرق الطرفين</ThemedText>
             <ThemedText type="h4" style={{ color: Math.abs(difference) < 0.001 ? theme.success : theme.error }}>{formatNumber(difference)}</ThemedText>
           </View>
-        </View>
-
-        <View style={styles.inputSection}>
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-            التاريخ
-          </ThemedText>
-          <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
         </View>
 
         <Button
