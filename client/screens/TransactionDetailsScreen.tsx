@@ -8,8 +8,9 @@ import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
+import { DatePickerField } from "@/components/DatePickerField";
 import { Transaction, JournalLine, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
-import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction, saveTransaction, generateId, recalculateAllBalances } from "@/lib/storage";
+import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction, saveTransaction, generateId, recalculateAllBalances, updateTransaction } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -48,12 +49,13 @@ export default function TransactionDetailsScreen() {
   const [loading, setLoading] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [transactionDate, setTransactionDate] = useState(new Date(transaction.createdAt));
 
-  const formattedDate = new Date(transaction.createdAt).toLocaleDateString("en-GB", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+  const handleDateChange = async (newDate: Date) => {
+    setTransactionDate(newDate);
+    await updateTransaction(transaction.id, { createdAt: newDate.toISOString() });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  };
 
   const getIcon = () => {
     switch (transaction.type) {
@@ -211,7 +213,10 @@ export default function TransactionDetailsScreen() {
         <DetailRow label="نوع المعاملة" value={typeName} />
         <DetailRow label="الحالة" value={getTransactionStatusName(transaction.status)} />
         <DetailRow label="رقم المعاملة" value={transaction.id} />
-        <DetailRow label="التاريخ" value={formattedDate} />
+        <View style={styles.dateEditRow}>
+          <ThemedText type="body" style={{ color: theme.textSecondary }}>التاريخ</ThemedText>
+          <DatePickerField value={transactionDate} onChange={handleDateChange} label="التاريخ" />
+        </View>
 
         {transaction.accountName ? (
           <DetailRow label="الحساب المدين" value={transaction.accountName} valueColor={theme.error} />
@@ -388,6 +393,7 @@ const styles = StyleSheet.create({
   detailsCard: { borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl, marginBottom: Spacing.xl },
   detailsTitle: { marginBottom: Spacing.lg },
   detailRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: Spacing.md },
+  dateEditRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: Spacing.sm },
   detailValue: { fontWeight: "500", textAlign: "left", flex: 1, marginLeft: Spacing.md },
   actionsRow: { flexDirection: "row", gap: Spacing.md, marginBottom: Spacing.lg },
   actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
