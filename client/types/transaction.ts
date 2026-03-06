@@ -83,20 +83,24 @@ export interface UserProfile {
 }
 
 export const CURRENCIES = [
-  { code: "USD", name: "دولار أمريكي", symbol: "$", flag: "\u{1F1FA}\u{1F1F8}" },
-  { code: "EUR", name: "يورو", symbol: "€", flag: "\u{1F1EA}\u{1F1FA}" },
-  { code: "GBP", name: "جنيه إسترليني", symbol: "£", flag: "\u{1F1EC}\u{1F1E7}" },
-  { code: "SAR", name: "ريال سعودي", symbol: "﷼", flag: "\u{1F1F8}\u{1F1E6}" },
-  { code: "AED", name: "درهم إماراتي", symbol: "د.إ", flag: "\u{1F1E6}\u{1F1EA}" },
-  { code: "KWD", name: "دينار كويتي", symbol: "د.ك", flag: "\u{1F1F0}\u{1F1FC}" },
-  { code: "IQD", name: "دينار عراقي", symbol: "د.ع", flag: "\u{1F1EE}\u{1F1F6}" },
-  { code: "JOD", name: "دينار أردني", symbol: "د.أ", flag: "\u{1F1EF}\u{1F1F4}" },
-  { code: "EGP", name: "جنيه مصري", symbol: "ج.م", flag: "\u{1F1EA}\u{1F1EC}" },
-  { code: "TRY", name: "ليرة تركية", symbol: "₺", flag: "\u{1F1F9}\u{1F1F7}" },
+  { code: "USD", name: "دولار أمريكي", symbol: "$", countryCode: "us" },
+  { code: "EUR", name: "يورو", symbol: "€", countryCode: "eu" },
+  { code: "GBP", name: "جنيه إسترليني", symbol: "£", countryCode: "gb" },
+  { code: "SAR", name: "ريال سعودي", symbol: "﷼", countryCode: "sa" },
+  { code: "AED", name: "درهم إماراتي", symbol: "د.إ", countryCode: "ae" },
+  { code: "KWD", name: "دينار كويتي", symbol: "د.ك", countryCode: "kw" },
+  { code: "IQD", name: "دينار عراقي", symbol: "د.ع", countryCode: "iq" },
+  { code: "JOD", name: "دينار أردني", symbol: "د.أ", countryCode: "jo" },
+  { code: "EGP", name: "جنيه مصري", symbol: "ج.م", countryCode: "eg" },
+  { code: "TRY", name: "ليرة تركية", symbol: "₺", countryCode: "tr" },
 ];
 
-export const getCurrencyFlag = (code: string): string => {
-  return CURRENCIES.find((c) => c.code === code)?.flag || "";
+export const getCurrencyCountryCode = (code: string): string => {
+  return CURRENCIES.find((c) => c.code === code)?.countryCode || "";
+};
+
+export const getFlagUrl = (countryCode: string, size: number = 24): string => {
+  return `https://flagcdn.com/w${size}/${countryCode}.png`;
 };
 
 export const ACCOUNT_TYPES = [
