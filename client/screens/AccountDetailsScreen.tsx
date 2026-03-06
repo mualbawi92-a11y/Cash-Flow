@@ -574,16 +574,23 @@ export default function AccountDetailsScreen() {
     };
     
     const totalRows = filteredStatements.length;
-    const rows = filteredStatements.map((s, index) => `
+    const rows = filteredStatements.map((s, index) => {
+      const balanceColor = s.balance < 0 ? '#dc2626' : s.balance > 0 ? '#16a34a' : '#374151';
+      return `
       <tr>
-        <td class="balance-col" style="font-weight: 600;">${s.balance.toLocaleString("en-US")}</td>
-        <td class="amount-col">${s.credit > 0 ? s.credit.toLocaleString("en-US") : '-'}</td>
-        <td class="amount-col">${s.debit > 0 ? s.debit.toLocaleString("en-US") : '-'}</td>
-        <td class="desc-col">${s.description}</td>
-        <td class="date-col">${getDateTime(s)}</td>
         <td class="num-col">${totalRows - index}</td>
-      </tr>
-    `).join("");
+        <td class="date-col">${getDateTime(s)}</td>
+        <td class="desc-col">${s.description}</td>
+        <td class="amount-col debit">${s.debit > 0 ? s.debit.toLocaleString("en-US") : '-'}</td>
+        <td class="amount-col credit">${s.credit > 0 ? s.credit.toLocaleString("en-US") : '-'}</td>
+        <td class="balance-col" style="color: ${balanceColor}; font-weight: 700;">${s.balance.toLocaleString("en-US")}</td>
+      </tr>`;
+    }).join("");
+
+    const totalDebit = filteredStatements.reduce((sum, s) => sum + s.debit, 0);
+    const totalCredit = filteredStatements.reduce((sum, s) => sum + s.credit, 0);
+    const finalBalance = filteredStatements.length > 0 ? filteredStatements[0].balance : 0;
+    const finalBalanceColor = finalBalance < 0 ? '#dc2626' : finalBalance > 0 ? '#16a34a' : '#374151';
 
     const html = `
       <!DOCTYPE html>
@@ -592,124 +599,184 @@ export default function AccountDetailsScreen() {
         <meta charset="UTF-8">
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { 
-            font-family: 'Segoe UI', Tahoma, Arial, sans-serif; 
-            padding: 15px; 
-            direction: rtl; 
+          @page { margin: 10mm; }
+          body {
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            padding: 10px;
+            direction: rtl;
             background: white;
             font-size: 11px;
+            color: #1f2937;
           }
           .header {
             display: flex;
             justify-content: space-between;
-            align-items: flex-start;
-            margin-bottom: 15px;
-            padding-bottom: 10px;
-            border-bottom: 2px solid #1e3a8a;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 12px 15px;
+            background: linear-gradient(135deg, #065f46 0%, #047857 50%, #059669 100%);
+            border-radius: 8px;
+            color: white;
           }
-          .client-info {
+          .company-info {
             text-align: right;
             flex: 1;
           }
-          .company-info {
-            text-align: left;
-            flex: 1;
+          .company-name {
+            font-size: 18px;
+            font-weight: 800;
+            margin-bottom: 4px;
+            letter-spacing: 0.5px;
+          }
+          .company-detail {
+            font-size: 10px;
+            opacity: 0.9;
+            margin-bottom: 2px;
           }
           .logo-section {
-            flex: 0.8;
-            text-align: center;
+            flex-shrink: 0;
+            margin: 0 15px;
           }
           .logo-section img {
-            max-height: 70px;
-            max-width: 100px;
+            max-height: 65px;
+            max-width: 90px;
+            border-radius: 6px;
           }
           .logo-placeholder {
-            width: 70px;
-            height: 70px;
-            margin: 0 auto;
-            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+            width: 55px;
+            height: 55px;
+            background: rgba(255,255,255,0.2);
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: white;
-            font-size: 24px;
+            font-size: 22px;
             font-weight: bold;
           }
-          .info-row { 
-            font-size: 11px; 
-            margin-bottom: 3px;
-            color: #374151;
+          .account-box {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 6px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
           }
-          .info-label { 
-            color: #6B7280;
-          }
-          .company-name {
-            font-size: 14px;
-            font-weight: bold;
-            color: #1e3a8a;
+          .account-box-row {
+            display: flex;
+            justify-content: space-between;
             margin-bottom: 3px;
           }
-          table { 
-            width: 100%; 
+          .account-box-row:last-child { margin-bottom: 0; }
+          .account-label {
+            font-size: 10px;
+            color: #6b7280;
+            font-weight: 500;
+          }
+          .account-value {
+            font-size: 11px;
+            font-weight: 600;
+            color: #065f46;
+          }
+          table {
+            width: 100%;
             border-collapse: collapse;
             font-size: 10px;
-          }
-          th { 
-            background: #1e3a8a;
-            color: white; 
-            padding: 8px 5px;
-            font-weight: 600;
-            text-align: center;
-            border: 1px solid #1e3a8a;
-          }
-          td { 
-            padding: 6px 5px;
-            text-align: center;
+            border-radius: 6px;
+            overflow: hidden;
             border: 1px solid #d1d5db;
           }
-          tr:nth-child(even) { background: #f3f4f6; }
+          thead th {
+            background: #065f46;
+            color: white;
+            padding: 8px 6px;
+            font-weight: 600;
+            text-align: center;
+            font-size: 10px;
+            border: none;
+            border-left: 1px solid rgba(255,255,255,0.15);
+          }
+          thead th:last-child { border-left: none; }
+          td {
+            padding: 6px;
+            text-align: center;
+            border-bottom: 1px solid #e5e7eb;
+            border-left: 1px solid #e5e7eb;
+          }
+          td:last-child { border-left: none; }
+          tr:nth-child(even) { background: #f9fafb; }
           tr:nth-child(odd) { background: white; }
-          .date-col { width: 70px; font-size: 9px; line-height: 1.3; }
-          .desc-col { text-align: right; min-width: 150px; }
-          .amount-col { width: 80px; }
-          .balance-col { width: 85px; }
-          .num-col { width: 30px; background: #f3f4f6; }
+          tr:hover { background: #f0fdf4; }
+          .num-col { width: 28px; color: #9ca3af; font-size: 9px; }
+          .date-col { width: 65px; font-size: 8.5px; line-height: 1.4; color: #6b7280; }
+          .desc-col { text-align: right; padding-right: 10px; min-width: 140px; font-size: 9.5px; }
+          .amount-col { width: 75px; font-weight: 500; }
+          .amount-col.debit { color: #dc2626; }
+          .amount-col.credit { color: #16a34a; }
+          .balance-col { width: 80px; font-size: 10px; }
+          .totals-row td {
+            background: #f0fdf4;
+            font-weight: 700;
+            font-size: 10.5px;
+            border-top: 2px solid #065f46;
+            padding: 8px 6px;
+          }
+          .footer {
+            margin-top: 10px;
+            text-align: center;
+            font-size: 8px;
+            color: #9ca3af;
+            padding-top: 8px;
+            border-top: 1px solid #e5e7eb;
+          }
         </style>
       </head>
       <body>
         <div class="header">
-          <div class="client-info">
-            <div class="info-row"><span class="info-label">اسم الحساب :-</span> ${account.name}</div>
-            <div class="info-row"><span class="info-label">تاريخ فتح الحساب :-</span> ${accountOpenDate}</div>
-            ${account.phone ? `<div class="info-row"><span class="info-label">الرقم :-</span> ${account.phone}</div>` : ''}
-            ${account.address ? `<div class="info-row"><span class="info-label">العنوان :-</span> ${account.address}</div>` : ''}
+          <div class="company-info">
+            <div class="company-name">${company.name}</div>
+            ${company.address ? `<div class="company-detail">${company.address}</div>` : ''}
+            ${company.phone ? `<div class="company-detail">${company.phone}</div>` : ''}
           </div>
           <div class="logo-section">
             ${company.logo ? `<img src="${company.logo}" alt="Logo" />` : `<div class="logo-placeholder">${company.name.charAt(0)}</div>`}
           </div>
-          <div class="company-info">
-            <div class="company-name">${company.name}</div>
-            ${company.address ? `<div class="info-row">${company.address}</div>` : ''}
-            ${company.phone ? `<div class="info-row">${company.phone}</div>` : ''}
-          </div>
         </div>
-        
+
+        <div class="account-box">
+          <div class="account-box-row">
+            <div><span class="account-label">اسم الحساب: </span><span class="account-value">${account.name}</span></div>
+            <div><span class="account-label">تاريخ الفتح: </span><span class="account-value">${accountOpenDate}</span></div>
+          </div>
+          ${account.phone || account.address ? `<div class="account-box-row">
+            ${account.phone ? `<div><span class="account-label">الهاتف: </span><span class="account-value">${account.phone}</span></div>` : '<div></div>'}
+            ${account.address ? `<div><span class="account-label">العنوان: </span><span class="account-value">${account.address}</span></div>` : '<div></div>'}
+          </div>` : ''}
+        </div>
+
         <table>
           <thead>
             <tr>
-              <th>الرصيد</th>
-              <th>دائن</th>
-              <th>مدين</th>
-              <th>تفاصيل</th>
-              <th>التاريخ</th>
               <th>م</th>
+              <th>التاريخ</th>
+              <th>تفاصيل</th>
+              <th>مدين</th>
+              <th>دائن</th>
+              <th>الرصيد</th>
             </tr>
           </thead>
           <tbody>
             ${rows}
+            <tr class="totals-row">
+              <td colspan="3" style="text-align: center; font-size: 10px;">المجموع</td>
+              <td style="color: #dc2626;">${totalDebit.toLocaleString("en-US")}</td>
+              <td style="color: #16a34a;">${totalCredit.toLocaleString("en-US")}</td>
+              <td style="color: ${finalBalanceColor};">${finalBalance.toLocaleString("en-US")}</td>
+            </tr>
           </tbody>
         </table>
+
+        <div class="footer">
+          تم الاستخراج بتاريخ ${currentDate} - ${company.name}
+        </div>
       </body>
       </html>
     `;
