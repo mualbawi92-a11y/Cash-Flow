@@ -7,6 +7,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { DatePickerField } from "@/components/DatePickerField";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
@@ -40,6 +41,7 @@ export default function CurrencyExchangeScreen() {
   const [cashBoxAccount, setCashBoxAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [notes, setNotes] = useState(editTransaction?.notes || "");
+  const [transactionDate, setTransactionDate] = useState(new Date());
   const [loading, setLoading] = useState(false);
   const [accountModalVisible, setAccountModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
@@ -56,6 +58,7 @@ export default function CurrencyExchangeScreen() {
     if (editTransaction && accounts.length > 0) {
       const client = accounts.find((a) => a.id === editTransaction.accountId);
       if (client) setClientAccount(client);
+      setTransactionDate(new Date(editTransaction.createdAt));
     }
   }, [editTransaction, accounts]);
 
@@ -139,7 +142,7 @@ export default function CurrencyExchangeScreen() {
       toAccountName: currencyTradingAccount?.name,
       notes: `${operationLabel} ${foreignCurrency} - ${modeLabel}${notes ? " - " + notes.trim() : ""}`,
       status: "completed",
-      createdAt: new Date().toISOString(),
+      createdAt: transactionDate.toISOString(),
     };
 
     await saveTransaction(transaction);
@@ -426,6 +429,13 @@ export default function CurrencyExchangeScreen() {
             : `نشتري ${amount || "0"} ${getCurrencySymbol(foreignCurrency)} من الزبون مقابل ${formatCurrency(calculatedIQDAmount(), LOCAL_CURRENCY)}`
           }
         </ThemedText>
+      </View>
+
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          التاريخ
+        </ThemedText>
+        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
       </View>
 
       <View style={styles.inputSection}>

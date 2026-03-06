@@ -7,6 +7,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { DatePickerField } from "@/components/DatePickerField";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
@@ -43,6 +44,7 @@ export default function NewTransferScreen() {
   const [commissionType, setCommissionType] = useState<CommissionType>(editTransaction?.commissionType || "none");
   const [commissionAmount, setCommissionAmount] = useState(editTransaction?.commissionAmount ? formatAmountInput(editTransaction.commissionAmount.toString()) : "");
   const [notes, setNotes] = useState(editTransaction?.notes || "");
+  const [transactionDate, setTransactionDate] = useState(new Date());
   const [receivingCity, setReceivingCity] = useState(editTransaction?.receivingCity || "");
   const [cities, setCities] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -71,6 +73,7 @@ export default function NewTransferScreen() {
       const credit = accounts.find((a) => a.id === editTransaction.toAccountId);
       if (debit) setDebitAccount(debit);
       if (credit) setCreditAccount(credit);
+      setTransactionDate(new Date(editTransaction.createdAt));
     }
   }, [editTransaction, accounts]);
 
@@ -161,6 +164,7 @@ export default function NewTransferScreen() {
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
+          createdAt: transactionDate.toISOString(),
         });
 
         await updateAccountCurrencyBalance(creditAccount!.id, currency, amountValue);
@@ -207,6 +211,7 @@ export default function NewTransferScreen() {
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
+          createdAt: transactionDate.toISOString(),
         });
 
         await updateAccountCurrencyBalance(debitAccount!.id, currency, -amountValue);
@@ -247,7 +252,7 @@ export default function NewTransferScreen() {
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
           status: "completed",
-          createdAt: new Date().toISOString(),
+          createdAt: transactionDate.toISOString(),
         };
 
         await saveTransaction(transaction);
@@ -296,7 +301,7 @@ export default function NewTransferScreen() {
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
           status: "completed",
-          createdAt: new Date().toISOString(),
+          createdAt: transactionDate.toISOString(),
         };
 
         await saveTransaction(transaction);
@@ -723,6 +728,13 @@ export default function NewTransferScreen() {
           />
         </View>
       ) : null}
+
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          التاريخ
+        </ThemedText>
+        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
+      </View>
 
       <View style={styles.inputSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>

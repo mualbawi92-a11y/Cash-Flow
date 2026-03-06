@@ -10,6 +10,7 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
+import { DatePickerField } from "@/components/DatePickerField";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, updateTransaction, createCommissionFromTransaction } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
@@ -38,6 +39,7 @@ export default function NewJournalEntryScreen() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
+  const [transactionDate, setTransactionDate] = useState(new Date());
   const [fromAccountModalVisible, setFromAccountModalVisible] = useState(false);
   const [toAccountModalVisible, setToAccountModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
@@ -55,6 +57,7 @@ export default function NewJournalEntryScreen() {
       setAmount(editTransaction.amount?.toString() || "");
       setCurrency(editTransaction.currency || "USD");
       setNotes(editTransaction.notes || "");
+      setTransactionDate(new Date(editTransaction.createdAt));
       const fromAcct = accounts.find(a => a.id === editTransaction.accountId);
       const toAcct = accounts.find(a => a.id === editTransaction.toAccountId);
       if (fromAcct) setFromAccount(fromAcct);
@@ -125,6 +128,7 @@ export default function NewJournalEntryScreen() {
         toAccountId: toAccount.id,
         toAccountName: toAccount.name,
         notes: notes.trim() || undefined,
+        createdAt: transactionDate.toISOString(),
       });
 
       await updateAccountCurrencyBalance(fromAccount.id, currency, -amountValue);
@@ -142,7 +146,7 @@ export default function NewJournalEntryScreen() {
         toAccountName: toAccount.name,
         notes: notes.trim() || undefined,
         status: "completed",
-        createdAt: new Date().toISOString(),
+        createdAt: transactionDate.toISOString(),
       };
 
       await saveTransaction(transaction);
@@ -422,6 +426,13 @@ export default function NewJournalEntryScreen() {
             textAlign="right"
           />
         ) : null}
+      </View>
+
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          التاريخ
+        </ThemedText>
+        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
       </View>
 
       <View style={styles.inputSection}>

@@ -7,6 +7,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { DatePickerField } from "@/components/DatePickerField";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
@@ -49,6 +50,7 @@ export default function NewAccountingEntryScreen() {
 
   const [currency, setCurrency] = useState("IQD");
   const [notes, setNotes] = useState("");
+  const [transactionDate, setTransactionDate] = useState(new Date());
   const [entryNumber, setEntryNumber] = useState(0);
   const [loading, setLoading] = useState(false);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -66,6 +68,7 @@ export default function NewAccountingEntryScreen() {
       setCurrency(editTransaction.currency || "IQD");
       setNotes(editTransaction.notes || "");
       setEntryNumber(editTransaction.entryNumber || 0);
+      setTransactionDate(new Date(editTransaction.createdAt));
       if (editTransaction.journalLines && editTransaction.journalLines.length > 0) {
         const editLines: LineItem[] = editTransaction.journalLines.map(jl => {
           const acct = accounts.find(a => a.id === jl.accountId);
@@ -169,6 +172,7 @@ export default function NewAccountingEntryScreen() {
         journalLines,
         entryNumber,
         notes: notes.trim() || undefined,
+        createdAt: transactionDate.toISOString(),
       });
       await recalculateAllBalances();
       setLoading(false);
@@ -185,7 +189,7 @@ export default function NewAccountingEntryScreen() {
       entryNumber,
       notes: notes.trim() || undefined,
       status: "completed",
-      createdAt: new Date().toISOString(),
+      createdAt: transactionDate.toISOString(),
     };
 
     await saveTransaction(transaction);
@@ -341,6 +345,13 @@ export default function NewAccountingEntryScreen() {
             <ThemedText type="small" style={{ color: theme.textSecondary }}>فرق الطرفين</ThemedText>
             <ThemedText type="h4" style={{ color: Math.abs(difference) < 0.001 ? theme.success : theme.error }}>{formatNumber(difference)}</ThemedText>
           </View>
+        </View>
+
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            التاريخ
+          </ThemedText>
+          <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
         </View>
 
         <Button

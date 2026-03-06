@@ -7,6 +7,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { DatePickerField } from "@/components/DatePickerField";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
@@ -38,6 +39,7 @@ export default function NewCashTransactionScreen() {
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [notes, setNotes] = useState("");
+  const [transactionDate, setTransactionDate] = useState(new Date());
   const [loading, setLoading] = useState(false);
   const [accountModalVisible, setAccountModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
@@ -56,6 +58,7 @@ export default function NewCashTransactionScreen() {
         const acct = accounts.find(a => a.id === accountId);
         if (acct) setSelectedAccount(acct);
       }
+      setTransactionDate(new Date(editTransaction.createdAt));
     }
   }, [editTransaction, accounts]);
 
@@ -102,6 +105,7 @@ export default function NewCashTransactionScreen() {
         toAccountId: type === "receipt" ? cashBox?.id : selectedAccount.id,
         toAccountName: type === "receipt" ? "الصندوق" : selectedAccount.name,
         notes: notes.trim() || undefined,
+        createdAt: transactionDate.toISOString(),
       });
       await recalculateAllBalances();
     } else {
@@ -116,7 +120,7 @@ export default function NewCashTransactionScreen() {
         toAccountName: type === "receipt" ? "الصندوق" : selectedAccount.name,
         notes: notes.trim() || undefined,
         status: "completed",
-        createdAt: new Date().toISOString(),
+        createdAt: transactionDate.toISOString(),
       };
 
       await saveTransaction(transaction);
@@ -214,6 +218,13 @@ export default function NewCashTransactionScreen() {
           )}
           <Feather name="chevron-down" size={20} color={theme.textSecondary} />
         </Pressable>
+      </View>
+
+      <View style={styles.inputSection}>
+        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          التاريخ
+        </ThemedText>
+        <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
       </View>
 
       <View style={styles.inputSection}>
