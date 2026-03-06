@@ -559,9 +559,7 @@ export default function AccountDetailsScreen() {
     return 0;
   }, [filteredStatements, calculatedBalances, selectedCurrency]);
 
-  const generatePDF = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    
+  const buildStatementHtml = async () => {
     const settings = await getSettings();
     const company = settings.company;
     
@@ -592,7 +590,7 @@ export default function AccountDetailsScreen() {
     const finalBalance = filteredStatements.length > 0 ? filteredStatements[0].balance : 0;
     const finalBalanceColor = finalBalance < 0 ? '#dc2626' : finalBalance > 0 ? '#16a34a' : '#374151';
 
-    const html = `
+    return `
       <!DOCTYPE html>
       <html dir="rtl" lang="ar">
       <head>
@@ -780,12 +778,26 @@ export default function AccountDetailsScreen() {
       </body>
       </html>
     `;
+  };
 
+  const sharePDF = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
+      const html = await buildStatementHtml();
       const { uri } = await Print.printToFileAsync({ html });
       await Sharing.shareAsync(uri, { UTI: ".pdf", mimeType: "application/pdf" });
     } catch (error) {
-      Alert.alert("خطأ", "فشل في إنشاء الملف");
+      console.error("Share PDF error:", error);
+    }
+  };
+
+  const printStatement = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const html = await buildStatementHtml();
+      await Print.printAsync({ html });
+    } catch (error) {
+      console.error("Print error:", error);
     }
   };
 
@@ -922,8 +934,16 @@ export default function AccountDetailsScreen() {
             <Feather name="filter" size={16} color={hasActiveFilters ? "#FFFFFF" : theme.text} />
           </Pressable>
           <Pressable
-            onPress={generatePDF}
+            onPress={printStatement}
+            style={[styles.iconButton, { backgroundColor: theme.primary }]}
+            testID="button-print"
+          >
+            <Feather name="printer" size={16} color="#FFFFFF" />
+          </Pressable>
+          <Pressable
+            onPress={sharePDF}
             style={[styles.iconButton, { backgroundColor: theme.success }]}
+            testID="button-share-pdf"
           >
             <Feather name="share" size={16} color="#FFFFFF" />
           </Pressable>
