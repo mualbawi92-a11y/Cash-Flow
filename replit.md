@@ -88,19 +88,6 @@
 - **يحسب الأرصدة**: بعد الاستيراد يعيد حساب جميع الأرصدة تلقائياً
 - **API Endpoint**: GET `/api/import/excel-data` يحلل ملفات Excel ويرجع JSON
 
-## Google Drive Backup (النسخ الاحتياطي على Google Drive)
-- **الموقع**: الإعدادات → قسم "النسخ الاحتياطي السحابي"
-- **الملفات**: `client/lib/googleDrive.ts`, `client/screens/SettingsScreen.tsx`
-- **المتطلب**: متغير البيئة `EXPO_PUBLIC_GOOGLE_CLIENT_ID` (Google OAuth Web Client ID)
-- **إعداد Google Cloud Console**:
-  1. أنشئ مشروع في https://console.cloud.google.com
-  2. فعّل Google Drive API
-  3. أنشئ OAuth 2.0 Client ID من نوع "Web application"
-  4. أضف Redirect URI: `mohaseb://auth/google`
-  5. انسخ Client ID وأضفه كـ `EXPO_PUBLIC_GOOGLE_CLIENT_ID` في Environment Secrets
-- **OAuth Flow**: expo-web-browser مع response_type=token (implicit flow)
-- **الملفات المحفوظة**: مجلد "محاسب - نسخ احتياطي" في Google Drive الخاص بالمستخدم
-- **ملاحظة**: Replit integration connector تم رفضه من المستخدم - يستخدم in-app OAuth
 
 ## Subscription System (نظام الاشتراك)
 - **الحالة الحالية**: معطّل مؤقتاً - البرنامج مفتوح بدون اشتراك (لإعادة التفعيل: أرجع الكود الأصلي لـ getSubscriptionStatus)
