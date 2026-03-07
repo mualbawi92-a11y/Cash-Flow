@@ -13,6 +13,7 @@ import NewJournalEntryScreen from "@/screens/NewJournalEntryScreen";
 import NewAccountingEntryScreen from "@/screens/NewAccountingEntryScreen";
 import CurrencyExchangeScreen from "@/screens/CurrencyExchangeScreen";
 import TrialBalanceScreen from "@/screens/TrialBalanceScreen";
+import ProfitLossScreen from "@/screens/ProfitLossScreen";
 import CashReceiptsScreen from "@/screens/CashReceiptsScreen";
 import CashPaymentsScreen from "@/screens/CashPaymentsScreen";
 import CurrencyExchangeListScreen from "@/screens/CurrencyExchangeListScreen";
@@ -33,6 +34,7 @@ export type RootStackParamList = {
   NewAccountingEntry: { transaction?: Transaction } | undefined;
   CurrencyExchange: { transaction?: Transaction } | undefined;
   TrialBalance: undefined;
+  ProfitLoss: undefined;
   CashReceiptsList: undefined;
   CashPaymentsList: undefined;
   CurrencyExchangeList: undefined;
@@ -141,6 +143,13 @@ export default function RootStackNavigator() {
         component={TrialBalanceScreen}
         options={{
           headerTitle: "ميزان المراجعة",
+        }}
+      />
+      <Stack.Screen
+        name="ProfitLoss"
+        component={ProfitLossScreen}
+        options={{
+          headerTitle: "المصاريف والأرباح",
         }}
       />
       <Stack.Screen

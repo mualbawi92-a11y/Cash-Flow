@@ -1,0 +1,540 @@
+import React, { useState, useCallback, useMemo } from "react";
+import { View, StyleSheet, FlatList, RefreshControl, Pressable, Modal, TextInput, Alert, Platform, ActivityIndicator } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect } from "@react-navigation/native";
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+
+import { ThemedText } from "@/components/ThemedText";
+import { GradientBackground } from "@/components/GradientBackground";
+import { useTheme } from "@/hooks/useTheme";
+import { Spacing, BorderRadius } from "@/constants/theme";
+import { Account, Commission, Transaction, CURRENCIES, getCurrencySymbol, formatCurrency } from "@/types/transaction";
+import { getAccounts, getCommissions, getTransactions, getSettings, AppSettings, saveTransaction, updateAccountCurrencyBalance, generateId } from "@/lib/storage";
+
+interface ProfitItem {
+  label: string;
+  amount: number;
+  type: "profit" | "expense";
+}
+
+export default function ProfitLossScreen() {
+  const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+
+  const [commissions, setCommissions] = useState<Commission[]>([]);
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [settings, setSettings] = useState<AppSettings>({ activeCurrencies: ["USD"], defaultCurrency: "USD", company: { name: "", address: "", phone: "" }, cities: [] });
+  const [selectedCurrency, setSelectedCurrency] = useState<string>("IQD");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [closingModalVisible, setClosingModalVisible] = useState(false);
+  const [selectedAccountId, setSelectedAccountId] = useState<string>("");
+  const [closingNotes, setClosingNotes] = useState("");
+
+  const loadData = useCallback(async () => {
+    const [comms, txns, accts, sett] = await Promise.all([
+      getCommissions(),
+      getTransactions(),
+      getAccounts(),
+      getSettings(),
+    ]);
+    setCommissions(comms);
+    setTransactions(txns);
+    setAccounts(accts);
+    setSettings(sett);
+    setLoading(false);
+    setRefreshing(false);
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    loadData();
+  }, [loadData]));
+
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadData();
+  };
+
+  const activeCurrencies = useMemo(() => {
+    const currencies = settings.activeCurrencies || ["USD"];
+    return ["IQD", ...currencies.filter(c => c !== "IQD")];
+  }, [settings]);
+
+  const completedCommissions = useMemo(() =>
+    commissions.filter(c => c.status === "completed" && (c.currency || "USD") === selectedCurrency),
+    [commissions, selectedCurrency]
+  );
+
+  const earnedCommissions = useMemo(() =>
+    completedCommissions.filter(c => c.type === "earned").reduce((sum, c) => sum + c.amount, 0),
+    [completedCommissions]
+  );
+
+  const paidCommissions = useMemo(() =>
+    completedCommissions.filter(c => c.type === "paid").reduce((sum, c) => sum + c.amount, 0),
+    [completedCommissions]
+  );
+
+  const completedReceipts = useMemo(() =>
+    transactions.filter(t => t.type === "receipt" && t.status === "completed" && (t.currency || "USD") === selectedCurrency)
+      .reduce((sum, t) => sum + (t.commissionAmount || 0), 0),
+    [transactions, selectedCurrency]
+  );
+
+  const completedPayments = useMemo(() =>
+    transactions.filter(t => t.type === "payment" && t.status === "completed" && (t.currency || "USD") === selectedCurrency)
+      .reduce((sum, t) => sum + (t.commissionAmount || 0), 0),
+    [transactions, selectedCurrency]
+  );
+
+  const totalProfits = earnedCommissions;
+  const totalExpenses = paidCommissions;
+  const netBalance = totalProfits - totalExpenses;
+
+  const profitItems: ProfitItem[] = useMemo(() => {
+    const items: ProfitItem[] = [];
+    if (earnedCommissions > 0) items.push({ label: "عمولات محققة", amount: earnedCommissions, type: "profit" });
+    if (paidCommissions > 0) items.push({ label: "عمولات مدفوعة", amount: paidCommissions, type: "expense" });
+    return items;
+  }, [earnedCommissions, paidCommissions]);
+
+  const clientAccounts = useMemo(() =>
+    accounts.filter(a => a.type !== "system"),
+    [accounts]
+  );
+
+  const handleClosing = async () => {
+    if (!selectedAccountId) return;
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    const targetAccount = accounts.find(a => a.id === selectedAccountId);
+    if (!targetAccount) return;
+
+    const earnedAccount = accounts.find(a => a.systemType === "commission_earned");
+    const paidAccount = accounts.find(a => a.systemType === "commission_paid");
+
+    if (earnedAccount && earnedCommissions > 0) {
+      await updateAccountCurrencyBalance(earnedAccount.id, selectedCurrency, -earnedCommissions);
+    }
+    if (paidAccount && paidCommissions > 0) {
+      await updateAccountCurrencyBalance(paidAccount.id, selectedCurrency, paidCommissions);
+    }
+
+    await updateAccountCurrencyBalance(selectedAccountId, selectedCurrency, netBalance);
+
+    const closingTransaction: Transaction = {
+      id: generateId(),
+      type: "journal_entry",
+      amount: Math.abs(netBalance),
+      currency: selectedCurrency,
+      accountId: netBalance >= 0 ? earnedAccount?.id : paidAccount?.id,
+      accountName: netBalance >= 0 ? "عمولات محققة" : "عمولات مدفوعة",
+      toAccountId: selectedAccountId,
+      toAccountName: targetAccount.name,
+      notes: closingNotes || `إقفال المصاريف والأرباح - صافي ${netBalance >= 0 ? "ربح" : "خسارة"}: ${Math.abs(netBalance).toLocaleString("en-US")} ${selectedCurrency}`,
+      status: "completed",
+      createdAt: new Date().toISOString(),
+    };
+
+    await saveTransaction(closingTransaction);
+
+    setClosingModalVisible(false);
+    setSelectedAccountId("");
+    setClosingNotes("");
+    setLoading(true);
+    await loadData();
+  };
+
+  const renderSummaryCard = (title: string, amount: number, color: string, icon: "trending-up" | "trending-down") => (
+    <View style={[styles.summaryCard, { backgroundColor: theme.backgroundSecondary }]}>
+      <View style={[styles.summaryIconContainer, { backgroundColor: color + "20" }]}>
+        <Feather name={icon} size={22} color={color} />
+      </View>
+      <View style={styles.summaryContent}>
+        <ThemedText type="small" style={{ color: theme.textSecondary }}>{title}</ThemedText>
+        <ThemedText type="h3" style={{ color }}>
+          {amount.toLocaleString("en-US")}
+        </ThemedText>
+        <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 12 }}>
+          {getCurrencySymbol(selectedCurrency)} {selectedCurrency}
+        </ThemedText>
+      </View>
+    </View>
+  );
+
+  const renderHeader = () => (
+    <View>
+      <View style={styles.currencyRow}>
+        <ThemedText type="body" style={{ color: theme.textSecondary }}>العملة:</ThemedText>
+        <View style={styles.currencyButtons}>
+          {activeCurrencies.map(cur => {
+            const info = CURRENCIES.find(c => c.code === cur);
+            return (
+              <Pressable
+                key={cur}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedCurrency(cur);
+                }}
+                style={[
+                  styles.currencyButton,
+                  {
+                    backgroundColor: selectedCurrency === cur ? theme.primary : theme.backgroundSecondary,
+                    borderColor: selectedCurrency === cur ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <ThemedText
+                  type="small"
+                  style={{ color: selectedCurrency === cur ? "#FFFFFF" : theme.text, fontWeight: "600" }}
+                >
+                  {info?.symbol || ""} {cur}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.summaryRow}>
+        {renderSummaryCard("الأرباح", totalProfits, theme.success, "trending-up")}
+        {renderSummaryCard("المصاريف", totalExpenses, theme.error, "trending-down")}
+      </View>
+
+      <View style={[styles.netCard, { backgroundColor: netBalance >= 0 ? theme.success + "15" : theme.error + "15", borderColor: netBalance >= 0 ? theme.success : theme.error }]}>
+        <View style={styles.netRow}>
+          <ThemedText type="h4" style={{ color: theme.text }}>الصافي</ThemedText>
+          <View style={styles.netAmountRow}>
+            <ThemedText type="h2" style={{ color: netBalance >= 0 ? theme.success : theme.error }}>
+              {netBalance >= 0 ? "+" : "-"}{Math.abs(netBalance).toLocaleString("en-US")}
+            </ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginRight: Spacing.xs }}>
+              {getCurrencySymbol(selectedCurrency)}
+            </ThemedText>
+          </View>
+        </View>
+        <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.xs }}>
+          {netBalance >= 0 ? "ربح صافي" : "خسارة صافية"}
+        </ThemedText>
+      </View>
+
+      {profitItems.length > 0 ? (
+        <ThemedText type="h4" style={styles.sectionTitle}>التفاصيل</ThemedText>
+      ) : null}
+    </View>
+  );
+
+  const renderItem = ({ item }: { item: ProfitItem }) => (
+    <View style={[styles.itemRow, { backgroundColor: theme.backgroundSecondary }]}>
+      <View style={[styles.itemDot, { backgroundColor: item.type === "profit" ? theme.success : theme.error }]} />
+      <View style={styles.itemContent}>
+        <ThemedText type="body" style={{ color: theme.text }}>{item.label}</ThemedText>
+      </View>
+      <ThemedText
+        type="body"
+        style={{ color: item.type === "profit" ? theme.success : theme.error, fontWeight: "600", fontVariant: ["tabular-nums"] }}
+      >
+        {item.amount.toLocaleString("en-US")}
+      </ThemedText>
+    </View>
+  );
+
+  const renderFooter = () => (
+    <View style={styles.footerContainer}>
+      {Math.abs(netBalance) > 0 ? (
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            setClosingModalVisible(true);
+          }}
+          style={[styles.closingButton, { backgroundColor: theme.primary }]}
+          testID="button-closing"
+        >
+          <Feather name="check-circle" size={20} color="#FFFFFF" />
+          <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", marginRight: Spacing.sm, fontSize: 16 }}>
+            إقفال الحساب
+          </ThemedText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
+  if (loading) {
+    return (
+      <GradientBackground>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.primary} />
+        </View>
+      </GradientBackground>
+    );
+  }
+
+  return (
+    <GradientBackground>
+      <FlatList
+        style={styles.container}
+        contentContainerStyle={{
+          paddingTop: Spacing.lg,
+          paddingBottom: insets.bottom + Spacing["3xl"],
+          paddingHorizontal: Spacing.md,
+        }}
+        data={profitItems}
+        keyExtractor={(item, index) => `${item.label}-${index}`}
+        renderItem={renderItem}
+        ListHeaderComponent={renderHeader}
+        ListFooterComponent={renderFooter}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Feather name="inbox" size={48} color={theme.textSecondary} />
+            <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md }}>
+              لا توجد أرباح أو مصاريف بعد
+            </ThemedText>
+          </View>
+        }
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
+        }
+      />
+
+      <Modal
+        visible={closingModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setClosingModalVisible(false)}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => setClosingModalVisible(false)}
+        >
+          <Pressable style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]} onPress={() => {}}>
+            <ThemedText type="h4" style={[styles.modalTitle, { color: theme.text }]}>
+              إقفال المصاريف والأرباح
+            </ThemedText>
+
+            <View style={[styles.modalNetSummary, { backgroundColor: netBalance >= 0 ? theme.success + "15" : theme.error + "15" }]}>
+              <ThemedText type="body" style={{ color: theme.textSecondary }}>
+                {netBalance >= 0 ? "صافي الربح" : "صافي الخسارة"}
+              </ThemedText>
+              <ThemedText type="h3" style={{ color: netBalance >= 0 ? theme.success : theme.error }}>
+                {Math.abs(netBalance).toLocaleString("en-US")} {getCurrencySymbol(selectedCurrency)}
+              </ThemedText>
+            </View>
+
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm, textAlign: "right" }}>
+              اختر الحساب لتحويل الرصيد إليه:
+            </ThemedText>
+
+            <View style={styles.accountsList}>
+              {clientAccounts.map(account => (
+                <Pressable
+                  key={account.id}
+                  onPress={() => setSelectedAccountId(account.id)}
+                  style={[
+                    styles.accountOption,
+                    {
+                      backgroundColor: selectedAccountId === account.id ? theme.primary + "20" : theme.backgroundSecondary,
+                      borderColor: selectedAccountId === account.id ? theme.primary : theme.border,
+                    },
+                  ]}
+                >
+                  <ThemedText type="body" style={{ color: theme.text }}>{account.name}</ThemedText>
+                  {selectedAccountId === account.id ? (
+                    <Feather name="check" size={18} color={theme.primary} />
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
+
+            <TextInput
+              value={closingNotes}
+              onChangeText={setClosingNotes}
+              placeholder="ملاحظات (اختياري)"
+              placeholderTextColor={theme.textSecondary}
+              style={[styles.notesInput, { backgroundColor: theme.backgroundSecondary, color: theme.text, borderColor: theme.border }]}
+              textAlign="right"
+              testID="input-closing-notes"
+            />
+
+            <View style={styles.modalButtons}>
+              <Pressable
+                onPress={() => setClosingModalVisible(false)}
+                style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary }]}
+              >
+                <ThemedText style={{ color: theme.text, fontWeight: "600" }}>إلغاء</ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={handleClosing}
+                style={[styles.modalButton, { backgroundColor: theme.primary, opacity: selectedAccountId ? 1 : 0.5 }]}
+                disabled={!selectedAccountId}
+                testID="button-confirm-closing"
+              >
+                <ThemedText style={{ color: "#FFFFFF", fontWeight: "600" }}>تأكيد الإقفال</ThemedText>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </GradientBackground>
+  );
+}
+
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  container: {
+    flex: 1,
+  },
+  currencyRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  currencyButtons: {
+    flexDirection: "row-reverse",
+    gap: Spacing.xs,
+  },
+  currencyButton: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+  },
+  summaryRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  summaryCard: {
+    flex: 1,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    gap: Spacing.md,
+  },
+  summaryIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.xl,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  summaryContent: {
+    flex: 1,
+    alignItems: "flex-end",
+  },
+  netCard: {
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginBottom: Spacing.lg,
+  },
+  netRow: {
+    flexDirection: "row-reverse",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  netAmountRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+  },
+  sectionTitle: {
+    marginBottom: Spacing.md,
+    textAlign: "right",
+  },
+  itemRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.xs,
+  },
+  itemDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginLeft: Spacing.md,
+  },
+  itemContent: {
+    flex: 1,
+    alignItems: "flex-end",
+  },
+  footerContainer: {
+    marginTop: Spacing.lg,
+  },
+  closingButton: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    gap: Spacing.sm,
+  },
+  emptyContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing["3xl"],
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.xl,
+  },
+  modalContent: {
+    width: "100%",
+    maxHeight: "80%",
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+  },
+  modalTitle: {
+    textAlign: "center",
+    marginBottom: Spacing.lg,
+  },
+  modalNetSummary: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
+    marginBottom: Spacing.lg,
+    gap: Spacing.xs,
+  },
+  accountsList: {
+    maxHeight: 200,
+    marginBottom: Spacing.md,
+  },
+  accountOption: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    marginBottom: Spacing.xs,
+  },
+  notesInput: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    marginBottom: Spacing.lg,
+    fontSize: 14,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  modalButton: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.lg,
+  },
+});

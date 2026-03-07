@@ -54,6 +54,7 @@ export interface Account {
   address?: string;
   phone?: string;
   isLocked?: boolean;
+  isEssential?: boolean;
   createdAt: string;
 }
 

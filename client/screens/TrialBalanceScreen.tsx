@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, Pressable } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, Pressable, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -110,8 +110,7 @@ export default function TrialBalanceScreen() {
     setLoading(false);
   };
 
-  const handleExportPDF = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  const buildTrialBalanceHtml = async () => {
     const settings = await getSettings();
     const company = settings.company;
     const currentDate = new Date().toLocaleDateString("en-GB");
@@ -121,70 +120,256 @@ export default function TrialBalanceScreen() {
 
     const tableRows = activeRows.map((r, idx) => `
       <tr>
-        <td class="amount-col">${r.creditBalance > 0 ? r.creditBalance.toLocaleString("en-US") : "-"}</td>
-        <td class="amount-col">${r.debitBalance > 0 ? r.debitBalance.toLocaleString("en-US") : "-"}</td>
-        <td class="name-col">${r.accountName}</td>
         <td class="num-col">${idx + 1}</td>
+        <td class="name-col">${r.accountName}</td>
+        <td class="type-col">${getAccountTypeName(r.accountType)}</td>
+        <td class="amount-col debit">${r.debitBalance > 0 ? r.debitBalance.toLocaleString("en-US") : "-"}</td>
+        <td class="amount-col credit">${r.creditBalance > 0 ? r.creditBalance.toLocaleString("en-US") : "-"}</td>
       </tr>
     `).join("");
 
-    const html = `
+    const differenceValue = Math.abs(totalDebit - totalCredit);
+    const differenceColor = differenceValue < 0.01 ? '#16a34a' : '#dc2626';
+
+    return `
       <!DOCTYPE html>
       <html dir="rtl" lang="ar">
       <head>
         <meta charset="UTF-8">
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; padding: 20px; direction: rtl; font-size: 12px; }
-          .header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #1e3a8a; padding-bottom: 10px; }
-          .header h1 { font-size: 18px; color: #1e3a8a; }
-          .header p { font-size: 11px; color: #666; margin-top: 4px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 10px; }
-          th { background: #1e3a8a; color: white; padding: 8px 6px; font-size: 11px; }
-          td { padding: 6px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
-          tr:nth-child(even) { background: #f8fafc; }
-          .num-col { width: 40px; text-align: center; }
-          .name-col { text-align: right; }
-          .amount-col { text-align: left; width: 120px; font-family: monospace; }
-          .totals { font-weight: bold; background: #f1f5f9 !important; }
-          .totals td { border-top: 2px solid #1e3a8a; }
-          .footer { margin-top: 15px; text-align: center; font-size: 10px; color: #94a3b8; }
+          @page { margin: 10mm; }
+          body {
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            padding: 10px;
+            direction: rtl;
+            background: white;
+            font-size: 11px;
+            color: #1f2937;
+          }
+          .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding: 12px 15px;
+            background: linear-gradient(135deg, #065f46 0%, #047857 50%, #059669 100%);
+            border-radius: 8px;
+            color: white;
+          }
+          .company-info {
+            text-align: right;
+            flex: 1;
+          }
+          .company-name {
+            font-size: 18px;
+            font-weight: 800;
+            margin-bottom: 4px;
+            letter-spacing: 0.5px;
+          }
+          .company-detail {
+            font-size: 10px;
+            opacity: 0.9;
+            margin-bottom: 2px;
+          }
+          .logo-section {
+            flex-shrink: 0;
+            margin: 0 15px;
+          }
+          .logo-section img {
+            max-height: 65px;
+            max-width: 90px;
+            border-radius: 6px;
+          }
+          .logo-placeholder {
+            width: 55px;
+            height: 55px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            font-weight: bold;
+          }
+          .info-box {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 6px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          }
+          .info-label {
+            font-size: 10px;
+            color: #6b7280;
+            font-weight: 500;
+          }
+          .info-value {
+            font-size: 11px;
+            font-weight: 600;
+            color: #065f46;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10px;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #d1d5db;
+          }
+          thead th {
+            background: #065f46;
+            color: white;
+            padding: 8px 6px;
+            font-weight: 600;
+            text-align: center;
+            font-size: 10px;
+            border: none;
+            border-left: 1px solid rgba(255,255,255,0.15);
+          }
+          thead th:last-child { border-left: none; }
+          td {
+            padding: 6px;
+            text-align: center;
+            border-bottom: 1px solid #e5e7eb;
+            border-left: 1px solid #e5e7eb;
+          }
+          td:last-child { border-left: none; }
+          tr:nth-child(even) { background: #f9fafb; }
+          tr:nth-child(odd) { background: white; }
+          tr:hover { background: #f0fdf4; }
+          .num-col { width: 28px; color: #9ca3af; font-size: 9px; }
+          .name-col { text-align: right; padding-right: 10px; min-width: 140px; font-size: 10px; font-weight: 500; }
+          .type-col { width: 70px; font-size: 9px; color: #6b7280; }
+          .amount-col { width: 90px; font-weight: 500; }
+          .amount-col.debit { color: #dc2626; }
+          .amount-col.credit { color: #16a34a; }
+          .totals-row td {
+            background: #f0fdf4;
+            font-weight: 700;
+            font-size: 10.5px;
+            border-top: 2px solid #065f46;
+            padding: 8px 6px;
+          }
+          .summary-box {
+            margin-top: 10px;
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 6px;
+            padding: 8px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          }
+          .summary-item {
+            text-align: center;
+          }
+          .summary-label {
+            font-size: 9px;
+            color: #6b7280;
+          }
+          .summary-value {
+            font-size: 11px;
+            font-weight: 700;
+          }
+          .footer {
+            margin-top: 10px;
+            text-align: center;
+            font-size: 8px;
+            color: #9ca3af;
+            padding-top: 8px;
+            border-top: 1px solid #e5e7eb;
+          }
         </style>
       </head>
       <body>
         <div class="header">
-          ${company?.name ? `<h1>${company.name}</h1>` : ""}
-          <h2 style="font-size: 16px; color: #1e3a8a;">ميزان المراجعة</h2>
-          <p>العملة: ${currencySymbol} ${selectedCurrency} | التاريخ: ${currentDate}</p>
+          <div class="company-info">
+            <div class="company-name">${company?.name || ''}</div>
+            ${company?.address ? `<div class="company-detail">${company.address}</div>` : ''}
+            ${company?.phone ? `<div class="company-detail">${company.phone}</div>` : ''}
+          </div>
+          <div class="logo-section">
+            ${company?.logo ? `<img src="${company.logo}" alt="Logo" />` : `<div class="logo-placeholder">${(company?.name || '').charAt(0)}</div>`}
+          </div>
         </div>
+
+        <div class="info-box">
+          <div><span class="info-label">التقرير: </span><span class="info-value">ميزان المراجعة</span></div>
+          <div><span class="info-label">العملة: </span><span class="info-value">${currencySymbol} ${selectedCurrency}</span></div>
+          <div><span class="info-label">التاريخ: </span><span class="info-value">${currentDate}</span></div>
+          <div><span class="info-label">عدد الحسابات: </span><span class="info-value">${activeRows.length}</span></div>
+        </div>
+
         <table>
           <thead>
             <tr>
-              <th class="amount-col">رصيد الدائن</th>
-              <th class="amount-col">رصيد المدين</th>
-              <th class="name-col">اسم الحساب</th>
-              <th class="num-col">#</th>
+              <th>م</th>
+              <th>اسم الحساب</th>
+              <th>النوع</th>
+              <th>مدين</th>
+              <th>دائن</th>
             </tr>
           </thead>
           <tbody>
             ${tableRows}
-            <tr class="totals">
-              <td class="amount-col">${totalCredit.toLocaleString("en-US")}</td>
-              <td class="amount-col">${totalDebit.toLocaleString("en-US")}</td>
-              <td class="name-col">الإجمالي</td>
-              <td class="num-col"></td>
+            <tr class="totals-row">
+              <td colspan="3" style="text-align: center; font-size: 10px;">المجموع</td>
+              <td style="color: #dc2626;">${totalDebit.toLocaleString("en-US")}</td>
+              <td style="color: #16a34a;">${totalCredit.toLocaleString("en-US")}</td>
             </tr>
           </tbody>
         </table>
+
+        <div class="summary-box">
+          <div class="summary-item">
+            <div class="summary-label">إجمالي المدين</div>
+            <div class="summary-value" style="color: #dc2626;">${totalDebit.toLocaleString("en-US")}</div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">إجمالي الدائن</div>
+            <div class="summary-value" style="color: #16a34a;">${totalCredit.toLocaleString("en-US")}</div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">فرق الطرفين</div>
+            <div class="summary-value" style="color: ${differenceColor};">${differenceValue.toLocaleString("en-US")}</div>
+          </div>
+        </div>
+
         <div class="footer">
-          <p>عدد الحسابات: ${activeRows.length} | فرق الطرفين: ${Math.abs(totalDebit - totalCredit).toLocaleString("en-US")}</p>
+          تم الاستخراج بتاريخ ${currentDate}${company?.name ? ` - ${company.name}` : ''}
         </div>
       </body>
       </html>
     `;
+  };
 
-    const { uri } = await Print.printToFileAsync({ html });
-    await Sharing.shareAsync(uri, { UTI: ".pdf", mimeType: "application/pdf" });
+  const handleSharePDF = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const html = await buildTrialBalanceHtml();
+      if (Platform.OS === "web") {
+        await Print.printAsync({ html });
+      } else {
+        const { uri } = await Print.printToFileAsync({ html });
+        await Sharing.shareAsync(uri, { UTI: ".pdf", mimeType: "application/pdf" });
+      }
+    } catch (error) {
+      console.error("Share PDF error:", error);
+    }
+  };
+
+  const handlePrintPDF = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const html = await buildTrialBalanceHtml();
+      await Print.printAsync({ html });
+    } catch (error) {
+      console.error("Print error:", error);
+    }
   };
 
   const onRefresh = () => {
@@ -300,15 +485,26 @@ export default function TrialBalanceScreen() {
         </ThemedText>
       </View>
 
-      <Pressable
-        onPress={handleExportPDF}
-        style={[styles.exportButton, { backgroundColor: theme.primary }]}
-      >
-        <Feather name="file-text" size={18} color="#FFFFFF" />
-        <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", marginRight: Spacing.sm }}>
-          تصدير PDF
-        </ThemedText>
-      </Pressable>
+      <View style={styles.exportButtonsRow}>
+        <Pressable
+          onPress={handleSharePDF}
+          style={[styles.exportButton, { backgroundColor: theme.primary, flex: 1 }]}
+        >
+          <Feather name="share-2" size={18} color="#FFFFFF" />
+          <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", marginRight: Spacing.sm }}>
+            مشاركة PDF
+          </ThemedText>
+        </Pressable>
+        <Pressable
+          onPress={handlePrintPDF}
+          style={[styles.exportButton, { backgroundColor: theme.success, flex: 1 }]}
+        >
+          <Feather name="printer" size={18} color="#FFFFFF" />
+          <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", marginRight: Spacing.sm }}>
+            طباعة
+          </ThemedText>
+        </Pressable>
+      </View>
     </View>
   );
 
@@ -420,13 +616,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginTop: Spacing.sm,
   },
+  exportButtonsRow: {
+    flexDirection: "row-reverse",
+    gap: Spacing.sm,
+    marginTop: Spacing.lg,
+  },
   exportButton: {
     flexDirection: "row-reverse",
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: Spacing.md,
     borderRadius: BorderRadius.lg,
-    marginTop: Spacing.lg,
     gap: Spacing.sm,
   },
   emptyContainer: {
