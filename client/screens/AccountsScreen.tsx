@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, TextInput, ActivityIndicator, Pressable, Alert } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, TextInput, ActivityIndicator, Pressable, Alert, Modal, ScrollView, Switch, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -14,8 +14,9 @@ import Animated, {
 
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
-import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getCurrencySymbol, getTransactionTypeName } from "@/types/transaction";
-import { getAccounts, getSettings, getTransactionsForAccount, getCommissionsForAccount } from "@/lib/storage";
+import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getCurrencySymbol, getTransactionTypeName, CURRENCIES } from "@/types/transaction";
+import { getAccounts, getSettings, getTransactionsForAccount, getCommissionsForAccount, updateAccount, getAccountCurrenciesWithTransactions } from "@/lib/storage";
+import { Button } from "@/components/Button";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -28,11 +29,12 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 interface AccountCardProps {
   account: Account;
   onPress: () => void;
+  onEdit: () => void;
   selectedCurrency: string;
   calculatedBalance: number;
 }
 
-function AccountCard({ account, onPress, selectedCurrency, calculatedBalance }: AccountCardProps) {
+function AccountCard({ account, onPress, onEdit, selectedCurrency, calculatedBalance }: AccountCardProps) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
 
@@ -85,9 +87,16 @@ function AccountCard({ account, onPress, selectedCurrency, calculatedBalance }: 
 
       <View style={styles.accountInfo}>
         <ThemedText type="h4">{account.name}</ThemedText>
-        <ThemedText type="small" style={{ color: theme.textSecondary }}>
-          {getAccountTypeName(account.type, account.systemType)}
-        </ThemedText>
+        <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }}>
+          <ThemedText type="small" style={{ color: theme.textSecondary }}>
+            {getAccountTypeName(account.type, account.systemType)}
+          </ThemedText>
+          {account.isEssential ? (
+            <View style={{ backgroundColor: theme.warning + "15", paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4 }}>
+              <ThemedText type="small" style={{ color: theme.warning, fontSize: 9 }}>أساسي</ThemedText>
+            </View>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.accountBalance}>
@@ -102,7 +111,13 @@ function AccountCard({ account, onPress, selectedCurrency, calculatedBalance }: 
         </ThemedText>
       </View>
 
-      <Feather name="chevron-left" size={20} color={theme.textSecondary} />
+      <Pressable
+        onPress={(e) => { e.stopPropagation(); onEdit(); }}
+        style={{ padding: 6 }}
+        testID={`button-edit-${account.id}`}
+      >
+        <Feather name="edit-2" size={16} color={theme.primary} />
+      </Pressable>
     </AnimatedPressable>
   );
 }
@@ -121,6 +136,10 @@ export default function AccountsScreen() {
   const [activeCurrencies, setActiveCurrencies] = useState<string[]>(["USD"]);
   const [selectedCurrency, setSelectedCurrency] = useState<string>("USD");
   const [balanceFilter, setBalanceFilter] = useState<"all" | "creditor" | "debtor">("all");
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [lockedCurrencies, setLockedCurrencies] = useState<string[]>([]);
+  const [appSettings, setAppSettings] = useState<any>(null);
 
   const calculateAccountBalances = async (accountId: string): Promise<Record<string, number>> => {
     const [txns, comms] = await Promise.all([
@@ -300,6 +319,43 @@ export default function AccountsScreen() {
     return true;
   });
 
+  const openEditModal = useCallback(async (acc: Account) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    const settings = await getSettings();
+    setAppSettings(settings);
+    const locked = await getAccountCurrenciesWithTransactions(acc.id);
+    setLockedCurrencies(locked);
+    setEditingAccount({ ...acc });
+    setShowEditModal(true);
+  }, []);
+
+  const toggleEditCurrency = (code: string) => {
+    if (!editingAccount) return;
+    if (lockedCurrencies.includes(code)) return;
+    const current = editingAccount.currencies || [editingAccount.currency];
+    if (current.includes(code)) {
+      if (current.length <= 1) return;
+      setEditingAccount({ ...editingAccount, currencies: current.filter(c => c !== code) });
+    } else {
+      setEditingAccount({ ...editingAccount, currencies: [...current, code] });
+    }
+  };
+
+  const saveEditedAccount = async () => {
+    if (!editingAccount) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    await updateAccount(editingAccount.id, {
+      name: editingAccount.name,
+      phone: editingAccount.phone,
+      address: editingAccount.address,
+      currencies: editingAccount.currencies,
+      isEssential: editingAccount.isEssential,
+    });
+    setShowEditModal(false);
+    setEditingAccount(null);
+    loadData();
+  };
+
   const handleAccountPress = (account: Account) => {
     navigation.navigate("AccountDetails", { account });
   };
@@ -428,7 +484,8 @@ export default function AccountsScreen() {
         renderItem={({ item }) => (
           <AccountCard 
             account={item} 
-            onPress={() => handleAccountPress(item)} 
+            onPress={() => handleAccountPress(item)}
+            onEdit={() => openEditModal(item)}
             selectedCurrency={selectedCurrency}
             calculatedBalance={accountBalances[item.id]?.[selectedCurrency] ?? 0}
           />
@@ -441,6 +498,121 @@ export default function AccountsScreen() {
           />
         }
       />
+      <Modal
+        visible={showEditModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => { setShowEditModal(false); setEditingAccount(null); setLockedCurrencies([]); }}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: Platform.OS === "ios" ? Spacing.xl : insets.top + Spacing.xl }]}>
+          <View style={styles.modalHeader}>
+            <ThemedText type="h3">تعديل الحساب</ThemedText>
+            <Pressable onPress={() => { setShowEditModal(false); setEditingAccount(null); setLockedCurrencies([]); }}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+
+          {editingAccount ? (
+            <ScrollView contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing["3xl"] }}>
+              <View style={styles.editGroup}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4, textAlign: "right" }}>
+                  اسم الحساب
+                </ThemedText>
+                <TextInput
+                  style={[styles.editInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                  value={editingAccount.name}
+                  onChangeText={(text) => setEditingAccount({ ...editingAccount, name: text })}
+                  textAlign="right"
+                />
+              </View>
+
+              <View style={styles.editGroup}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4, textAlign: "right" }}>
+                  رقم الهاتف
+                </ThemedText>
+                <TextInput
+                  style={[styles.editInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                  value={editingAccount.phone || ""}
+                  onChangeText={(text) => setEditingAccount({ ...editingAccount, phone: text })}
+                  keyboardType="phone-pad"
+                  textAlign="right"
+                />
+              </View>
+
+              <View style={styles.editGroup}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4, textAlign: "right" }}>
+                  العنوان
+                </ThemedText>
+                <TextInput
+                  style={[styles.editInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                  value={editingAccount.address || ""}
+                  onChangeText={(text) => setEditingAccount({ ...editingAccount, address: text })}
+                  textAlign="right"
+                />
+              </View>
+
+              <View style={styles.editGroup}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4, textAlign: "right" }}>
+                  العملات
+                </ThemedText>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: Spacing.xs }}>
+                  {(appSettings?.activeCurrencies || ["IQD", "USD"]).map((code: string) => {
+                    const curr = CURRENCIES.find((c) => c.code === code);
+                    const isSelected = (editingAccount.currencies || [editingAccount.currency]).includes(code);
+                    const isLocked = lockedCurrencies.includes(code);
+                    return (
+                      <Pressable
+                        key={code}
+                        onPress={() => toggleEditCurrency(code)}
+                        style={[
+                          styles.editCurrencyChip,
+                          {
+                            backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
+                            borderColor: isLocked ? theme.warning : (isSelected ? theme.primary : theme.border),
+                          },
+                        ]}
+                      >
+                        <ThemedText type="small" style={{ color: isSelected ? "#FFFFFF" : theme.text }}>
+                          {curr?.symbol} {code}
+                        </ThemedText>
+                        {isLocked ? (
+                          <Feather name="lock" size={12} color={isSelected ? "#FFFFFF" : theme.warning} />
+                        ) : isSelected ? (
+                          <Feather name="check" size={12} color="#FFFFFF" />
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={[styles.editGroup, { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }]}>
+                <ThemedText type="body" style={{ fontWeight: "600" }}>حساب أساسي</ThemedText>
+                <Switch
+                  value={editingAccount.isEssential || false}
+                  onValueChange={(val) => setEditingAccount({ ...editingAccount, isEssential: val })}
+                  trackColor={{ false: theme.border, true: theme.primary }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+              <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right", marginTop: -Spacing.sm }}>
+                الحسابات الأساسية تظهر بشكل مميز ولا يمكن حذفها
+              </ThemedText>
+
+              <View style={[styles.editGroup, { flexDirection: "row-reverse", alignItems: "center", gap: Spacing.sm, backgroundColor: theme.primary + "10", padding: Spacing.md, borderRadius: BorderRadius.md, marginTop: Spacing.md }]}>
+                <Feather name="info" size={16} color={theme.primary} />
+                <ThemedText type="small" style={{ color: theme.primary, flex: 1, textAlign: "right" }}>
+                  نوع الحساب: {getAccountTypeName(editingAccount.type, editingAccount.systemType)}
+                </ThemedText>
+              </View>
+
+              <Button onPress={saveEditedAccount} style={{ marginTop: Spacing.lg }}>
+                حفظ التغييرات
+              </Button>
+            </ScrollView>
+          ) : null}
+        </View>
+      </Modal>
     </GradientBackground>
   );
 }
@@ -533,4 +705,9 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     marginBottom: Spacing.md,
   },
+  modalContainer: { flex: 1 },
+  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
+  editGroup: { marginBottom: Spacing.lg },
+  editInput: { borderWidth: 1, borderRadius: BorderRadius.md, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 15 },
+  editCurrencyChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: BorderRadius.full, borderWidth: 1 },
 });
