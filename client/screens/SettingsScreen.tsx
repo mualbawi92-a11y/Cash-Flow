@@ -132,6 +132,7 @@ export default function SettingsScreen() {
       phone: editingAccount.phone,
       currency: editingAccount.currency,
       currencies: editingAccount.currencies,
+      isEssential: editingAccount.isEssential,
     });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setShowEditAccountModal(false);
@@ -967,6 +968,11 @@ export default function SettingsScreen() {
                         <ThemedText type="body" style={{ fontWeight: "600" }}>
                           {item.name}
                         </ThemedText>
+                        {item.isEssential ? (
+                          <View style={[styles.lockedBadge, { backgroundColor: theme.primary + "20" }]}>
+                            <ThemedText type="small" style={{ color: theme.primary, fontSize: 10 }}>أساسي</ThemedText>
+                          </View>
+                        ) : null}
                         {item.isLocked ? (
                           <View style={[styles.lockedBadge, { backgroundColor: theme.warning + "20" }]}>
                             <Feather name="lock" size={12} color={theme.warning} />
@@ -1117,6 +1123,19 @@ export default function SettingsScreen() {
                   نوع الحساب لا يمكن تغييره
                 </ThemedText>
               </View>
+
+              <View style={[styles.inputGroup, { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }]}>
+                <ThemedText type="body" style={{ fontWeight: "600" }}>حساب أساسي</ThemedText>
+                <Switch
+                  value={editingAccount.isEssential || false}
+                  onValueChange={(val) => setEditingAccount({ ...editingAccount, isEssential: val })}
+                  trackColor={{ false: theme.border, true: theme.primary }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+              <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right", marginTop: -Spacing.sm }}>
+                الحسابات الأساسية تظهر بشكل مميز ولا يمكن حذفها
+              </ThemedText>
 
               <Button onPress={saveEditedAccount} style={{ marginTop: Spacing.lg }}>
                 حفظ التغييرات
