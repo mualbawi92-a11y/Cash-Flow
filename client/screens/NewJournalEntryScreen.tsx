@@ -390,10 +390,11 @@ export default function NewJournalEntryScreen() {
 
       <View style={styles.commissionSection}>
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-          عمولة الحساب الدائن (علينا)
+          عمولة الحساب الدائن
         </ThemedText>
         <View style={styles.commissionTypeRow}>
           {[
+            { code: "earned", name: "محصلة" },
             { code: "paid", name: "علينا" },
             { code: "none", name: "بدون عمولة" },
           ].map((ct) => (
@@ -407,7 +408,7 @@ export default function NewJournalEntryScreen() {
                 styles.commissionTypeButton,
                 {
                   backgroundColor: creditCommissionType === ct.code
-                    ? (ct.code === "paid" ? theme.error : theme.backgroundSecondary)
+                    ? (ct.code === "earned" ? theme.success : ct.code === "paid" ? theme.error : theme.backgroundSecondary)
                     : theme.backgroundSecondary,
                 },
               ]}
@@ -421,7 +422,7 @@ export default function NewJournalEntryScreen() {
             </Pressable>
           ))}
         </View>
-        {creditCommissionType === "paid" ? (
+        {creditCommissionType !== "none" ? (
           <TextInput
             style={[styles.textInput, { backgroundColor: "#FFFFFF", marginTop: Spacing.sm }]}
             placeholder="مبلغ العمولة"
