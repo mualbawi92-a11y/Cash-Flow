@@ -125,6 +125,14 @@ export async function deleteTransaction(id: string): Promise<void> {
   await AsyncStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(filtered));
 }
 
+export async function deleteAllClosingEntries(): Promise<void> {
+  const transactions = await getTransactions();
+  const filtered = transactions.filter(
+    (t) => !(t.type === "accounting_entry" && t.notes?.includes("إقفال المصاريف والأرباح"))
+  );
+  await AsyncStorage.setItem(TRANSACTIONS_KEY, JSON.stringify(filtered));
+}
+
 export async function cancelTransaction(id: string): Promise<void> {
   await updateTransaction(id, { status: "cancelled" });
 }

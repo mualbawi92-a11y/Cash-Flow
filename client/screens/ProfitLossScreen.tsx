@@ -12,7 +12,7 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { Account, Commission, Transaction, CURRENCIES, getCurrencySymbol, formatCurrency } from "@/types/transaction";
-import { getAccounts, getCommissions, getTransactions, getSettings, AppSettings, saveTransaction, updateCommission, recalculateAllBalances, generateId } from "@/lib/storage";
+import { getAccounts, getCommissions, getTransactions, getSettings, AppSettings, saveTransaction, updateCommission, recalculateAllBalances, generateId, deleteAllClosingEntries } from "@/lib/storage";
 
 interface ProfitItem {
   label: string;
@@ -38,7 +38,8 @@ export default function ProfitLossScreen() {
   const [closingSearch, setClosingSearch] = useState("");
 
   const loadData = useCallback(async () => {
-    // أعد حساب الأرصدة أولاً لضمان تطابق الأرقام مع ما داخل الحسابات
+    // احذف قيود الإقفال القديمة/الخاطئة ثم أعد حساب الأرصدة بشكل نظيف
+    await deleteAllClosingEntries();
     await recalculateAllBalances();
     const [comms, txns, accts, sett] = await Promise.all([
       getCommissions(),
@@ -162,6 +163,9 @@ export default function ProfitLossScreen() {
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
+    // خطوة 0: احذف جميع قيود الإقفال القديمة/الخاطئة لضمان حساب نظيف
+    await deleteAllClosingEntries();
+
     // خطوة 1: أعد فتح أي عمولات مُغلقة سابقاً لضمان حساب صحيح
     const allCommissions = await getCommissions();
     const closedComms = allCommissions.filter(
@@ -246,7 +250,15 @@ export default function ProfitLossScreen() {
 
     await saveTransaction(closingTransaction);
 
-    // خطوة 6: إعادة الحساب النهائية — قيد الإقفال يُصفّر الحسابات تلقائياً
+    // خطوة 6: أغلق جميع العمولات للعملة المحددة حتى لا تظهر في الفترة القادمة
+    const commsToClose = await getCommissions();
+    for (const c of commsToClose) {
+      if (c.status === "completed" && (c.currency || "USD") === selectedCurrency) {
+        await updateCommission(c.id, { status: "closed" as any });
+      }
+    }
+
+    // خطوة 7: إعادة الحساب النهائية — قيد الإقفال يُصفّر الحسابات تلقائياً
     await recalculateAllBalances();
 
     setClosingModalVisible(false);
