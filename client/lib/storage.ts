@@ -337,7 +337,9 @@ export async function createCommissionFromTransaction(
   await saveCommission(commission);
 
   if (commissionAccount) {
-    await updateAccountCurrencyBalance(commissionAccount.id, currency, amount);
+    // محققة: حساب العمولة دائن (+) | مدفوعة: حساب العمولة مدين (-)
+    const commAccountChange = commissionType === "earned" ? amount : -amount;
+    await updateAccountCurrencyBalance(commissionAccount.id, currency, commAccountChange);
   }
 
   if (clientAccountId) {
