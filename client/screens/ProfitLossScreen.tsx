@@ -38,6 +38,8 @@ export default function ProfitLossScreen() {
   const [closingSearch, setClosingSearch] = useState("");
 
   const loadData = useCallback(async () => {
+    // أعد حساب الأرصدة أولاً لضمان تطابق الأرقام مع ما داخل الحسابات
+    await recalculateAllBalances();
     const [comms, txns, accts, sett] = await Promise.all([
       getCommissions(),
       getTransactions(),
