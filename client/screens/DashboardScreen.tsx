@@ -42,6 +42,7 @@ const QUICK_ACTIONS = [
   { key: "profitLoss", label: "الأرباح والمصاريف", icon: "pie-chart" as const, screen: "ProfitLoss" as const, isTab: false },
   { key: "accounts", label: "الحسابات", icon: "users" as const, screen: "AccountsTab" as const, isTab: true },
   { key: "transactions", label: "المعاملات", icon: "activity" as const, screen: "TransactionsTab" as const, isTab: true },
+  { key: "accountManagement", label: "إدارة الحسابات", icon: "settings" as const, screen: "AccountManagement" as const, isTab: false },
 ];
 
 export default function DashboardScreen() {
