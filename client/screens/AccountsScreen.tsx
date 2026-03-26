@@ -15,7 +15,7 @@ import Animated, {
 import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
 import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getCurrencySymbol, getTransactionTypeName } from "@/types/transaction";
-import { getAccounts, getSettings, getTransactionsForAccount, getCommissionsForAccount } from "@/lib/storage";
+import { getAccounts, getSettings, getTransactionsForAccount, getCommissionsForAccount, recalculateAllBalances } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -261,6 +261,8 @@ export default function AccountsScreen() {
   };
 
   const loadData = useCallback(async () => {
+    // استخدام recalculateAllBalances لضمان توحيد الأرصدة مع بقية الشاشات
+    await recalculateAllBalances();
     const [accts, settings] = await Promise.all([getAccounts(), getSettings()]);
     setAccounts(accts);
     const currencies = settings.activeCurrencies || ["USD"];
@@ -269,10 +271,11 @@ export default function AccountsScreen() {
       setSelectedCurrency(currencies[0] || "USD");
     }
     
+    // استخدام account.balances مباشرة (من recalculateAllBalances) لضمان التوحيد
     const allBalances: Record<string, Record<string, number>> = {};
-    await Promise.all(accts.map(async (acc) => {
-      allBalances[acc.id] = await calculateAccountBalances(acc.id);
-    }));
+    for (const acc of accts) {
+      allBalances[acc.id] = acc.balances || {};
+    }
     setAccountBalances(allBalances);
     
     setLoading(false);
