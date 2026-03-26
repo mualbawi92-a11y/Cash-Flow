@@ -32,6 +32,7 @@ export default function ProfitLossScreen() {
   const [closingModalVisible, setClosingModalVisible] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [closingNotes, setClosingNotes] = useState("");
+  const [closingSearch, setClosingSearch] = useState("");
 
   const loadData = useCallback(async () => {
     const [comms, txns, accts, sett] = await Promise.all([
@@ -127,6 +128,13 @@ export default function ProfitLossScreen() {
   const clientAccounts = useMemo(() =>
     accounts.filter(a => a.type !== "system" && a.type !== "expense" && a.type !== "revenue"),
     [accounts]
+  );
+
+  const filteredClientAccounts = useMemo(() =>
+    closingSearch.trim()
+      ? clientAccounts.filter(a => a.name.toLowerCase().includes(closingSearch.toLowerCase()))
+      : clientAccounts,
+    [clientAccounts, closingSearch]
   );
 
   const handleClosing = async () => {
@@ -327,11 +335,11 @@ export default function ProfitLossScreen() {
         visible={closingModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setClosingModalVisible(false)}
+        onRequestClose={() => { setClosingModalVisible(false); setClosingSearch(""); }}
       >
         <Pressable
           style={styles.modalOverlay}
-          onPress={() => setClosingModalVisible(false)}
+          onPress={() => { setClosingModalVisible(false); setClosingSearch(""); }}
         >
           <Pressable style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]} onPress={() => {}}>
             <ThemedText type="h4" style={[styles.modalTitle, { color: theme.text }]}>
@@ -351,8 +359,29 @@ export default function ProfitLossScreen() {
               اختر الحساب لتحويل الرصيد إليه:
             </ThemedText>
 
+            <View style={[styles.searchBox, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="search" size={16} color={theme.textSecondary} />
+              <TextInput
+                value={closingSearch}
+                onChangeText={setClosingSearch}
+                placeholder="بحث عن حساب..."
+                placeholderTextColor={theme.textSecondary}
+                style={{ flex: 1, color: theme.text, fontSize: 14, textAlign: "right", paddingVertical: 0 }}
+              />
+              {closingSearch.length > 0 ? (
+                <Pressable onPress={() => setClosingSearch("")}>
+                  <Feather name="x" size={16} color={theme.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
+
             <ScrollView style={styles.accountsList} showsVerticalScrollIndicator={false}>
-              {clientAccounts.map(account => (
+              {filteredClientAccounts.length === 0 ? (
+                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", paddingVertical: Spacing.md }}>
+                  لا توجد نتائج
+                </ThemedText>
+              ) : null}
+              {filteredClientAccounts.map(account => (
                 <Pressable
                   key={account.id}
                   onPress={() => setSelectedAccountId(account.id)}
@@ -539,6 +568,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: Spacing.lg,
     gap: Spacing.xs,
+  },
+  searchBox: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.sm,
   },
   accountsList: {
     maxHeight: 200,
