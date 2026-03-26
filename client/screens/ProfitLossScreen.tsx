@@ -77,12 +77,13 @@ export default function ProfitLossScreen() {
   };
 
   // أرصدة حسابات العمولات من الحسابات مباشرةً (لا من جدول العمولات)
+  // نبحث بـ systemType أولاً ثم بالـ ID كبديل للحسابات القديمة التي لا تحتوي systemType
   const commissionEarnedAccount = useMemo(() =>
-    accounts.find(a => a.systemType === "commission_earned"),
+    accounts.find(a => a.systemType === "commission_earned" || a.id === "sys_commission_earned"),
     [accounts]
   );
   const commissionPaidAccount = useMemo(() =>
-    accounts.find(a => a.systemType === "commission_paid"),
+    accounts.find(a => a.systemType === "commission_paid" || a.id === "sys_commission_paid"),
     [accounts]
   );
 

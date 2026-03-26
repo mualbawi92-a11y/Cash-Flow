@@ -57,7 +57,8 @@ export async function initializeSystemAccounts(): Promise<void> {
     let needsUpdate = false;
 
     for (const sysAccount of SYSTEM_ACCOUNTS) {
-      if (!accounts.find((a) => a.id === sysAccount.id)) {
+      const existing = accounts.find((a) => a.id === sysAccount.id);
+      if (!existing) {
         const newAccount: Account = {
           id: sysAccount.id,
           name: sysAccount.name,
@@ -68,6 +69,10 @@ export async function initializeSystemAccounts(): Promise<void> {
           createdAt: new Date().toISOString(),
         };
         accounts.push(newAccount);
+        needsUpdate = true;
+      } else if (!existing.systemType) {
+        // حدّث الحسابات القديمة التي لا تحتوي systemType
+        existing.systemType = sysAccount.systemType as any;
         needsUpdate = true;
       }
     }
@@ -184,7 +189,15 @@ export async function getAccountById(id: string): Promise<Account | null> {
 
 export async function getSystemAccount(systemType: string): Promise<Account | null> {
   const accounts = await getAccounts();
-  return accounts.find((a) => a.type === "system" && a.systemType === systemType) || null;
+  // البحث بـ systemType أولاً ثم بالـ ID كبديل للحسابات القديمة
+  const idMap: Record<string, string> = {
+    commission_earned: "sys_commission_earned",
+    commission_paid: "sys_commission_paid",
+    cash_box: "sys_cash_box",
+    currency_trading: "sys_currency_trading",
+    exchange_diff: "sys_exchange_diff",
+  };
+  return accounts.find((a) => a.systemType === systemType || a.id === idMap[systemType]) || null;
 }
 
 export async function saveAccount(account: Account): Promise<void> {
