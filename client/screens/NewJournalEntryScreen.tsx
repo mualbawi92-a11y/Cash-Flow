@@ -62,6 +62,33 @@ export default function NewJournalEntryScreen() {
       const toAcct = accounts.find(a => a.id === editTransaction.toAccountId);
       if (fromAcct) setFromAccount(fromAcct);
       if (toAcct) setToAccount(toAcct);
+
+      if (editTransaction.journalLines && editTransaction.journalLines.length > 0) {
+        const lines = editTransaction.journalLines;
+        const fromId = editTransaction.accountId;
+        const toId = editTransaction.toAccountId;
+
+        const debitEarnedLine = lines.find(l => l.description === "عمولة محصلة" && l.accountId === fromId);
+        const debitPaidLine = lines.find(l => l.description === "عمولة علينا" && l.accountId === fromId);
+        const creditEarnedLine = lines.find(l => l.description === "عمولة محصلة" && l.accountId === toId);
+        const creditPaidLine = lines.find(l => l.description === "عمولة علينا" && l.accountId === toId);
+
+        if (debitEarnedLine) {
+          setDebitCommissionType("earned");
+          setDebitCommissionAmount(formatAmountInput(debitEarnedLine.debit.toString()));
+        } else if (debitPaidLine) {
+          setDebitCommissionType("paid");
+          setDebitCommissionAmount(formatAmountInput(debitPaidLine.credit.toString()));
+        }
+
+        if (creditEarnedLine) {
+          setCreditCommissionType("earned");
+          setCreditCommissionAmount(formatAmountInput(creditEarnedLine.debit.toString()));
+        } else if (creditPaidLine) {
+          setCreditCommissionType("paid");
+          setCreditCommissionAmount(formatAmountInput(creditPaidLine.credit.toString()));
+        }
+      }
     }
   }, [editTransaction, accounts]);
 
@@ -114,7 +141,7 @@ export default function NewJournalEntryScreen() {
 
     if (isEditing && editTransaction) {
       const oldCurrency = editTransaction.currency || "USD";
-      if (editTransaction.journalLines) {
+      if (editTransaction.journalLines && editTransaction.journalLines.length > 0) {
         for (const line of editTransaction.journalLines) {
           await updateAccountCurrencyBalance(line.accountId, oldCurrency, line.debit - line.credit);
         }
@@ -123,19 +150,52 @@ export default function NewJournalEntryScreen() {
         if (editTransaction.toAccountId) await updateAccountCurrencyBalance(editTransaction.toAccountId, oldCurrency, -editTransaction.amount);
       }
 
-      await updateTransaction(editTransaction.id, {
-        amount: amountValue,
-        currency,
-        accountId: fromAccount.id,
-        accountName: fromAccount.name,
-        toAccountId: toAccount.id,
-        toAccountName: toAccount.name,
-        notes: notes.trim() || undefined,
-        createdAt: transactionDate.toISOString(),
-      });
-
-      await updateAccountCurrencyBalance(fromAccount.id, currency, -amountValue);
-      await updateAccountCurrencyBalance(toAccount.id, currency, amountValue);
+      if (hasCommission) {
+        const [sysEarned, sysPaid] = await Promise.all([
+          getSystemAccount("commission_earned"),
+          getSystemAccount("commission_paid"),
+        ]);
+        const newLines: JournalLine[] = [
+          { accountId: fromAccount.id, accountName: fromAccount.name, debit: amountValue, credit: 0, description: "مدين" },
+          { accountId: toAccount.id, accountName: toAccount.name, debit: 0, credit: amountValue, description: "دائن" },
+        ];
+        if (debitCommissionType === "earned" && debitCommAmt > 0 && sysEarned) {
+          newLines.push({ accountId: fromAccount.id, accountName: fromAccount.name, debit: debitCommAmt, credit: 0, description: "عمولة محصلة" });
+          newLines.push({ accountId: sysEarned.id, accountName: sysEarned.name, debit: 0, credit: debitCommAmt, description: "عمولة محققة" });
+        } else if (debitCommissionType === "paid" && debitCommAmt > 0 && sysPaid) {
+          newLines.push({ accountId: sysPaid.id, accountName: sysPaid.name, debit: debitCommAmt, credit: 0, description: "عمولة مدفوعة" });
+          newLines.push({ accountId: fromAccount.id, accountName: fromAccount.name, debit: 0, credit: debitCommAmt, description: "عمولة علينا" });
+        }
+        if (creditCommissionType === "earned" && creditCommAmt > 0 && sysEarned) {
+          newLines.push({ accountId: toAccount.id, accountName: toAccount.name, debit: creditCommAmt, credit: 0, description: "عمولة محصلة" });
+          newLines.push({ accountId: sysEarned.id, accountName: sysEarned.name, debit: 0, credit: creditCommAmt, description: "عمولة محققة" });
+        } else if (creditCommissionType === "paid" && creditCommAmt > 0 && sysPaid) {
+          newLines.push({ accountId: sysPaid.id, accountName: sysPaid.name, debit: creditCommAmt, credit: 0, description: "عمولة مدفوعة" });
+          newLines.push({ accountId: toAccount.id, accountName: toAccount.name, debit: 0, credit: creditCommAmt, description: "عمولة علينا" });
+        }
+        await updateTransaction(editTransaction.id, {
+          amount: amountValue, currency,
+          accountId: fromAccount.id, accountName: fromAccount.name,
+          toAccountId: toAccount.id, toAccountName: toAccount.name,
+          journalLines: newLines,
+          notes: notes.trim() || undefined,
+          createdAt: transactionDate.toISOString(),
+        });
+        for (const line of newLines) {
+          await updateAccountCurrencyBalance(line.accountId, currency, line.credit - line.debit);
+        }
+      } else {
+        await updateTransaction(editTransaction.id, {
+          amount: amountValue, currency,
+          accountId: fromAccount.id, accountName: fromAccount.name,
+          toAccountId: toAccount.id, toAccountName: toAccount.name,
+          journalLines: [],
+          notes: notes.trim() || undefined,
+          createdAt: transactionDate.toISOString(),
+        });
+        await updateAccountCurrencyBalance(fromAccount.id, currency, -amountValue);
+        await updateAccountCurrencyBalance(toAccount.id, currency, amountValue);
+      }
     } else if (!hasCommission) {
       const transactionId = generateId();
       await saveTransaction({
