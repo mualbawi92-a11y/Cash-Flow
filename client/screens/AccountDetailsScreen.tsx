@@ -111,7 +111,8 @@ export default function AccountDetailsScreen() {
       allEntries.push({ type: 'transaction', data: t, date: new Date(t.createdAt) });
     });
     
-    comms.filter((c) => c.status === "completed").forEach((c) => {
+    const accountingEntryIds = new Set(txns.filter(t => t.type === "accounting_entry").map(t => t.id));
+    comms.filter((c) => c.status === "completed" && !accountingEntryIds.has(c.transactionId || "")).forEach((c) => {
       allEntries.push({ type: 'commission', data: c, date: new Date(c.createdAt) });
     });
     
