@@ -1,7 +1,9 @@
 import React, { useState, useCallback, useMemo } from "react";
 import { View, StyleSheet, FlatList, RefreshControl, Pressable, Modal, TextInput, Alert, Platform, ActivityIndicator, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
@@ -21,6 +23,7 @@ interface ProfitItem {
 export default function ProfitLossScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -135,6 +138,13 @@ export default function ProfitLossScreen() {
       ? clientAccounts.filter(a => a.name.toLowerCase().includes(closingSearch.toLowerCase()))
       : clientAccounts,
     [clientAccounts, closingSearch]
+  );
+
+  const closingHistory = useMemo(() =>
+    transactions
+      .filter(t => t.type === "accounting_entry" && t.notes?.includes("إقفال المصاريف والأرباح"))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [transactions]
   );
 
   const handleClosing = async () => {
@@ -322,6 +332,43 @@ export default function ProfitLossScreen() {
             إقفال الحساب
           </ThemedText>
         </Pressable>
+      ) : null}
+
+      {closingHistory.length > 0 ? (
+        <View style={{ marginTop: Spacing.xl }}>
+          <ThemedText type="h4" style={[styles.sectionTitle, { marginBottom: Spacing.md }]}>
+            سجل الإقفال
+          </ThemedText>
+          {closingHistory.map(tx => {
+            const date = new Date(tx.createdAt);
+            const dateStr = `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
+            const isProfit = tx.notes?.includes("ربح");
+            return (
+              <Pressable
+                key={tx.id}
+                onPress={() => navigation.navigate("TransactionDetails", { transaction: tx })}
+                style={[styles.closingHistoryRow, { backgroundColor: theme.backgroundSecondary }]}
+              >
+                <View style={[styles.closingHistoryIcon, { backgroundColor: isProfit ? theme.success + "20" : theme.error + "20" }]}>
+                  <Feather name={isProfit ? "trending-up" : "trending-down"} size={18} color={isProfit ? theme.success : theme.error} />
+                </View>
+                <View style={{ flex: 1, alignItems: "flex-end" }}>
+                  <ThemedText type="body" style={{ color: theme.text, fontWeight: "600" }}>
+                    {isProfit ? "إقفال ربح" : "إقفال خسارة"}
+                  </ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{tx.toAccountName || tx.accountName}</ThemedText>
+                </View>
+                <View style={{ alignItems: "flex-start", marginLeft: Spacing.md }}>
+                  <ThemedText type="body" style={{ color: isProfit ? theme.success : theme.error, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                    {(isProfit ? "+" : "-")}{tx.amount.toLocaleString("en-US")}
+                  </ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{tx.currency} · {dateStr}</ThemedText>
+                </View>
+                <Feather name="chevron-left" size={16} color={theme.textSecondary} style={{ marginLeft: Spacing.xs }} />
+              </Pressable>
+            );
+          })}
+        </View>
       ) : null}
     </View>
   );
@@ -571,6 +618,21 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     borderRadius: BorderRadius.lg,
     gap: Spacing.sm,
+  },
+  closingHistoryRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    marginBottom: Spacing.xs,
+    gap: Spacing.sm,
+  },
+  closingHistoryIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+    justifyContent: "center",
   },
   emptyContainer: {
     alignItems: "center",
