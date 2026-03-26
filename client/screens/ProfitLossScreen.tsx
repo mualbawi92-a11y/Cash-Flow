@@ -167,9 +167,12 @@ export default function ProfitLossScreen() {
 
     // خطوة 1: أعد فتح أي عمولات مُغلقة سابقاً لضمان حساب صحيح
     const allCommissions = await getCommissions();
+    console.log("[CLOSING] Total commissions:", allCommissions.length);
+    console.log("[CLOSING] Statuses:", allCommissions.map(c => `${c.status}/${c.currency}/${c.amount}`));
     const closedComms = allCommissions.filter(
-      c => (c.status as string) === "closed" && (c.currency || "USD") === selectedCurrency
+      c => (c.status as string) === "closed"
     );
+    console.log("[CLOSING] Re-opening closed commissions:", closedComms.length);
     for (const c of closedComms) {
       await updateCommission(c.id, { status: "completed" });
     }
@@ -188,10 +191,14 @@ export default function ProfitLossScreen() {
     const targetAccount = freshAccounts.find(a => a.id === selectedAccountId);
     if (!targetAccount) return;
 
-    const earnedAcc = freshAccounts.find(a => a.systemType === "commission_earned");
-    const paidAcc = freshAccounts.find(a => a.systemType === "commission_paid");
+    const earnedAcc = freshAccounts.find(a => a.systemType === "commission_earned" || a.id === "sys_commission_earned");
+    const paidAcc = freshAccounts.find(a => a.systemType === "commission_paid" || a.id === "sys_commission_paid");
     const revAccs = freshAccounts.filter(a => a.type === "revenue");
     const expAccs = freshAccounts.filter(a => a.type === "expense");
+
+    console.log("[CLOSING] selectedCurrency:", selectedCurrency);
+    console.log("[CLOSING] earnedAcc:", earnedAcc ? `${earnedAcc.name} bal=${getBal(earnedAcc.id)}` : "NOT FOUND");
+    console.log("[CLOSING] paidAcc:", paidAcc ? `${paidAcc.name} bal=${getBal(paidAcc.id)}` : "NOT FOUND");
 
     // خطوة 4: بناء قيود الإقفال المحاسبية الصحيحة
     // الحسابات ذات الرصيد الدائن (محققة، إيرادات): من ح/ الحساب → إلى ح/ أرباح وخسائر
@@ -249,16 +256,27 @@ export default function ProfitLossScreen() {
 
     await saveTransaction(closingTransaction);
 
-    // خطوة 6: أغلق جميع العمولات للعملة المحددة حتى لا تظهر في الفترة القادمة
+    // خطوة 6: أغلق جميع العمولات المكتملة (بصرف النظر عن العملة)
     const commsToClose = await getCommissions();
+    let closedCount = 0;
     for (const c of commsToClose) {
-      if (c.status === "completed" && (c.currency || "USD") === selectedCurrency) {
+      if ((c.status as string) === "completed") {
         await updateCommission(c.id, { status: "closed" as any });
+        closedCount++;
       }
     }
+    console.log("[CLOSING] Marked as closed:", closedCount, "commissions");
 
     // خطوة 7: إعادة الحساب النهائية — قيد الإقفال يُصفّر الحسابات تلقائياً
     await recalculateAllBalances();
+
+    // سجل الأرصدة النهائية للتحقق
+    const finalAccounts = await getAccounts();
+    const finalEarned = finalAccounts.find(a => a.systemType === "commission_earned" || a.id === "sys_commission_earned");
+    const finalPaid = finalAccounts.find(a => a.systemType === "commission_paid" || a.id === "sys_commission_paid");
+    console.log("[CLOSING DONE] earnedAcc final bal:", finalEarned?.balances?.[selectedCurrency] ?? 0);
+    console.log("[CLOSING DONE] paidAcc final bal:", finalPaid?.balances?.[selectedCurrency] ?? 0);
+    console.log("[CLOSING DONE] net in P&L:", net);
 
     setClosingModalVisible(false);
     setSelectedAccountId("");
