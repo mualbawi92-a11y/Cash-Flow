@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, Pressable, Modal, TextInput, Alert, Platform, ActivityIndicator } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, Pressable, Modal, TextInput, Alert, Platform, ActivityIndicator, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -351,7 +351,7 @@ export default function ProfitLossScreen() {
               اختر الحساب لتحويل الرصيد إليه:
             </ThemedText>
 
-            <View style={styles.accountsList}>
+            <ScrollView style={styles.accountsList} showsVerticalScrollIndicator={false}>
               {clientAccounts.map(account => (
                 <Pressable
                   key={account.id}
@@ -360,17 +360,27 @@ export default function ProfitLossScreen() {
                     styles.accountOption,
                     {
                       backgroundColor: selectedAccountId === account.id ? theme.primary + "20" : theme.backgroundSecondary,
-                      borderColor: selectedAccountId === account.id ? theme.primary : theme.border,
+                      borderColor: selectedAccountId === account.id ? theme.primary : "transparent",
+                      borderWidth: selectedAccountId === account.id ? 1.5 : 1,
                     },
                   ]}
                 >
-                  <ThemedText type="body" style={{ color: theme.text }}>{account.name}</ThemedText>
+                  <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: Spacing.sm, flex: 1 }}>
+                    <Feather
+                      name={account.type === "bank" ? "credit-card" : account.type === "cash" ? "dollar-sign" : account.type === "supplier" ? "briefcase" : "user"}
+                      size={16}
+                      color={selectedAccountId === account.id ? theme.primary : theme.textSecondary}
+                    />
+                    <ThemedText type="body" style={{ color: theme.text, flex: 1, textAlign: "right" }}>{account.name}</ThemedText>
+                  </View>
                   {selectedAccountId === account.id ? (
-                    <Feather name="check" size={18} color={theme.primary} />
-                  ) : null}
+                    <Feather name="check-circle" size={18} color={theme.primary} />
+                  ) : (
+                    <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: theme.border }} />
+                  )}
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
 
             <TextInput
               value={closingNotes}
