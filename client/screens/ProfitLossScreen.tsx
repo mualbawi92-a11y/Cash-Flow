@@ -38,7 +38,26 @@ export default function ProfitLossScreen() {
   const [closingSearch, setClosingSearch] = useState("");
 
   const loadData = useCallback(async () => {
-    // أعد حساب الأرصدة (قيود الإقفال مُتجاهَلة تلقائياً في recalculateAllBalances)
+    // فحص حالة غير متسقة: عمولات مغلقة بدون قيد إقفال → أعد فتحها تلقائياً
+    const allCommsCheck = await getCommissions();
+    const hasClosedComms = allCommsCheck.some(c => (c.status as string) === "closed");
+    if (hasClosedComms) {
+      const txnsCheck = await getTransactions();
+      const hasClosingEntry = txnsCheck.some(t =>
+        t.type === "accounting_entry" &&
+        t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d")
+      );
+      if (!hasClosingEntry) {
+        // استعادة: أعد فتح العمولات المغلقة بدون قيد إقفال
+        for (const c of allCommsCheck) {
+          if ((c.status as string) === "closed") {
+            await updateCommission(c.id, { status: "completed" });
+          }
+        }
+        console.log("[RECOVERY] Reopened", allCommsCheck.filter(c => (c.status as string) === "closed").length, "closed commissions (no closing entry found)");
+      }
+    }
+
     await recalculateAllBalances();
     const [comms, txns, accts, sett] = await Promise.all([
       getCommissions(),
