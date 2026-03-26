@@ -338,6 +338,69 @@ export async function createCommissionFromTransaction(
   }
 }
 
+export async function createCommissionWithJournalEntry(
+  mainTransactionId: string,
+  commissionType: "earned" | "paid",
+  amount: number,
+  currency: string,
+  clientAccount: Account,
+  createdAt: string
+): Promise<void> {
+  const sysType = commissionType === "earned" ? "commission_earned" : "commission_paid";
+  const commissionAccount = await getSystemAccount(sysType);
+
+  let debitAccountId: string;
+  let debitAccountName: string;
+  let creditAccountId: string;
+  let creditAccountName: string;
+
+  if (commissionType === "earned") {
+    debitAccountId = clientAccount.id;
+    debitAccountName = clientAccount.name;
+    creditAccountId = commissionAccount?.id || "sys_commission_earned";
+    creditAccountName = commissionAccount?.name || "عمولات محققة";
+  } else {
+    debitAccountId = commissionAccount?.id || "sys_commission_paid";
+    debitAccountName = commissionAccount?.name || "عمولات مدفوعة";
+    creditAccountId = clientAccount.id;
+    creditAccountName = clientAccount.name;
+  }
+
+  const commTx: Transaction = {
+    id: generateId(),
+    type: "journal_entry",
+    amount,
+    currency,
+    accountId: debitAccountId,
+    accountName: debitAccountName,
+    toAccountId: creditAccountId,
+    toAccountName: creditAccountName,
+    notes: commissionType === "earned" ? "عمولة محققة - قيد مزدوج" : "عمولة مدفوعة - قيد مزدوج",
+    status: "completed",
+    createdAt,
+  };
+
+  await saveTransaction(commTx);
+  await updateAccountCurrencyBalance(debitAccountId, currency, -amount);
+  await updateAccountCurrencyBalance(creditAccountId, currency, amount);
+
+  const commission: Commission = {
+    id: generateId(),
+    type: commissionType,
+    amount,
+    currency,
+    description: commissionType === "earned" ? "عمولة محققة - قيد مزدوج" : "عمولة مدفوعة - قيد مزدوج",
+    accountId: clientAccount.id,
+    accountName: clientAccount.name,
+    commissionAccountId: commissionAccount?.id,
+    transactionId: mainTransactionId,
+    status: "completed",
+    createdAt,
+  };
+
+  await saveCommission(commission);
+}
+
 export async function reverseCommission(transactionId: string): Promise<void> {
   const commissions = await getCommissions();
   const commission = commissions.find((c) => c.transactionId === transactionId);

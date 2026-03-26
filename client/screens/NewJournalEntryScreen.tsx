@@ -12,7 +12,7 @@ import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { DatePickerField } from "@/components/DatePickerField";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, updateTransaction, createCommissionFromTransaction } from "@/lib/storage";
+import { saveTransaction, getAccounts, generateId, updateAccountCurrencyBalance, updateTransaction, createCommissionWithJournalEntry } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useTheme } from "@/hooks/useTheme";
@@ -155,28 +155,24 @@ export default function NewJournalEntryScreen() {
       await updateAccountCurrencyBalance(toAccount.id, currency, amountValue);
 
       if (debitCommissionType !== "none" && debitCommAmt > 0) {
-        const commType = debitCommissionType === "earned" ? "earned" : "paid";
-        await createCommissionFromTransaction(
+        await createCommissionWithJournalEntry(
           transactionId,
-          commType,
+          debitCommissionType === "earned" ? "earned" : "paid",
           debitCommAmt,
           currency,
-          `عمولة قيد مزدوج (مدين) - ${fromAccount.name}`,
-          fromAccount.id,
-          fromAccount.name
+          fromAccount,
+          transactionDate.toISOString()
         );
       }
 
       if (creditCommissionType !== "none" && creditCommAmt > 0) {
-        const commType = creditCommissionType === "earned" ? "earned" : "paid";
-        await createCommissionFromTransaction(
+        await createCommissionWithJournalEntry(
           transactionId,
-          commType,
+          creditCommissionType === "earned" ? "earned" : "paid",
           creditCommAmt,
           currency,
-          `عمولة قيد مزدوج (دائن) - ${toAccount.name}`,
-          toAccount.id,
-          toAccount.name
+          toAccount,
+          transactionDate.toISOString()
         );
       }
     }
