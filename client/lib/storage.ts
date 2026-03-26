@@ -630,61 +630,58 @@ export async function recalculateAllBalances(): Promise<void> {
       }
     } else if (t.type === "journal_entry") {
       if (t.journalLines && t.journalLines.length > 0) {
-        // Journal entry with commission lines embedded
         for (const line of t.journalLines) {
           const acc = accounts.find(a => a.id === line.accountId);
-          if (acc) {
-            if (!acc.balances) acc.balances = {};
-            acc.balances[currency] = (acc.balances[currency] || 0) + line.credit - line.debit;
-          }
+          if (!acc) continue;
+          if (acc.systemType === "commission_earned" || acc.systemType === "commission_paid" ||
+              acc.id === "sys_commission_earned" || acc.id === "sys_commission_paid") continue;
+          if (!acc.balances) acc.balances = {};
+          acc.balances[currency] = (acc.balances[currency] || 0) + line.credit - line.debit;
         }
       } else {
         // Simple journal entry: debit from accountId, credit to toAccountId
         const debitAcc = accounts.find(a => a.id === t.accountId);
         const creditAcc = accounts.find(a => a.id === t.toAccountId);
-        if (debitAcc) {
+        if (debitAcc &&
+            debitAcc.systemType !== "commission_earned" && debitAcc.systemType !== "commission_paid" &&
+            debitAcc.id !== "sys_commission_earned" && debitAcc.id !== "sys_commission_paid") {
           if (!debitAcc.balances) debitAcc.balances = {};
           debitAcc.balances[currency] = (debitAcc.balances[currency] || 0) - t.amount;
         }
-        if (creditAcc) {
+        if (creditAcc &&
+            creditAcc.systemType !== "commission_earned" && creditAcc.systemType !== "commission_paid" &&
+            creditAcc.id !== "sys_commission_earned" && creditAcc.id !== "sys_commission_paid") {
           if (!creditAcc.balances) creditAcc.balances = {};
           creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
         }
       }
     } else if (t.type === "accounting_entry" && t.journalLines) {
-      // قيود الإقفال: تجاهل بنود حسابات العمولة (لأن الأرصدة تُعاد من سجلات العمولة)
-      const isClosingEntry = t.isClosingEntry === true ||
-        t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d");
+      // حسابات العمولة: تُحدَّث حصراً من سجلات العمولة وليس من القيود
       for (const line of t.journalLines) {
-        if (isClosingEntry) {
-          const lineAcc = accounts.find(a => a.id === line.accountId);
-          if (!lineAcc) continue;
-          if (
-            lineAcc.systemType === "commission_earned" ||
-            lineAcc.systemType === "commission_paid" ||
-            lineAcc.id === "sys_commission_earned" ||
-            lineAcc.id === "sys_commission_paid"
-          ) continue;
-        }
         const acc = accounts.find(a => a.id === line.accountId);
-        if (acc) {
-          if (!acc.balances) acc.balances = {};
-          const lineCurrency = t.currency || currency;
-          acc.balances[lineCurrency] = (acc.balances[lineCurrency] || 0) + line.credit - line.debit;
-        }
+        if (!acc) continue;
+        if (acc.systemType === "commission_earned" || acc.systemType === "commission_paid" ||
+            acc.id === "sys_commission_earned" || acc.id === "sys_commission_paid") continue;
+        if (!acc.balances) acc.balances = {};
+        const lineCurrency = t.currency || currency;
+        acc.balances[lineCurrency] = (acc.balances[lineCurrency] || 0) + line.credit - line.debit;
       }
     } else {
       // Other transaction types: general debit/credit pattern
       if (t.accountId) {
         const debitAcc = accounts.find(a => a.id === t.accountId);
-        if (debitAcc) {
+        if (debitAcc &&
+            debitAcc.systemType !== "commission_earned" && debitAcc.systemType !== "commission_paid" &&
+            debitAcc.id !== "sys_commission_earned" && debitAcc.id !== "sys_commission_paid") {
           if (!debitAcc.balances) debitAcc.balances = {};
           debitAcc.balances[currency] = (debitAcc.balances[currency] || 0) - t.amount;
         }
       }
       if (t.toAccountId) {
         const creditAcc = accounts.find(a => a.id === t.toAccountId);
-        if (creditAcc) {
+        if (creditAcc &&
+            creditAcc.systemType !== "commission_earned" && creditAcc.systemType !== "commission_paid" &&
+            creditAcc.id !== "sys_commission_earned" && creditAcc.id !== "sys_commission_paid") {
           if (!creditAcc.balances) creditAcc.balances = {};
           creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
         }

@@ -219,45 +219,103 @@ export default function ProfitLossScreen() {
     console.log("[CLOSING] earnedAcc:", earnedAcc ? `${earnedAcc.name} bal=${getBal(earnedAcc.id)}` : "NOT FOUND");
     console.log("[CLOSING] paidAcc:", paidAcc ? `${paidAcc.name} bal=${getBal(paidAcc.id)}` : "NOT FOUND");
 
-    // خطوة 4: بناء قيود الإقفال المحاسبية الصحيحة
-    // الحسابات ذات الرصيد الدائن (محققة، إيرادات): من ح/ الحساب → إلى ح/ أرباح وخسائر
-    // الحسابات ذات الرصيد المدين  (مدفوعة، مصاريف): من ح/ أرباح وخسائر → إلى ح/ الحساب
+    // خطوة 4: بناء قيد الإقفال المحاسبي
+    // القيد الصحيح لحسابات العمولة (3 أسطر):
+    //   مدين: عمولات محققة (إقفال حساب الإيرادات)
+    //   دائن: عمولات مدفوعة (إقفال حساب المصاريف)
+    //   دائن: أرباح وخسائر (صافي الربح) أو مدين (صافي الخسارة)
     type JournalLine = { accountId: string; accountName: string; debit: number; credit: number; description: string };
     const journalLines: JournalLine[] = [];
     let hasEntries = false;
 
-    // دالة لإضافة زوج من السطور (الحساب + حساب الأرباح والخسائر)
-    const addClosingPair = (accId: string, accName: string, label: string) => {
+    const earnedBal = earnedAcc ? getBal(earnedAcc.id) : 0;
+    const paidBal = paidAcc ? getBal(paidAcc.id) : 0;
+
+    // سطر 1: مدين - عمولات محققة (إقفال حساب الإيرادات)
+    if (earnedBal !== 0 && earnedAcc) {
+      journalLines.push({
+        accountId: earnedAcc.id,
+        accountName: earnedAcc.name,
+        debit: earnedBal > 0 ? earnedBal : 0,
+        credit: earnedBal < 0 ? Math.abs(earnedBal) : 0,
+        description: "إقفال عمولات محققة",
+      });
+      hasEntries = true;
+    }
+
+    // سطر 2: دائن - عمولات مدفوعة (إقفال حساب المصاريف)
+    if (paidBal !== 0 && paidAcc) {
+      journalLines.push({
+        accountId: paidAcc.id,
+        accountName: paidAcc.name,
+        debit: paidBal < 0 ? Math.abs(paidBal) : 0,
+        credit: paidBal > 0 ? paidBal : 0,
+        description: "إقفال عمولات مدفوعة",
+      });
+      hasEntries = true;
+    }
+
+    // حسابات الإيرادات والمصاريف الأخرى (زوج من السطور لكل حساب)
+    const addClosingPair = (accId: string, accName: string, label: string, isExpense = false) => {
       const bal = getBal(accId);
       if (bal === 0) return;
       const amt = Math.abs(bal);
-      if (bal > 0) {
-        // رصيد دائن → من ح/ الحساب مدين | إلى ح/ أرباح وخسائر دائن
+      if (!isExpense && bal > 0) {
+        // إيرادات (رصيد دائن) → مدين الحساب | دائن أرباح وخسائر
         journalLines.push({ accountId: accId, accountName: accName, debit: amt, credit: 0, description: label });
         journalLines.push({ accountId: selectedAccountId, accountName: targetAccount.name, debit: 0, credit: amt, description: label });
+      } else if (isExpense && bal > 0) {
+        // مصاريف (رصيد مدين) → مدين أرباح وخسائر | دائن الحساب
+        journalLines.push({ accountId: selectedAccountId, accountName: targetAccount.name, debit: amt, credit: 0, description: label });
+        journalLines.push({ accountId: accId, accountName: accName, debit: 0, credit: amt, description: label });
       } else {
-        // رصيد مدين → من ح/ أرباح وخسائر مدين | إلى ح/ الحساب دائن
         journalLines.push({ accountId: selectedAccountId, accountName: targetAccount.name, debit: amt, credit: 0, description: label });
         journalLines.push({ accountId: accId, accountName: accName, debit: 0, credit: amt, description: label });
       }
       hasEntries = true;
     };
 
-    if (earnedAcc) addClosingPair(earnedAcc.id, earnedAcc.name, "إقفال عمولات محققة");
-    if (paidAcc) addClosingPair(paidAcc.id, paidAcc.name, "إقفال عمولات مدفوعة");
-    for (const acc of revAccs) addClosingPair(acc.id, acc.name, "إقفال إيرادات");
-    for (const acc of expAccs) addClosingPair(acc.id, acc.name, "إقفال مصاريف");
+    for (const acc of revAccs) addClosingPair(acc.id, acc.name, "إقفال إيرادات", false);
+    for (const acc of expAccs) addClosingPair(acc.id, acc.name, "إقفال مصاريف", true);
 
     if (!hasEntries) {
       setClosingModalVisible(false);
       return;
     }
 
-    // القيد متوازن تلقائياً (مجموع المدين = مجموع الدائن) لأن كل زوج متساوٍ
-    // صافي الأرباح والخسائر = مجموع الدائن - مجموع المدين من منظور حساب الأرباح والخسائر
-    const plLines = journalLines.filter(l => l.accountId === selectedAccountId);
-    const plCredit = plLines.reduce((s, l) => s + l.credit, 0);
-    const plDebit = plLines.reduce((s, l) => s + l.debit, 0);
+    // سطر 3 (نهائي): صافي الأرباح أو الخسائر لحساب الأرباح والخسائر
+    // احسب صافي العمولات بشكل مباشر (إيرادات - مصاريف)
+    const commissionNet = earnedBal - paidBal;
+    // أضف أيضاً صافي الإيرادات والمصاريف الأخرى
+    const otherPlLines = journalLines.filter(l => l.accountId === selectedAccountId);
+    const otherPlNet = otherPlLines.reduce((s, l) => s + l.credit - l.debit, 0);
+    const totalNet = commissionNet + otherPlNet;
+
+    if (earnedBal !== 0 || paidBal !== 0) {
+      // أضف سطر الأرباح والخسائر للعمولات
+      if (commissionNet > 0) {
+        journalLines.push({
+          accountId: selectedAccountId,
+          accountName: targetAccount.name,
+          debit: 0,
+          credit: commissionNet,
+          description: "صافي أرباح العمولات",
+        });
+      } else if (commissionNet < 0) {
+        journalLines.push({
+          accountId: selectedAccountId,
+          accountName: targetAccount.name,
+          debit: Math.abs(commissionNet),
+          credit: 0,
+          description: "صافي خسائر العمولات",
+        });
+      }
+    }
+
+    // صافي الأرباح والخسائر الإجمالي
+    const allPlLines = journalLines.filter(l => l.accountId === selectedAccountId);
+    const plCredit = allPlLines.reduce((s, l) => s + l.credit, 0);
+    const plDebit = allPlLines.reduce((s, l) => s + l.debit, 0);
     const net = plCredit - plDebit; // موجب = ربح، سالب = خسارة
 
     const closingTransaction: Transaction = {
