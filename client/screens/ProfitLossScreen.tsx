@@ -10,7 +10,7 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { Account, Commission, Transaction, CURRENCIES, getCurrencySymbol, formatCurrency } from "@/types/transaction";
-import { getAccounts, getCommissions, getTransactions, getSettings, AppSettings, saveTransaction, updateAccountCurrencyBalance, generateId } from "@/lib/storage";
+import { getAccounts, getCommissions, getTransactions, getSettings, AppSettings, saveTransaction, updateAccountCurrencyBalance, updateCommission, generateId } from "@/lib/storage";
 
 interface ProfitItem {
   label: string;
@@ -158,6 +158,14 @@ export default function ProfitLossScreen() {
     if (paidAccount) {
       const bal = getBalanceForCurrency(paidAccount, selectedCurrency);
       if (bal !== 0) await updateAccountCurrencyBalance(paidAccount.id, selectedCurrency, -bal);
+    }
+
+    // إغلاق سجلات العمولات للعملة المختارة
+    const commissionsToClose = commissions.filter(
+      c => c.status === "completed" && (c.currency || "USD") === selectedCurrency
+    );
+    for (const c of commissionsToClose) {
+      await updateCommission(c.id, { status: "closed" as any });
     }
 
     // تصفير حسابات الإيرادات
