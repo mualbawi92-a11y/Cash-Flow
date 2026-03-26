@@ -26,7 +26,7 @@ import {
   getAccountCurrenciesWithTransactions,
   getSettings,
 } from "@/lib/storage";
-import { Account, CURRENCIES } from "@/types/transaction";
+import { Account, CURRENCIES, ACCOUNT_TYPES } from "@/types/transaction";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
 function getAccountTypeName(type: string): string {
@@ -245,6 +245,37 @@ export default function AccountManagementScreen({ navigation }: any) {
               ))}
 
               <View style={styles.inputGroup}>
+                <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>نوع الحساب</ThemedText>
+                <View style={styles.typeGrid}>
+                  {ACCOUNT_TYPES.map((accountType) => {
+                    const isSelected = editingAccount.type === accountType.code;
+                    return (
+                      <Pressable
+                        key={accountType.code}
+                        onPress={() => setEditingAccount({ ...editingAccount, type: accountType.code as Account["type"] })}
+                        style={[
+                          styles.typeBtn,
+                          {
+                            backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
+                            borderColor: isSelected ? theme.primary : theme.border,
+                          },
+                        ]}
+                      >
+                        <Feather
+                          name={TYPE_ICONS[accountType.code] || "circle"}
+                          size={16}
+                          color={isSelected ? "#FFFFFF" : theme.textSecondary}
+                        />
+                        <ThemedText type="small" style={{ color: isSelected ? "#FFFFFF" : theme.text }}>
+                          {accountType.name}
+                        </ThemedText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.inputGroup}>
                 <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>العملات</ThemedText>
                 <View style={styles.currencyGrid}>
                   {activeCurrencies.map((code) => {
@@ -315,4 +346,6 @@ const styles = StyleSheet.create({
   textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, fontSize: 16 },
   currencyGrid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
   currencyChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: BorderRadius.md, borderWidth: 1 },
+  typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
+  typeBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1 },
 });
