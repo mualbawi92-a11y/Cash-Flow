@@ -17,27 +17,27 @@ export const ThemesList: { id: ThemeName; name: string; preview: { bg: string; a
 
 export const GradientColors = {
   light: {
-    background: ["#C8EDE6", "#A8DDD4", "#88CDBC"] as const,
+    background: ["#5EC4B6", "#2A9A8A", "#007A6A"] as const,
     header: ["#00A68A", "#007A65"] as const,
     card: ["#00A68A", "#007A65"] as const,
   },
   dark: {
-    background: ["#006655", "#004038", "#001E17"] as const,
+    background: ["#009584", "#005048", "#002420"] as const,
     header: ["#00A68A", "#007A65"] as const,
     card: ["#00A68A", "#007A65"] as const,
   },
   midnight: {
-    background: ["#004035", "#00281E", "#001510"] as const,
+    background: ["#007A6C", "#003F38", "#001C18"] as const,
     header: ["#00896F", "#006650"] as const,
     card: ["#00896F", "#006650"] as const,
   },
   ocean: {
-    background: ["#005A4A", "#003830", "#001C18"] as const,
+    background: ["#00A090", "#00584C", "#002820"] as const,
     header: ["#00A68A", "#007A65"] as const,
     card: ["#00A68A", "#007A65"] as const,
   },
   charcoal: {
-    background: ["#1A3028", "#102218", "#081410"] as const,
+    background: ["#3A6058", "#1C3832", "#0A1E18"] as const,
     header: ["#00B894", "#008A6E"] as const,
     card: ["#00B894", "#008A6E"] as const,
   },

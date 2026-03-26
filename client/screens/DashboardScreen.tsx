@@ -25,23 +25,23 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const TEAL_GRADIENT = {
-  light: "#00D4A8",
-  medium: "#00B892",
-  dark: "#00A68A",
+  light: "#009A88",
+  medium: "#007568",
+  dark: "#005048",
 };
 
 const QUICK_ACTIONS = [
-  { key: "transfer", label: "حوالات", icon: "send" as const, screen: "TransfersTab" as const, isTab: true },
-  { key: "deposit", label: "إيداع", icon: "download" as const, screen: "BankDepositsTab" as const, isTab: true },
-  { key: "journal", label: "قيد مزدوج", icon: "file-text" as const, screen: "JournalEntriesTab" as const, isTab: true },
-  { key: "accounting", label: "قيد محاسبي", icon: "layers" as const, screen: "NewAccountingEntry" as const, isTab: false },
-  { key: "exchange", label: "صيرفة", icon: "repeat" as const, screen: "CurrencyExchangeList" as const, isTab: false },
-  { key: "receipt", label: "قبض", icon: "arrow-down-left" as const, screen: "CashReceiptsList" as const, isTab: false },
-  { key: "payment", label: "صرف", icon: "arrow-up-right" as const, screen: "CashPaymentsList" as const, isTab: false },
+  { key: "transfer", label: "حوالات", icon: "navigation" as const, screen: "TransfersTab" as const, isTab: true },
+  { key: "deposit", label: "إيداع", icon: "credit-card" as const, screen: "BankDepositsTab" as const, isTab: true },
+  { key: "journal", label: "قيد مزدوج", icon: "book-open" as const, screen: "JournalEntriesTab" as const, isTab: true },
+  { key: "accounting", label: "قيد محاسبي", icon: "clipboard" as const, screen: "NewAccountingEntry" as const, isTab: false },
+  { key: "exchange", label: "صيرفة", icon: "refresh-cw" as const, screen: "CurrencyExchangeList" as const, isTab: false },
+  { key: "receipt", label: "قبض", icon: "arrow-down-circle" as const, screen: "CashReceiptsList" as const, isTab: false },
+  { key: "payment", label: "صرف", icon: "arrow-up-circle" as const, screen: "CashPaymentsList" as const, isTab: false },
   { key: "trialBalance", label: "ميزان مراجعة", icon: "bar-chart-2" as const, screen: "TrialBalance" as const, isTab: false },
-  { key: "profitLoss", label: "المصاريف والارباح", icon: "dollar-sign" as const, screen: "ProfitLoss" as const, isTab: false },
+  { key: "profitLoss", label: "الأرباح والمصاريف", icon: "pie-chart" as const, screen: "ProfitLoss" as const, isTab: false },
   { key: "accounts", label: "الحسابات", icon: "users" as const, screen: "AccountsTab" as const, isTab: true },
-  { key: "transactions", label: "المعاملات", icon: "list" as const, screen: "TransactionsTab" as const, isTab: true },
+  { key: "transactions", label: "المعاملات", icon: "activity" as const, screen: "TransactionsTab" as const, isTab: true },
 ];
 
 export default function DashboardScreen() {
@@ -251,10 +251,15 @@ export default function DashboardScreen() {
                 onPress={() => handleQuickAction(action)}
                 style={styles.quickActionItem}
               >
-                <View style={[styles.quickActionIcon, { backgroundColor: "rgba(0,178,142,0.22)", borderWidth: 1, borderColor: "rgba(0,210,168,0.25)" }]}>
-                  <Feather name={action.icon} size={22} color="#FFFFFF" />
-                </View>
-                <ThemedText style={[styles.quickActionLabel, { color: "rgba(255,255,255,0.90)" }]}>
+                <LinearGradient
+                  colors={["rgba(0,160,138,0.55)", "rgba(0,100,88,0.65)"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.quickActionIcon}
+                >
+                  <Feather name={action.icon} size={24} color="#FFFFFF" strokeWidth={1.5} />
+                </LinearGradient>
+                <ThemedText style={[styles.quickActionLabel, { color: "rgba(255,255,255,0.92)" }]}>
                   {action.label}
                 </ThemedText>
               </Pressable>
@@ -525,17 +530,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   quickActionIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: BorderRadius["2xl"],
+    width: 56,
+    height: 56,
+    borderRadius: BorderRadius.lg,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: Spacing.sm,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.18)",
+    overflow: "hidden",
   },
   quickActionLabel: {
     fontSize: 11,
     fontWeight: "500",
     textAlign: "center",
+    letterSpacing: 0.2,
   },
   statsRow: {
     flexDirection: "row",
