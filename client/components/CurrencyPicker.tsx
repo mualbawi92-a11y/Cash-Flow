@@ -67,24 +67,12 @@ export function CurrencyPicker({
 
       <Pressable
         onPress={() => setModalVisible(true)}
-        style={[
-          styles.selector,
-          {
-            backgroundColor: "#FFFFFF", // ✅ خلفية بيضاء
-            borderColor: theme.border,
-          },
-        ]}
+        style={[styles.selector, { backgroundColor: theme.primary }]}
       >
-        <View style={styles.currencyInfo}>
-          <ThemedText type="h4" style={{ color: "#000000" }}>
-            {selectedCurrency?.code || value}
-          </ThemedText>
-          <ThemedText type="small" style={{ color: "#000000" }}>
-            {selectedCurrency?.name}
-          </ThemedText>
-        </View>
-
-        <Feather name="chevron-down" size={20} color="#000000" />
+        <ThemedText type="body" style={{ color: "#FFFFFF", fontSize: 16 }}>
+          {selectedCurrency?.name || value} - {selectedCurrency?.code || value}
+        </ThemedText>
+        <Feather name="chevron-down" size={20} color="#FFFFFF" />
       </Pressable>
 
       <Modal
@@ -165,12 +153,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
     borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-  },
-  currencyInfo: {
-    gap: Spacing.xs,
+    borderWidth: 0,
   },
   modalContainer: {
     flex: 1,
