@@ -114,12 +114,12 @@ export default function ProfitLossScreen() {
     if (earnedCommissions > 0) items.push({ label: "عمولات محققة", amount: earnedCommissions, type: "profit" });
     revenueAccounts.forEach(acc => {
       const bal = getBalanceForCurrency(acc, selectedCurrency);
-      if (bal !== 0) items.push({ label: acc.name, amount: Math.abs(bal), type: bal >= 0 ? "profit" : "expense" });
+      items.push({ label: acc.name, amount: Math.abs(bal), type: bal >= 0 ? "profit" : "expense" });
     });
     if (paidCommissions > 0) items.push({ label: "عمولات مدفوعة", amount: paidCommissions, type: "expense" });
     expenseAccounts.forEach(acc => {
       const bal = getBalanceForCurrency(acc, selectedCurrency);
-      if (bal !== 0) items.push({ label: acc.name, amount: Math.abs(bal), type: "expense" });
+      items.push({ label: acc.name, amount: Math.abs(bal), type: "expense" });
     });
     return items;
   }, [earnedCommissions, paidCommissions, revenueAccounts, expenseAccounts, selectedCurrency]);
