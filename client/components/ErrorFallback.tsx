@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
-    backgroundColor: "#1a1a2e",
+    backgroundColor: "#002920",
   },
   content: {
     alignItems: "center",
@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 32,
     minWidth: 200,
-    backgroundColor: "#4DAF88",
+    backgroundColor: "#00A68A",
     marginTop: 8,
   },
   buttonText: {

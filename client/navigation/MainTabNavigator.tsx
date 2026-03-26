@@ -51,8 +51,8 @@ export default function MainTabNavigator() {
           <View style={[StyleSheet.absoluteFill, { borderRadius: 24, overflow: "hidden" }]}>
             <LinearGradient
               colors={isDark
-                ? ["rgba(30,60,50,0.85)", "rgba(20,45,35,0.92)", "rgba(15,35,28,0.95)"]
-                : ["rgba(255,255,255,0.88)", "rgba(220,245,235,0.82)", "rgba(200,235,220,0.78)"]
+                ? ["rgba(0,60,48,0.88)", "rgba(0,40,32,0.93)", "rgba(0,28,22,0.96)"]
+                : ["rgba(255,255,255,0.88)", "rgba(208,242,234,0.84)", "rgba(180,235,224,0.80)"]
               }
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
@@ -67,14 +67,14 @@ export default function MainTabNavigator() {
             ) : null}
             <LinearGradient
               colors={isDark
-                ? ["rgba(77,175,136,0.2)", "rgba(77,175,136,0.05)", "rgba(77,175,136,0)"]
-                : ["rgba(255,255,255,0.7)", "rgba(77,175,136,0.12)", "rgba(77,175,136,0.06)"]
+                ? ["rgba(0,166,138,0.22)", "rgba(0,166,138,0.06)", "rgba(0,166,138,0)"]
+                : ["rgba(255,255,255,0.7)", "rgba(0,137,111,0.12)", "rgba(0,137,111,0.06)"]
               }
               start={{ x: 0, y: 0 }}
               end={{ x: 0, y: 1 }}
               style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
             />
-            <View style={[StyleSheet.absoluteFill, { borderRadius: 24, borderWidth: 1, borderColor: isDark ? "rgba(77,175,136,0.25)" : "rgba(77,175,136,0.2)" }]} />
+            <View style={[StyleSheet.absoluteFill, { borderRadius: 24, borderWidth: 1, borderColor: isDark ? "rgba(0,166,138,0.30)" : "rgba(0,137,111,0.22)" }]} />
           </View>
         ),
         headerShown: false,

@@ -25,9 +25,9 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const TEAL_GRADIENT = {
-  light: "#8ECFB5",
-  medium: "#6BBF9E",
-  dark: "#4DAF88",
+  light: "#00D4A8",
+  medium: "#00B892",
+  dark: "#00A68A",
 };
 
 const QUICK_ACTIONS = [
@@ -251,10 +251,10 @@ export default function DashboardScreen() {
                 onPress={() => handleQuickAction(action)}
                 style={styles.quickActionItem}
               >
-                <View style={[styles.quickActionIcon, { backgroundColor: theme.backgroundSecondary }]}>
-                  <Feather name={action.icon} size={22} color={TEAL_GRADIENT.dark} />
+                <View style={[styles.quickActionIcon, { backgroundColor: "rgba(0,178,142,0.22)", borderWidth: 1, borderColor: "rgba(0,210,168,0.25)" }]}>
+                  <Feather name={action.icon} size={22} color="#FFFFFF" />
                 </View>
-                <ThemedText style={[styles.quickActionLabel, { color: theme.text }]}>
+                <ThemedText style={[styles.quickActionLabel, { color: "rgba(255,255,255,0.90)" }]}>
                   {action.label}
                 </ThemedText>
               </Pressable>
