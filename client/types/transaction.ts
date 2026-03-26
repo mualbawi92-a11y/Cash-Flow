@@ -33,6 +33,7 @@ export interface Transaction {
   journalLines?: JournalLine[];
   entryNumber?: number;
   notes?: string;
+  isClosingEntry?: boolean;
   status: TransactionStatus;
   createdAt: string;
   updatedAt?: string;

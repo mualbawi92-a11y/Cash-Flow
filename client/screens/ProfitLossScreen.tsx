@@ -269,6 +269,7 @@ export default function ProfitLossScreen() {
       accountName: targetAccount.name,
       journalLines,
       notes: closingNotes || `إقفال المصاريف والأرباح - صافي ${net >= 0 ? "ربح" : "خسارة"}: ${Math.abs(net).toLocaleString("en-US")} ${selectedCurrency}`,
+      isClosingEntry: true,
       status: "completed",
       createdAt: new Date().toISOString(),
     };

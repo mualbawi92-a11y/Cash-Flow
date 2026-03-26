@@ -14,7 +14,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/Button";
 import { Account, Transaction, Commission, formatCurrency, getAccountTypeName, getTransactionTypeName, getCurrencySymbol } from "@/types/transaction";
-import { getTransactionsForAccount, getAccountById, getCommissionsForAccount, getSettings } from "@/lib/storage";
+import { getTransactionsForAccount, getAccountById, getCommissionsForAccount, getSettings, recalculateAllBalances } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -91,7 +91,8 @@ export default function AccountDetailsScreen() {
   }, [reconcileConfirm, reconciliationKey]);
 
   const loadData = useCallback(async () => {
-    const [updatedAccount, txns, comms, settings] = await Promise.all([
+    await recalculateAllBalances();
+    const [updatedAccount, rawTxns, comms, settings] = await Promise.all([
       getAccountById(initialAccount.id),
       getTransactionsForAccount(initialAccount.id),
       getCommissionsForAccount(initialAccount.id),
@@ -99,6 +100,22 @@ export default function AccountDetailsScreen() {
     ]);
     
     if (updatedAccount) setAccount(updatedAccount);
+
+    // لحسابات العمولات: نستثني قيود الإقفال من كشف الحساب (تؤثر فقط على حساب الأرباح والخسائر)
+    const isCommissionAccount =
+      initialAccount.systemType === "commission_earned" ||
+      initialAccount.systemType === "commission_paid" ||
+      initialAccount.id === "sys_commission_earned" ||
+      initialAccount.id === "sys_commission_paid";
+    const txns = isCommissionAccount
+      ? rawTxns.filter(
+          (t) =>
+            !(
+              t.isClosingEntry === true ||
+              t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d")
+            )
+        )
+      : rawTxns;
     const currencies = settings.activeCurrencies || [initialAccount.currency];
     setActiveCurrencies(currencies);
     
