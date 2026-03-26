@@ -414,11 +414,11 @@ export default function NewBankDepositScreen() {
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
           المبلغ
         </ThemedText>
-        <View style={[styles.amountInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+        <View style={[styles.amountInput, { backgroundColor: theme.primary }]}>
           <TextInput
-            style={[styles.amountText, { color: theme.text }]}
+            style={styles.amountText}
             placeholder="0.00"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(255,255,255,0.6)"
             keyboardType="decimal-pad"
             value={amount}
             onChangeText={(t) => setAmount(formatAmountInput(t))}
@@ -436,9 +436,9 @@ export default function NewBankDepositScreen() {
               اسم المرسل *
             </ThemedText>
             <TextInput
-              style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+              style={[styles.textInput, { backgroundColor: theme.primary }]}
               placeholder="أدخل اسم المرسل"
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(255,255,255,0.6)"
               value={senderName}
               onChangeText={setSenderName}
               textAlign="right"
@@ -449,9 +449,9 @@ export default function NewBankDepositScreen() {
               اسم المستفيد
             </ThemedText>
             <TextInput
-              style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+              style={[styles.textInput, { backgroundColor: theme.primary }]}
               placeholder="أدخل اسم المستفيد"
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(255,255,255,0.6)"
               value={beneficiaryName}
               onChangeText={setBeneficiaryName}
               textAlign="right"
@@ -466,20 +466,20 @@ export default function NewBankDepositScreen() {
             </ThemedText>
             <Pressable
               onPress={() => setFromAccountModalVisible(true)}
-              style={[styles.accountSelector, { backgroundColor: theme.error + "10", borderColor: theme.error }]}
+              style={[styles.accountSelector, { backgroundColor: theme.primary }]}
             >
               <View style={styles.accountSelectorContent}>
-                <Feather name="arrow-up-right" size={20} color={theme.error} />
+                <Feather name="arrow-up-right" size={20} color="#FFFFFF" />
                 {fromAccount ? (
                   <View>
-                    <ThemedText type="body">{fromAccount.name}</ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(fromAccount.type)}</ThemedText>
+                    <ThemedText type="body" style={{ color: "#FFFFFF" }}>{fromAccount.name}</ThemedText>
+                    <ThemedText type="small" style={{ color: "rgba(255,255,255,0.7)" }}>{getAccountTypeName(fromAccount.type)}</ThemedText>
                   </View>
                 ) : (
-                  <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب المدين...</ThemedText>
+                  <ThemedText type="body" style={{ color: "rgba(255,255,255,0.6)" }}>اختر الحساب المدين...</ThemedText>
                 )}
               </View>
-              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+              <Feather name="chevron-down" size={20} color="#FFFFFF" />
             </Pressable>
           </View>
           <View style={styles.inputSection}>
@@ -487,9 +487,9 @@ export default function NewBankDepositScreen() {
               اسم المستفيد
             </ThemedText>
             <TextInput
-              style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+              style={[styles.textInput, { backgroundColor: theme.primary }]}
               placeholder="أدخل اسم المستفيد"
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(255,255,255,0.6)"
               value={beneficiaryName}
               onChangeText={setBeneficiaryName}
               textAlign="right"
@@ -504,20 +504,20 @@ export default function NewBankDepositScreen() {
         </ThemedText>
         <Pressable
           onPress={() => setBankModalVisible(true)}
-          style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}
+          style={[styles.accountSelector, { backgroundColor: theme.primary }]}
         >
           <View style={styles.accountSelectorContent}>
-            <Feather name="arrow-down-left" size={20} color={theme.success} />
+            <Feather name="arrow-down-left" size={20} color="#FFFFFF" />
             {bankAccount ? (
               <View>
-                <ThemedText type="body">{bankAccount.name}</ThemedText>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(bankAccount.type)}</ThemedText>
+                <ThemedText type="body" style={{ color: "#FFFFFF" }}>{bankAccount.name}</ThemedText>
+                <ThemedText type="small" style={{ color: "rgba(255,255,255,0.7)" }}>{getAccountTypeName(bankAccount.type)}</ThemedText>
               </View>
             ) : (
-              <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر البنك...</ThemedText>
+              <ThemedText type="body" style={{ color: "rgba(255,255,255,0.6)" }}>اختر البنك...</ThemedText>
             )}
           </View>
-          <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+          <Feather name="chevron-down" size={20} color="#FFFFFF" />
         </Pressable>
       </View>
 
@@ -559,9 +559,9 @@ export default function NewBankDepositScreen() {
             مبلغ العمولة
           </ThemedText>
           <TextInput
-            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+            style={[styles.textInput, { backgroundColor: theme.primary }]}
             placeholder="0.00"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(255,255,255,0.6)"
             value={commissionAmount}
             onChangeText={(t) => setCommissionAmount(formatAmountInput(t))}
             keyboardType="decimal-pad"
@@ -575,9 +575,9 @@ export default function NewBankDepositScreen() {
           ملاحظات (اختياري)
         </ThemedText>
         <TextInput
-          style={[styles.textInput, styles.notesInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+          style={[styles.textInput, styles.notesInput, { backgroundColor: theme.primary }]}
           placeholder="أضف ملاحظة..."
-          placeholderTextColor={theme.textSecondary}
+          placeholderTextColor="rgba(255,255,255,0.6)"
           value={notes}
           onChangeText={setNotes}
           multiline
@@ -602,20 +602,20 @@ export default function NewBankDepositScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerCard: { flexDirection: "row", alignItems: "center", gap: Spacing.md, paddingHorizontal: 25, paddingVertical: 20, borderRadius: 25, borderWidth: 1, marginBottom: Spacing.xl },
+  headerCard: { flexDirection: "row", alignItems: "center", gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.xl },
   modeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.xl },
-  modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: 20, paddingHorizontal: 25, borderRadius: 25 },
+  modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md, borderRadius: BorderRadius.lg },
   amountSection: { marginBottom: Spacing.lg },
   label: { marginBottom: Spacing.sm },
-  amountInput: { borderRadius: 25, borderWidth: 1, paddingHorizontal: 25, paddingVertical: 12 },
-  amountText: { fontSize: 32, fontWeight: "700", paddingVertical: 0 },
+  amountInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
+  amountText: { fontSize: 26, fontWeight: "700", color: "#FFFFFF" },
   inputSection: { marginBottom: Spacing.lg },
-  textInput: { borderRadius: 25, borderWidth: 1, paddingHorizontal: 25, paddingVertical: 20, fontSize: 14 },
-  notesInput: { minHeight: 100, borderRadius: 20 },
-  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 25, paddingVertical: 20, borderRadius: 25, borderWidth: 1 },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, fontSize: 16, color: "#FFFFFF" },
+  notesInput: { minHeight: 80, borderRadius: BorderRadius.lg },
+  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 0 },
   accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   commissionTypeRow: { flexDirection: "row", gap: Spacing.sm },
-  commissionTypeButton: { flex: 1, paddingVertical: 20, borderRadius: 25, alignItems: "center" },
+  commissionTypeButton: { flex: 1, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, alignItems: "center" },
   submitButton: { marginTop: Spacing.lg },
   modalContainer: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
