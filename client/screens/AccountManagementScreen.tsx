@@ -100,6 +100,7 @@ export default function AccountManagementScreen({ navigation }: any) {
     if (!editingAccount.name.trim()) { Alert.alert("خطأ", "الرجاء إدخال اسم الحساب"); return; }
     await updateAccount(editingAccount.id, {
       name: editingAccount.name,
+      type: editingAccount.type,
       address: editingAccount.address,
       phone: editingAccount.phone,
       currency: editingAccount.currency,

@@ -125,7 +125,7 @@ export default function ProfitLossScreen() {
   }, [earnedCommissions, paidCommissions, revenueAccounts, expenseAccounts, selectedCurrency]);
 
   const clientAccounts = useMemo(() =>
-    accounts.filter(a => a.type !== "system"),
+    accounts.filter(a => a.type !== "system" && a.type !== "expense" && a.type !== "revenue"),
     [accounts]
   );
 
