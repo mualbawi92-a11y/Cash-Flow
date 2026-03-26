@@ -448,7 +448,11 @@ export default function AccountDetailsScreen() {
             description = `عمولة مدفوعة - ${c.description}`;
           }
         } else if (c.commissionAccountId === initialAccount.id) {
-          credit = c.amount;
+          if (c.type === "earned") {
+            credit = c.amount;
+          } else {
+            debit = c.amount;
+          }
           description = c.type === "earned" ? "عمولة محققة" : "عمولة مدفوعة";
           if (c.accountName) description += ` - ${c.accountName}`;
         }
