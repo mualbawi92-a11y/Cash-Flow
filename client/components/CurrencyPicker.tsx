@@ -67,12 +67,12 @@ export function CurrencyPicker({
 
       <Pressable
         onPress={() => setModalVisible(true)}
-        style={[styles.selector, { backgroundColor: theme.primary }]}
+        style={[styles.selector, { backgroundColor: "#FFFFFF" }]}
       >
-        <ThemedText type="body" style={{ color: "#FFFFFF", fontSize: 16 }}>
+        <ThemedText type="body" style={{ color: "#1A1A1A", fontSize: 16 }}>
           {selectedCurrency?.name || value} - {selectedCurrency?.code || value}
         </ThemedText>
-        <Feather name="chevron-down" size={20} color="#FFFFFF" />
+        <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
       </Pressable>
 
       <Modal
