@@ -74,20 +74,27 @@ export default function ProfitLossScreen() {
     return 0;
   };
 
-  const completedCommissions = useMemo(() =>
-    commissions.filter(c => c.status === "completed" && (c.currency || "USD") === selectedCurrency),
-    [commissions, selectedCurrency]
+  // أرصدة حسابات العمولات من الحسابات مباشرةً (لا من جدول العمولات)
+  const commissionEarnedAccount = useMemo(() =>
+    accounts.find(a => a.systemType === "commission_earned"),
+    [accounts]
+  );
+  const commissionPaidAccount = useMemo(() =>
+    accounts.find(a => a.systemType === "commission_paid"),
+    [accounts]
   );
 
-  const earnedCommissions = useMemo(() =>
-    completedCommissions.filter(c => c.type === "earned").reduce((sum, c) => sum + c.amount, 0),
-    [completedCommissions]
-  );
+  const earnedCommissions = useMemo(() => {
+    if (!commissionEarnedAccount) return 0;
+    return Math.max(0, getBalanceForCurrency(commissionEarnedAccount, selectedCurrency));
+  }, [commissionEarnedAccount, selectedCurrency, accounts]);
 
-  const paidCommissions = useMemo(() =>
-    completedCommissions.filter(c => c.type === "paid").reduce((sum, c) => sum + c.amount, 0),
-    [completedCommissions]
-  );
+  const paidCommissions = useMemo(() => {
+    if (!commissionPaidAccount) return 0;
+    const bal = getBalanceForCurrency(commissionPaidAccount, selectedCurrency);
+    // رصيد مدين (سالب) = مصاريف مدفوعة
+    return Math.abs(Math.min(0, bal));
+  }, [commissionPaidAccount, selectedCurrency, accounts]);
 
   const revenueAccounts = useMemo(() =>
     accounts.filter(a => a.type === "revenue"),
@@ -152,20 +159,21 @@ export default function ProfitLossScreen() {
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    // خطوة 1: أغلق العمولات أولاً
-    const commissionsToClose = commissions.filter(
-      c => c.status === "completed" && (c.currency || "USD") === selectedCurrency
+    // خطوة 1: أعد فتح أي عمولات مُغلقة سابقاً لضمان حساب صحيح
+    const allCommissions = await getCommissions();
+    const closedComms = allCommissions.filter(
+      c => (c.status as string) === "closed" && (c.currency || "USD") === selectedCurrency
     );
-    for (const c of commissionsToClose) {
-      await updateCommission(c.id, { status: "closed" as any });
+    for (const c of closedComms) {
+      await updateCommission(c.id, { status: "completed" });
     }
 
-    // خطوة 2: أعد حساب الأرصدة بعد إغلاق العمولات (بدون تأثير مزدوج)
+    // خطوة 2: أعد حساب الأرصدة للحصول على أرصدة حقيقية ومتسقة
     await recalculateAllBalances();
 
-    // خطوة 3: اقرأ الأرصدة الجديدة الصحيحة
+    // خطوة 3: اقرأ الأرصدة الجديدة
     const freshAccounts = await getAccounts();
-    const getBalFresh = (id: string): number => {
+    const getBal = (id: string): number => {
       const acc = freshAccounts.find(a => a.id === id);
       if (!acc) return 0;
       return getBalanceForCurrency(acc, selectedCurrency);
@@ -174,60 +182,68 @@ export default function ProfitLossScreen() {
     const targetAccount = freshAccounts.find(a => a.id === selectedAccountId);
     if (!targetAccount) return;
 
-    const earnedAccount = freshAccounts.find(a => a.systemType === "commission_earned");
-    const paidAccount = freshAccounts.find(a => a.systemType === "commission_paid");
+    const earnedAcc = freshAccounts.find(a => a.systemType === "commission_earned");
+    const paidAcc = freshAccounts.find(a => a.systemType === "commission_paid");
+    const revAccs = freshAccounts.filter(a => a.type === "revenue");
+    const expAccs = freshAccounts.filter(a => a.type === "expense");
 
-    // خطوة 4: بناء journalLines بالأرصدة الصحيحة
+    // خطوة 4: بناء قيود الإقفال العكسية (تُصفّر كل حساب)
+    // مبدأ: رصيد دائن (موجب) → مدين في الإقفال، رصيد مدين (سالب) → دائن في الإقفال
     const journalLines: Array<{ accountId: string; accountName: string; debit: number; credit: number; description: string }> = [];
 
-    const addZeroLine = (accId: string, accName: string, label: string) => {
-      const bal = getBalFresh(accId);
+    const addReverseLine = (accId: string, accName: string, label: string) => {
+      const bal = getBal(accId);
       if (bal === 0) return;
       journalLines.push({
         accountId: accId,
         accountName: accName,
-        debit: Math.max(0, bal),
-        credit: Math.max(0, -bal),
+        // رصيد دائن (موجب) → إقفال بمدين | رصيد مدين (سالب) → إقفال بدائن
+        debit: bal > 0 ? bal : 0,
+        credit: bal < 0 ? Math.abs(bal) : 0,
         description: label,
       });
     };
 
-    if (earnedAccount) addZeroLine(earnedAccount.id, earnedAccount.name, "إقفال عمولات محققة");
-    if (paidAccount) addZeroLine(paidAccount.id, paidAccount.name, "إقفال عمولات مدفوعة");
+    if (earnedAcc) addReverseLine(earnedAcc.id, earnedAcc.name, "إقفال عمولات محققة");
+    if (paidAcc) addReverseLine(paidAcc.id, paidAcc.name, "إقفال عمولات مدفوعة");
+    for (const acc of revAccs) addReverseLine(acc.id, acc.name, "إقفال إيرادات");
+    for (const acc of expAccs) addReverseLine(acc.id, acc.name, "إقفال مصاريف");
 
-    const currentRevenueAccounts = freshAccounts.filter(a => a.type === "revenue");
-    const currentExpenseAccounts = freshAccounts.filter(a => a.type === "expense");
-    for (const acc of currentRevenueAccounts) addZeroLine(acc.id, acc.name, "إقفال إيرادات");
-    for (const acc of currentExpenseAccounts) addZeroLine(acc.id, acc.name, "إقفال مصاريف");
+    if (journalLines.length === 0) {
+      setClosingModalVisible(false);
+      return;
+    }
 
-    // حساب الصافي الصحيح من الأرصدة الفعلية
-    const actualNetBalance = journalLines.reduce((sum, l) => sum + l.debit - l.credit, 0);
+    // خطوة 5: حساب صافي الإقفال وسطر الحساب المستلم
+    // مجموع المدين (أرباح) - مجموع الدائن (خسائر) = صافي يذهب لحساب الأرباح والخسائر
+    const totalDebit = journalLines.reduce((s, l) => s + l.debit, 0);
+    const totalCredit = journalLines.reduce((s, l) => s + l.credit, 0);
+    const net = totalDebit - totalCredit; // موجب = ربح، سالب = خسارة
 
-    // سطر الحساب المستلم للصافي
     journalLines.push({
       accountId: selectedAccountId,
       accountName: targetAccount.name,
-      debit: Math.max(0, -actualNetBalance),
-      credit: Math.max(0, actualNetBalance),
-      description: `صافي ${actualNetBalance >= 0 ? "ربح" : "خسارة"} الإقفال`,
+      debit: net < 0 ? Math.abs(net) : 0,
+      credit: net > 0 ? net : 0,
+      description: `صافي ${net >= 0 ? "ربح" : "خسارة"} الإقفال`,
     });
 
     const closingTransaction: Transaction = {
       id: generateId(),
       type: "accounting_entry",
-      amount: Math.abs(actualNetBalance),
+      amount: Math.abs(net),
       currency: selectedCurrency,
       accountId: selectedAccountId,
       accountName: targetAccount.name,
       journalLines,
-      notes: closingNotes || `إقفال المصاريف والأرباح - صافي ${actualNetBalance >= 0 ? "ربح" : "خسارة"}: ${Math.abs(actualNetBalance).toLocaleString("en-US")} ${selectedCurrency}`,
+      notes: closingNotes || `إقفال المصاريف والأرباح - صافي ${net >= 0 ? "ربح" : "خسارة"}: ${Math.abs(net).toLocaleString("en-US")} ${selectedCurrency}`,
       status: "completed",
       createdAt: new Date().toISOString(),
     };
 
     await saveTransaction(closingTransaction);
 
-    // خطوة 5: إعادة حساب الأرصدة النهائية (الإقفال يُصفّر تلقائياً)
+    // خطوة 6: إعادة الحساب النهائية — قيد الإقفال يُصفّر الحسابات تلقائياً
     await recalculateAllBalances();
 
     setClosingModalVisible(false);
