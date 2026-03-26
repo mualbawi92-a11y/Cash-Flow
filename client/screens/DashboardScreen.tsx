@@ -259,7 +259,7 @@ export default function DashboardScreen() {
                 >
                   <Feather name={action.icon} size={24} color="#FFFFFF" strokeWidth={1.5} />
                 </LinearGradient>
-                <ThemedText style={[styles.quickActionLabel, { color: "rgba(255,255,255,0.92)" }]}>
+                <ThemedText style={styles.quickActionLabel}>
                   {action.label}
                 </ThemedText>
               </Pressable>
@@ -541,10 +541,11 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   quickActionLabel: {
-    fontSize: 11,
-    fontWeight: "500",
+    fontSize: 13,
+    fontWeight: "600",
     textAlign: "center",
     letterSpacing: 0.2,
+    color: "#002A20",
   },
   statsRow: {
     flexDirection: "row",

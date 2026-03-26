@@ -146,7 +146,7 @@ export const Spacing = {
   "3xl": 32,
   "4xl": 40,
   "5xl": 48,
-  inputHeight: 48,
+  inputHeight: 44,
   buttonHeight: 52,
   fabSize: 56,
 };
