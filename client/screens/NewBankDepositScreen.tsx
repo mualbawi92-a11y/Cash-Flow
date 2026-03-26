@@ -607,7 +607,7 @@ const styles = StyleSheet.create({
   modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: 20, paddingHorizontal: 25, borderRadius: 25 },
   amountSection: { marginBottom: Spacing.lg },
   label: { marginBottom: Spacing.sm },
-  amountInput: { borderRadius: 25, borderWidth: 1, paddingHorizontal: 25, paddingVertical: 20, minHeight: undefined },
+  amountInput: { borderRadius: 25, borderWidth: 1, paddingHorizontal: 25, paddingVertical: 12 },
   amountText: { fontSize: 32, fontWeight: "700", paddingVertical: 0 },
   inputSection: { marginBottom: Spacing.lg },
   textInput: { borderRadius: 25, borderWidth: 1, paddingHorizontal: 25, paddingVertical: 20, fontSize: 14 },
