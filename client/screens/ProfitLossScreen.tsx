@@ -193,46 +193,46 @@ export default function ProfitLossScreen() {
     const revAccs = freshAccounts.filter(a => a.type === "revenue");
     const expAccs = freshAccounts.filter(a => a.type === "expense");
 
-    // خطوة 4: بناء قيود الإقفال العكسية (تُصفّر كل حساب)
-    // مبدأ: رصيد دائن (موجب) → مدين في الإقفال، رصيد مدين (سالب) → دائن في الإقفال
-    const journalLines: Array<{ accountId: string; accountName: string; debit: number; credit: number; description: string }> = [];
+    // خطوة 4: بناء قيود الإقفال المحاسبية الصحيحة
+    // الحسابات ذات الرصيد الدائن (محققة، إيرادات): من ح/ الحساب → إلى ح/ أرباح وخسائر
+    // الحسابات ذات الرصيد المدين  (مدفوعة، مصاريف): من ح/ أرباح وخسائر → إلى ح/ الحساب
+    type JournalLine = { accountId: string; accountName: string; debit: number; credit: number; description: string };
+    const journalLines: JournalLine[] = [];
+    let hasEntries = false;
 
-    const addReverseLine = (accId: string, accName: string, label: string) => {
+    // دالة لإضافة زوج من السطور (الحساب + حساب الأرباح والخسائر)
+    const addClosingPair = (accId: string, accName: string, label: string) => {
       const bal = getBal(accId);
       if (bal === 0) return;
-      journalLines.push({
-        accountId: accId,
-        accountName: accName,
-        // رصيد دائن (موجب) → إقفال بمدين | رصيد مدين (سالب) → إقفال بدائن
-        debit: bal > 0 ? bal : 0,
-        credit: bal < 0 ? Math.abs(bal) : 0,
-        description: label,
-      });
+      const amt = Math.abs(bal);
+      if (bal > 0) {
+        // رصيد دائن → من ح/ الحساب مدين | إلى ح/ أرباح وخسائر دائن
+        journalLines.push({ accountId: accId, accountName: accName, debit: amt, credit: 0, description: label });
+        journalLines.push({ accountId: selectedAccountId, accountName: targetAccount.name, debit: 0, credit: amt, description: label });
+      } else {
+        // رصيد مدين → من ح/ أرباح وخسائر مدين | إلى ح/ الحساب دائن
+        journalLines.push({ accountId: selectedAccountId, accountName: targetAccount.name, debit: amt, credit: 0, description: label });
+        journalLines.push({ accountId: accId, accountName: accName, debit: 0, credit: amt, description: label });
+      }
+      hasEntries = true;
     };
 
-    if (earnedAcc) addReverseLine(earnedAcc.id, earnedAcc.name, "إقفال عمولات محققة");
-    if (paidAcc) addReverseLine(paidAcc.id, paidAcc.name, "إقفال عمولات مدفوعة");
-    for (const acc of revAccs) addReverseLine(acc.id, acc.name, "إقفال إيرادات");
-    for (const acc of expAccs) addReverseLine(acc.id, acc.name, "إقفال مصاريف");
+    if (earnedAcc) addClosingPair(earnedAcc.id, earnedAcc.name, "إقفال عمولات محققة");
+    if (paidAcc) addClosingPair(paidAcc.id, paidAcc.name, "إقفال عمولات مدفوعة");
+    for (const acc of revAccs) addClosingPair(acc.id, acc.name, "إقفال إيرادات");
+    for (const acc of expAccs) addClosingPair(acc.id, acc.name, "إقفال مصاريف");
 
-    if (journalLines.length === 0) {
+    if (!hasEntries) {
       setClosingModalVisible(false);
       return;
     }
 
-    // خطوة 5: حساب صافي الإقفال وسطر الحساب المستلم
-    // مجموع المدين (أرباح) - مجموع الدائن (خسائر) = صافي يذهب لحساب الأرباح والخسائر
-    const totalDebit = journalLines.reduce((s, l) => s + l.debit, 0);
-    const totalCredit = journalLines.reduce((s, l) => s + l.credit, 0);
-    const net = totalDebit - totalCredit; // موجب = ربح، سالب = خسارة
-
-    journalLines.push({
-      accountId: selectedAccountId,
-      accountName: targetAccount.name,
-      debit: net < 0 ? Math.abs(net) : 0,
-      credit: net > 0 ? net : 0,
-      description: `صافي ${net >= 0 ? "ربح" : "خسارة"} الإقفال`,
-    });
+    // القيد متوازن تلقائياً (مجموع المدين = مجموع الدائن) لأن كل زوج متساوٍ
+    // صافي الأرباح والخسائر = مجموع الدائن - مجموع المدين من منظور حساب الأرباح والخسائر
+    const plLines = journalLines.filter(l => l.accountId === selectedAccountId);
+    const plCredit = plLines.reduce((s, l) => s + l.credit, 0);
+    const plDebit = plLines.reduce((s, l) => s + l.debit, 0);
+    const net = plCredit - plDebit; // موجب = ربح، سالب = خسارة
 
     const closingTransaction: Transaction = {
       id: generateId(),
