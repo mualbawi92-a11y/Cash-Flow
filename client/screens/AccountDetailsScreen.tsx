@@ -101,9 +101,6 @@ export default function AccountDetailsScreen() {
     if (updatedAccount) setAccount(updatedAccount);
     const currencies = settings.activeCurrencies || [initialAccount.currency];
     setActiveCurrencies(currencies);
-    if (!currencies.includes(selectedCurrency)) {
-      setSelectedCurrency(currencies[0] || initialAccount.currency);
-    }
     
     const allEntries: { type: 'transaction' | 'commission'; data: Transaction | Commission; date: Date }[] = [];
     
@@ -480,7 +477,26 @@ export default function AccountDetailsScreen() {
       }
     });
 
-    setAllStatements(entries.reverse());
+    const reversedEntries = entries.reverse();
+    setAllStatements(reversedEntries);
+
+    // انتقل تلقائياً للعملة التي بها معاملات إذا العملة الحالية لا توجد بها معاملات
+    setSelectedCurrency(prev => {
+      const hasCurrent = reversedEntries.some(s => {
+        if (s.transaction) return s.transaction.currency === prev;
+        if (s.commission) return s.commission.currency === prev;
+        return false;
+      });
+      if (hasCurrent) return prev;
+      // ابحث عن أول عملة بها معاملات
+      const currencyCount: Record<string, number> = {};
+      reversedEntries.forEach(s => {
+        const c = s.transaction?.currency || s.commission?.currency;
+        if (c) currencyCount[c] = (currencyCount[c] || 0) + 1;
+      });
+      const bestCurrency = Object.entries(currencyCount).sort((a, b) => b[1] - a[1])[0]?.[0];
+      return bestCurrency || prev;
+    });
   }, [initialAccount.id]);
 
   const filteredStatements = useMemo(() => {

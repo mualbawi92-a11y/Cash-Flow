@@ -64,16 +64,24 @@ export async function initializeSystemAccounts(): Promise<void> {
           name: sysAccount.name,
           type: "system" as any,
           systemType: sysAccount.systemType as any,
-          currency: "USD",
+          currency: "IQD",
           balance: 0,
           createdAt: new Date().toISOString(),
         };
         accounts.push(newAccount);
         needsUpdate = true;
-      } else if (!existing.systemType) {
-        // حدّث الحسابات القديمة التي لا تحتوي systemType
-        existing.systemType = sysAccount.systemType as any;
-        needsUpdate = true;
+      } else {
+        let changed = false;
+        if (!existing.systemType) {
+          existing.systemType = sysAccount.systemType as any;
+          changed = true;
+        }
+        // صحّح العملة الافتراضية للحسابات النظامية من USD إلى IQD
+        if (existing.currency === "USD" && existing.type === "system") {
+          existing.currency = "IQD";
+          changed = true;
+        }
+        if (changed) needsUpdate = true;
       }
     }
 
