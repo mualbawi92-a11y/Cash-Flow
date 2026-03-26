@@ -636,9 +636,18 @@ export async function recalculateAllBalances(): Promise<void> {
         }
       }
     } else if (t.type === "accounting_entry" && t.journalLines) {
-      // قيود الإقفال تُتجاهل — الأرصدة محسوبة من سجلات العمولات والمعاملات مباشرةً
-      if (t.notes?.includes("إقفال المصاريف والأرباح")) continue;
+      const isClosingEntry = t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d");
       for (const line of t.journalLines) {
+        if (isClosingEntry) {
+          const lineAcc = accounts.find(a => a.id === line.accountId);
+          if (!lineAcc) continue;
+          if (
+            lineAcc.systemType === "commission_earned" ||
+            lineAcc.systemType === "commission_paid" ||
+            lineAcc.type === "revenue" ||
+            lineAcc.type === "expense"
+          ) continue;
+        }
         const acc = accounts.find(a => a.id === line.accountId);
         if (acc) {
           if (!acc.balances) acc.balances = {};
