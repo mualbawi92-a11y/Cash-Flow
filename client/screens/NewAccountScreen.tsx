@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, StyleSheet, TextInput, Pressable, Alert, Platform, Modal, FlatList } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, Alert, Platform, Modal, FlatList, Switch } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -33,6 +33,7 @@ export default function NewAccountScreen() {
   const [balance, setBalance] = useState("");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
+  const [isEssential, setIsEssential] = useState(false);
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [showContactsPicker, setShowContactsPicker] = useState(false);
@@ -79,6 +80,7 @@ export default function NewAccountScreen() {
       balance: parseFloat(balance) || 0,
       address: address.trim() || undefined,
       phone: phone.trim() || undefined,
+      isEssential,
       createdAt: new Date().toISOString(),
     };
 
@@ -89,6 +91,7 @@ export default function NewAccountScreen() {
     setBalance("");
     setAddress("");
     setPhone("");
+    setIsEssential(false);
     setTimeout(() => setSuccessMessage(""), 3000);
   };
 
@@ -196,6 +199,8 @@ export default function NewAccountScreen() {
               supplier: "truck",
               bank: "credit-card",
               cash: "dollar-sign",
+              expense: "trending-down",
+              revenue: "trending-up",
             };
             const isSelected = type === accountType.code;
 
@@ -351,6 +356,16 @@ export default function NewAccountScreen() {
           </ThemedText>
         </View>
       ) : null}
+
+      <View style={[styles.inputSection, { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }]}>
+        <ThemedText type="body" style={{ fontWeight: "600", color: theme.text }}>حساب أساسي</ThemedText>
+        <Switch
+          value={isEssential}
+          onValueChange={setIsEssential}
+          trackColor={{ false: theme.border, true: theme.primary }}
+          thumbColor="#FFFFFF"
+        />
+      </View>
 
       <Button onPress={handleSubmit} disabled={loading} style={styles.submitButton}>
         {loading ? "جاري الإنشاء..." : "إنشاء الحساب"}

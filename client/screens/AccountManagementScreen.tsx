@@ -35,6 +35,8 @@ function getAccountTypeName(type: string): string {
     case "supplier": return "مورد";
     case "bank": return "بنك";
     case "cash": return "صندوق";
+    case "expense": return "مصاريف";
+    case "revenue": return "إيرادات";
     default: return type;
   }
 }
@@ -44,6 +46,8 @@ const TYPE_ICONS: Record<string, keyof typeof Feather.glyphMap> = {
   supplier: "truck",
   bank: "credit-card",
   cash: "dollar-sign",
+  expense: "trending-down",
+  revenue: "trending-up",
 };
 
 export default function AccountManagementScreen({ navigation }: any) {

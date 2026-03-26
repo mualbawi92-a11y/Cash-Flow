@@ -45,7 +45,7 @@ export interface CurrencyBalance {
 export interface Account {
   id: string;
   name: string;
-  type: "client" | "supplier" | "bank" | "cash" | "system";
+  type: "client" | "supplier" | "bank" | "cash" | "expense" | "revenue" | "system";
   systemType?: "commission_earned" | "commission_paid" | "exchange_diff" | "cash_box" | "currency_trading";
   currency: string;
   currencies?: string[];
@@ -109,6 +109,8 @@ export const ACCOUNT_TYPES = [
   { code: "supplier", name: "مورد" },
   { code: "bank", name: "بنك" },
   { code: "cash", name: "صندوق" },
+  { code: "expense", name: "مصاريف" },
+  { code: "revenue", name: "إيرادات" },
 ];
 
 export const SYSTEM_ACCOUNTS = [
