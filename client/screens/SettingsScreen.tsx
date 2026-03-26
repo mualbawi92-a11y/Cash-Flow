@@ -17,7 +17,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { CURRENCIES, Account, ACCOUNT_TYPES, getAccountTypeName } from "@/types/transaction";
-import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, updateAccount, saveAccount, generateId, getAccountCurrenciesWithTransactions, recalculateAllBalances, importExcelData, importBalanceSheet } from "@/lib/storage";
+import { getSettings, saveSettings, AppSettings, CompanyInfo, getAccounts, generateId, recalculateAllBalances, importExcelData, importBalanceSheet } from "@/lib/storage";
 import { getApiUrl } from "@/lib/query-client";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
@@ -48,10 +48,6 @@ export default function SettingsScreen() {
   const [showCompanyModal, setShowCompanyModal] = useState(false);
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
   const [showBackupModal, setShowBackupModal] = useState(false);
-  const [showAccountsModal, setShowAccountsModal] = useState(false);
-  const [showEditAccountModal, setShowEditAccountModal] = useState(false);
-  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
-  const [lockedCurrencies, setLockedCurrencies] = useState<string[]>([]);
   const [showRecalculateDialog, setShowRecalculateDialog] = useState(false);
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
@@ -74,80 +70,6 @@ export default function SettingsScreen() {
       loadAccounts();
     }, [loadSettings, loadAccounts])
   );
-
-  const toggleAccountLock = async (account: Account) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await updateAccount(account.id, { isLocked: !account.isLocked });
-    loadAccounts();
-  };
-
-  const openEditAccount = async (account: Account) => {
-    setShowAccountsModal(false);
-    const locked = await getAccountCurrenciesWithTransactions(account.id);
-    setLockedCurrencies(locked);
-    setEditingAccount({ 
-      ...account, 
-      currencies: account.currencies || [account.currency] 
-    });
-    setTimeout(() => {
-      setShowEditAccountModal(true);
-    }, 300);
-  };
-
-  const toggleEditCurrency = (code: string) => {
-    if (!editingAccount) return;
-    if (lockedCurrencies.includes(code)) {
-      Alert.alert("تنبيه", "لا يمكن إزالة هذه العملة لأنها مستخدمة في قيود سابقة");
-      return;
-    }
-    
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const currencies = editingAccount.currencies || [editingAccount.currency];
-    
-    if (currencies.includes(code)) {
-      if (currencies.length === 1) {
-        Alert.alert("تنبيه", "يجب أن يبقى عملة واحدة على الأقل");
-        return;
-      }
-      const newCurrencies = currencies.filter((c) => c !== code);
-      let newDefault = editingAccount.currency;
-      if (editingAccount.currency === code) {
-        newDefault = newCurrencies[0];
-      }
-      setEditingAccount({ ...editingAccount, currencies: newCurrencies, currency: newDefault });
-    } else {
-      setEditingAccount({ ...editingAccount, currencies: [...currencies, code] });
-    }
-  };
-
-  const saveEditedAccount = async () => {
-    if (!editingAccount) return;
-    if (!editingAccount.name.trim()) {
-      Alert.alert("خطأ", "الرجاء إدخال اسم الحساب");
-      return;
-    }
-    await updateAccount(editingAccount.id, {
-      name: editingAccount.name,
-      address: editingAccount.address,
-      phone: editingAccount.phone,
-      currency: editingAccount.currency,
-      currencies: editingAccount.currencies,
-      isEssential: editingAccount.isEssential,
-    });
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    setShowEditAccountModal(false);
-    setEditingAccount(null);
-    setLockedCurrencies([]);
-    loadAccounts();
-    setTimeout(() => {
-      setShowAccountsModal(true);
-    }, 300);
-  };
-
-  const openNewAccount = () => {
-    setShowAccountsModal(false);
-    navigation.navigate("NewAccount");
-  };
 
   const toggleCurrency = async (code: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -554,12 +476,6 @@ export default function SettingsScreen() {
           }}
         />
 
-        <SettingsItem
-          icon="users"
-          label="الحسابات"
-          value={`${accounts.length} حساب`}
-          onPress={() => setShowAccountsModal(true)}
-        />
       </ScrollView>
 
       <Modal visible={showCompanyModal} animationType="slide" presentationStyle="fullScreen">
@@ -921,227 +837,6 @@ export default function SettingsScreen() {
             </Pressable>
 
           </View>
-        </View>
-      </Modal>
-
-      <Modal visible={showAccountsModal} animationType="slide" presentationStyle="fullScreen">
-        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
-          <View style={[styles.modalHeader, { paddingTop: insets.top + Spacing.lg }]}>
-            <ThemedText type="h3">إدارة الحسابات</ThemedText>
-            <View style={styles.headerActions}>
-              <Pressable onPress={openNewAccount} style={[styles.addButton, { backgroundColor: theme.primary }]}>
-                <Feather name="plus" size={20} color="#FFFFFF" />
-              </Pressable>
-              <Pressable onPress={() => setShowAccountsModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
-                <Feather name="x" size={24} color={theme.text} />
-              </Pressable>
-            </View>
-          </View>
-
-          <FlatList
-            data={accounts}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={{ padding: Spacing.lg }}
-            renderItem={({ item }) => {
-              const typeIcons: Record<string, keyof typeof Feather.glyphMap> = {
-                client: "user",
-                supplier: "truck",
-                bank: "credit-card",
-                cash: "dollar-sign",
-              };
-              return (
-                <View
-                  style={[
-                    styles.accountItem,
-                    { 
-                      backgroundColor: item.isLocked ? theme.backgroundSecondary : theme.backgroundDefault,
-                      borderColor: item.isLocked ? theme.warning : theme.cardBorder,
-                    },
-                  ]}
-                >
-                  <View style={styles.accountInfo}>
-                    <View style={[styles.accountIcon, { backgroundColor: item.isLocked ? theme.warning + "20" : theme.primary + "15" }]}>
-                      <Feather name={typeIcons[item.type] || "folder"} size={20} color={item.isLocked ? theme.warning : theme.primary} />
-                    </View>
-                    <View style={styles.accountDetails}>
-                      <View style={styles.accountNameRow}>
-                        <ThemedText type="body" style={{ fontWeight: "600" }}>
-                          {item.name}
-                        </ThemedText>
-                        {item.isEssential ? (
-                          <View style={[styles.lockedBadge, { backgroundColor: theme.primary + "20" }]}>
-                            <ThemedText type="small" style={{ color: theme.primary, fontSize: 10 }}>أساسي</ThemedText>
-                          </View>
-                        ) : null}
-                        {item.isLocked ? (
-                          <View style={[styles.lockedBadge, { backgroundColor: theme.warning + "20" }]}>
-                            <Feather name="lock" size={12} color={theme.warning} />
-                            <ThemedText type="small" style={{ color: theme.warning }}>مقفل</ThemedText>
-                          </View>
-                        ) : null}
-                      </View>
-                      <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                        {getAccountTypeName(item.type)} - {item.currency}
-                      </ThemedText>
-                    </View>
-                  </View>
-                  <View style={styles.accountActions}>
-                    <Pressable
-                      onPress={() => openEditAccount(item)}
-                      style={[styles.actionButton, { backgroundColor: theme.primary + "15" }]}
-                    >
-                      <Feather name="edit-2" size={16} color={theme.primary} />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => toggleAccountLock(item)}
-                      style={[styles.actionButton, { backgroundColor: item.isLocked ? theme.success + "15" : theme.warning + "15" }]}
-                    >
-                      <Feather name={item.isLocked ? "unlock" : "lock"} size={16} color={item.isLocked ? theme.success : theme.warning} />
-                    </Pressable>
-                  </View>
-                </View>
-              );
-            }}
-            ListEmptyComponent={
-              <View style={styles.emptyState}>
-                <Feather name="users" size={48} color={theme.textSecondary} />
-                <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md }}>
-                  لا توجد حسابات
-                </ThemedText>
-                <Button onPress={openNewAccount} style={{ marginTop: Spacing.lg }}>
-                  إنشاء حساب جديد
-                </Button>
-              </View>
-            }
-          />
-        </View>
-      </Modal>
-
-      <Modal visible={showEditAccountModal} animationType="slide" presentationStyle="formSheet">
-        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
-          <View style={[styles.modalHeader, { paddingTop: insets.top + Spacing.lg }]}>
-            <ThemedText type="h3">تعديل الحساب</ThemedText>
-            <Pressable onPress={() => setShowEditAccountModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
-              <Feather name="x" size={24} color={theme.text} />
-            </Pressable>
-          </View>
-
-          {editingAccount ? (
-            <ScrollView contentContainerStyle={styles.modalContent}>
-              <View style={styles.inputGroup}>
-                <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  اسم الحساب
-                </ThemedText>
-                <TextInput
-                  style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-                  placeholder="اسم الحساب"
-                  placeholderTextColor={theme.textSecondary}
-                  value={editingAccount.name}
-                  onChangeText={(text) => setEditingAccount({ ...editingAccount, name: text })}
-                  textAlign="right"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  العنوان
-                </ThemedText>
-                <TextInput
-                  style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-                  placeholder="عنوان الحساب"
-                  placeholderTextColor={theme.textSecondary}
-                  value={editingAccount.address || ""}
-                  onChangeText={(text) => setEditingAccount({ ...editingAccount, address: text })}
-                  textAlign="right"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  رقم الهاتف
-                </ThemedText>
-                <TextInput
-                  style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
-                  placeholder="رقم الهاتف"
-                  placeholderTextColor={theme.textSecondary}
-                  value={editingAccount.phone || ""}
-                  onChangeText={(text) => setEditingAccount({ ...editingAccount, phone: text })}
-                  keyboardType="phone-pad"
-                  textAlign="right"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
-                  العملات التي يتعامل بها الحساب
-                </ThemedText>
-                <View style={styles.currencyEditGrid}>
-                  {settings.activeCurrencies.map((code) => {
-                    const curr = CURRENCIES.find((c) => c.code === code);
-                    const isSelected = (editingAccount.currencies || [editingAccount.currency]).includes(code);
-                    const isLocked = lockedCurrencies.includes(code);
-                    return (
-                      <Pressable
-                        key={code}
-                        onPress={() => toggleEditCurrency(code)}
-                        style={[
-                          styles.currencyEditChip,
-                          {
-                            backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
-                            borderColor: isLocked ? theme.warning : (isSelected ? theme.primary : theme.border),
-                          },
-                        ]}
-                      >
-                        <ThemedText
-                          type="small"
-                          style={{ color: isSelected ? "#FFFFFF" : theme.text }}
-                        >
-                          {curr?.symbol} {code}
-                        </ThemedText>
-                        {isLocked ? (
-                          <Feather name="lock" size={12} color={isSelected ? "#FFFFFF" : theme.warning} />
-                        ) : isSelected ? (
-                          <Feather name="check" size={12} color="#FFFFFF" />
-                        ) : null}
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                {lockedCurrencies.length > 0 ? (
-                  <View style={[styles.infoBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning, marginTop: Spacing.sm }]}>
-                    <Feather name="lock" size={14} color={theme.warning} />
-                    <ThemedText type="small" style={{ color: theme.warning, flex: 1 }}>
-                      العملات المقفلة لا يمكن إزالتها لوجود قيود عليها
-                    </ThemedText>
-                  </View>
-                ) : null}
-              </View>
-
-              <View style={[styles.infoBox, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
-                <Feather name="info" size={16} color={theme.primary} />
-                <ThemedText type="small" style={{ color: theme.primary, flex: 1 }}>
-                  نوع الحساب لا يمكن تغييره
-                </ThemedText>
-              </View>
-
-              <View style={[styles.inputGroup, { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }]}>
-                <ThemedText type="body" style={{ fontWeight: "600" }}>حساب أساسي</ThemedText>
-                <Switch
-                  value={editingAccount.isEssential || false}
-                  onValueChange={(val) => setEditingAccount({ ...editingAccount, isEssential: val })}
-                  trackColor={{ false: theme.border, true: theme.primary }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-              <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right", marginTop: -Spacing.sm }}>
-                الحسابات الأساسية تظهر بشكل مميز ولا يمكن حذفها
-              </ThemedText>
-
-              <Button onPress={saveEditedAccount} style={{ marginTop: Spacing.lg }}>
-                حفظ التغييرات
-              </Button>
-            </ScrollView>
-          ) : null}
         </View>
       </Modal>
 

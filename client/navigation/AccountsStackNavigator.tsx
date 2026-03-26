@@ -18,7 +18,7 @@ export default function AccountsStackNavigator() {
         name="Accounts"
         component={AccountsScreen}
         options={{
-          headerTitle: "الحسابات",
+          headerTitle: "أرصدة الحسابات",
         }}
       />
     </Stack.Navigator>

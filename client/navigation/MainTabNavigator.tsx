@@ -6,6 +6,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Platform, StyleSheet, View } from "react-native";
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
 import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
+import AccountManagementStackNavigator from "@/navigation/AccountManagementStackNavigator";
 import TransactionsStackNavigator from "@/navigation/TransactionsStackNavigator";
 import TransfersStackNavigator from "@/navigation/TransfersStackNavigator";
 import BankDepositsStackNavigator from "@/navigation/BankDepositsStackNavigator";
@@ -16,6 +17,7 @@ import { useTheme } from "@/hooks/useTheme";
 export type MainTabParamList = {
   DashboardTab: undefined;
   AccountsTab: undefined;
+  AccountManagementTab: undefined;
   TransactionsTab: undefined;
   TransfersTab: undefined;
   BankDepositsTab: undefined;
@@ -97,7 +99,17 @@ export default function MainTabNavigator() {
         name="AccountsTab"
         component={AccountsStackNavigator}
         options={{
-          title: "الحسابات",
+          title: "أرصدة الحسابات",
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="bar-chart-2" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="AccountManagementTab"
+        component={AccountManagementStackNavigator}
+        options={{
+          title: "إدارة الحسابات",
           tabBarIcon: ({ color, size }) => (
             <Feather name="users" size={size} color={color} />
           ),
