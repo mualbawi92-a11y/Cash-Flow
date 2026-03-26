@@ -154,12 +154,10 @@ export default function NewJournalEntryScreen() {
       await updateAccountCurrencyBalance(fromAccount.id, currency, -amountValue);
       await updateAccountCurrencyBalance(toAccount.id, currency, amountValue);
     } else {
-      const [sysEarned, sysPaid, allTxns] = await Promise.all([
+      const [sysEarned, sysPaid] = await Promise.all([
         getSystemAccount("commission_earned"),
         getSystemAccount("commission_paid"),
-        getTransactions(),
       ]);
-      const entryNumber = allTxns.filter(t => t.type === "accounting_entry").length + 1;
 
       const journalLines: JournalLine[] = [
         { accountId: fromAccount.id, accountName: fromAccount.name, debit: amountValue, credit: 0, description: "مدين" },
@@ -185,7 +183,7 @@ export default function NewJournalEntryScreen() {
       const transactionId = generateId();
       await saveTransaction({
         id: transactionId,
-        type: "accounting_entry",
+        type: "journal_entry",
         amount: amountValue,
         currency,
         accountId: fromAccount.id,
@@ -193,7 +191,6 @@ export default function NewJournalEntryScreen() {
         toAccountId: toAccount.id,
         toAccountName: toAccount.name,
         journalLines,
-        entryNumber,
         notes: notes.trim() || undefined,
         status: "completed",
         createdAt: transactionDate.toISOString(),

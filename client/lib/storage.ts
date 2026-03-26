@@ -121,7 +121,7 @@ export async function getTransactionsForAccount(accountId: string): Promise<Tran
   return transactions.filter(
     (t) => {
       if (t.accountId === accountId || t.toAccountId === accountId) return true;
-      if (t.type === "accounting_entry" && t.journalLines?.some(l => l.accountId === accountId)) return true;
+      if ((t.type === "accounting_entry" || t.type === "journal_entry") && t.journalLines?.some(l => l.accountId === accountId)) return true;
       if (accountId === "sys_cash_box") {
         const isCashTransaction = t.senderName && !t.accountId;
         if (isCashTransaction && (t.type === "transfer" || t.type === "outgoing_transfer" || t.type === "bank_deposit")) return true;
@@ -582,16 +582,27 @@ export async function recalculateAllBalances(): Promise<void> {
         cashAcc.balances[currency] = (cashAcc.balances[currency] || 0) + t.amount;
       }
     } else if (t.type === "journal_entry") {
-      // Journal entry: debit from accountId, credit to toAccountId
-      const debitAcc = accounts.find(a => a.id === t.accountId);
-      const creditAcc = accounts.find(a => a.id === t.toAccountId);
-      if (debitAcc) {
-        if (!debitAcc.balances) debitAcc.balances = {};
-        debitAcc.balances[currency] = (debitAcc.balances[currency] || 0) - t.amount;
-      }
-      if (creditAcc) {
-        if (!creditAcc.balances) creditAcc.balances = {};
-        creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
+      if (t.journalLines && t.journalLines.length > 0) {
+        // Journal entry with commission lines embedded
+        for (const line of t.journalLines) {
+          const acc = accounts.find(a => a.id === line.accountId);
+          if (acc) {
+            if (!acc.balances) acc.balances = {};
+            acc.balances[currency] = (acc.balances[currency] || 0) + line.credit - line.debit;
+          }
+        }
+      } else {
+        // Simple journal entry: debit from accountId, credit to toAccountId
+        const debitAcc = accounts.find(a => a.id === t.accountId);
+        const creditAcc = accounts.find(a => a.id === t.toAccountId);
+        if (debitAcc) {
+          if (!debitAcc.balances) debitAcc.balances = {};
+          debitAcc.balances[currency] = (debitAcc.balances[currency] || 0) - t.amount;
+        }
+        if (creditAcc) {
+          if (!creditAcc.balances) creditAcc.balances = {};
+          creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
+        }
       }
     } else if (t.type === "accounting_entry" && t.journalLines) {
       for (const line of t.journalLines) {

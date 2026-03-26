@@ -111,8 +111,10 @@ export default function AccountDetailsScreen() {
       allEntries.push({ type: 'transaction', data: t, date: new Date(t.createdAt) });
     });
     
-    const accountingEntryIds = new Set(txns.filter(t => t.type === "accounting_entry").map(t => t.id));
-    comms.filter((c) => c.status === "completed" && !accountingEntryIds.has(c.transactionId || "")).forEach((c) => {
+    const embeddedCommissionTxnIds = new Set(
+      txns.filter(t => (t.type === "accounting_entry" || t.type === "journal_entry") && t.journalLines && t.journalLines.length > 0).map(t => t.id)
+    );
+    comms.filter((c) => c.status === "completed" && !embeddedCommissionTxnIds.has(c.transactionId || "")).forEach((c) => {
       allEntries.push({ type: 'commission', data: c, date: new Date(c.createdAt) });
     });
     
@@ -328,21 +330,23 @@ export default function AccountDetailsScreen() {
           return results;
         }
 
-        if (t.type === "accounting_entry" && t.journalLines) {
+        if ((t.type === "accounting_entry" || (t.type === "journal_entry" && t.journalLines && t.journalLines.length > 0)) && t.journalLines) {
           const cancelled = t.status === "cancelled";
+          const isAccounting = t.type === "accounting_entry";
           const accountLines = t.journalLines.filter(l => l.accountId === initialAccount.id);
           for (const line of accountLines) {
             if (!cancelled) {
               runningBalance = runningBalance + line.credit - line.debit;
             }
+            const prefix = isAccounting ? `قيد محاسبي #${t.entryNumber || ""}` : "قيد مزدوج";
             results.push({
-              id: t.id + "-" + line.accountId,
+              id: t.id + "-" + line.accountId + "-" + line.description,
               date: new Date(t.createdAt).toLocaleDateString("en-GB", {
                 year: "numeric",
                 month: "2-digit",
                 day: "2-digit",
               }),
-              description: cancelled ? `قيد محاسبي #${t.entryNumber || ""} ${line.description || t.notes || ""} (ملغية)` : `قيد محاسبي #${t.entryNumber || ""} ${line.description || t.notes || ""}`,
+              description: cancelled ? `${prefix} ${line.description || t.notes || ""} (ملغية)` : `${prefix} ${line.description || t.notes || ""}`,
               debit: line.debit,
               credit: line.credit,
               balance: runningBalance,
