@@ -148,13 +148,31 @@ export default function ProfitLossScreen() {
     const earnedAccount = accounts.find(a => a.systemType === "commission_earned");
     const paidAccount = accounts.find(a => a.systemType === "commission_paid");
 
-    if (earnedAccount && earnedCommissions > 0) {
-      await updateAccountCurrencyBalance(earnedAccount.id, selectedCurrency, -earnedCommissions);
-    }
-    if (paidAccount && paidCommissions > 0) {
-      await updateAccountCurrencyBalance(paidAccount.id, selectedCurrency, paidCommissions);
+    // تصفير حساب العمولات المحققة
+    if (earnedAccount) {
+      const bal = getBalanceForCurrency(earnedAccount, selectedCurrency);
+      if (bal !== 0) await updateAccountCurrencyBalance(earnedAccount.id, selectedCurrency, -bal);
     }
 
+    // تصفير حساب العمولات المدفوعة
+    if (paidAccount) {
+      const bal = getBalanceForCurrency(paidAccount, selectedCurrency);
+      if (bal !== 0) await updateAccountCurrencyBalance(paidAccount.id, selectedCurrency, -bal);
+    }
+
+    // تصفير حسابات الإيرادات
+    for (const acc of revenueAccounts) {
+      const bal = getBalanceForCurrency(acc, selectedCurrency);
+      if (bal !== 0) await updateAccountCurrencyBalance(acc.id, selectedCurrency, -bal);
+    }
+
+    // تصفير حسابات المصاريف
+    for (const acc of expenseAccounts) {
+      const bal = getBalanceForCurrency(acc, selectedCurrency);
+      if (bal !== 0) await updateAccountCurrencyBalance(acc.id, selectedCurrency, -bal);
+    }
+
+    // تحويل الصافي للحساب المختار
     await updateAccountCurrencyBalance(selectedAccountId, selectedCurrency, netBalance);
 
     const closingTransaction: Transaction = {
@@ -176,6 +194,7 @@ export default function ProfitLossScreen() {
     setClosingModalVisible(false);
     setSelectedAccountId("");
     setClosingNotes("");
+    setClosingSearch("");
     setLoading(true);
     await loadData();
   };
