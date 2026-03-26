@@ -174,13 +174,11 @@ export default function NewAccountScreen() {
           style={[
             styles.textInput,
             {
-              backgroundColor: theme.backgroundSecondary,
-              borderColor: theme.border,
-              color: theme.text,
+              backgroundColor: "#FFFFFF",
             },
           ]}
           placeholder="أدخل اسم الحساب"
-          placeholderTextColor={theme.textSecondary}
+          placeholderTextColor="rgba(0,0,0,0.35)"
           value={name}
           onChangeText={setName}
           textAlign="right"
@@ -282,13 +280,11 @@ export default function NewAccountScreen() {
           style={[
             styles.textInput,
             {
-              backgroundColor: theme.backgroundSecondary,
-              borderColor: theme.border,
-              color: theme.text,
+              backgroundColor: "#FFFFFF",
             },
           ]}
           placeholder="0.00"
-          placeholderTextColor={theme.textSecondary}
+          placeholderTextColor="rgba(0,0,0,0.35)"
           value={balance}
           onChangeText={setBalance}
           keyboardType="decimal-pad"
@@ -307,13 +303,11 @@ export default function NewAccountScreen() {
           style={[
             styles.textInput,
             {
-              backgroundColor: theme.backgroundSecondary,
-              borderColor: theme.border,
-              color: theme.text,
+              backgroundColor: "#FFFFFF",
             },
           ]}
           placeholder="عنوان العميل أو الشركة"
-          placeholderTextColor={theme.textSecondary}
+          placeholderTextColor="rgba(0,0,0,0.35)"
           value={address}
           onChangeText={setAddress}
           textAlign="right"
@@ -330,13 +324,11 @@ export default function NewAccountScreen() {
               styles.textInput,
               styles.phoneInput,
               {
-                backgroundColor: theme.backgroundSecondary,
-                borderColor: theme.border,
-                color: theme.text,
+                backgroundColor: "#FFFFFF",
               },
             ]}
             placeholder="رقم الهاتف"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(0,0,0,0.35)"
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"
@@ -380,9 +372,9 @@ export default function NewAccountScreen() {
               </Pressable>
             </View>
             <TextInput
-              style={[styles.contactsSearchInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+              style={[styles.contactsSearchInput, { backgroundColor: "#FFFFFF" }]}
               placeholder="بحث..."
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(0,0,0,0.35)"
               value={contactsSearch}
               onChangeText={setContactsSearch}
               textAlign="right"

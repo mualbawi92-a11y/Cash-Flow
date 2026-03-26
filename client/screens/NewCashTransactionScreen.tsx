@@ -174,15 +174,14 @@ export default function NewCashTransactionScreen() {
           style={[
             styles.amountInput,
             {
-              backgroundColor: theme.backgroundSecondary,
-              borderColor: theme.border,
+              backgroundColor: "#FFFFFF",
             },
           ]}
         >
           <TextInput
-            style={[styles.amountText, { color: theme.text }]}
+            style={styles.amountText}
             placeholder="0.00"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(0,0,0,0.35)"
             keyboardType="decimal-pad"
             value={amount}
             onChangeText={(t) => setAmount(formatAmountInput(t))}
@@ -206,8 +205,7 @@ export default function NewCashTransactionScreen() {
           style={[
             styles.accountSelector,
             {
-              backgroundColor: theme.backgroundSecondary,
-              borderColor: theme.border,
+              backgroundColor: "#FFFFFF",
             },
           ]}
         >
@@ -236,13 +234,11 @@ export default function NewCashTransactionScreen() {
             styles.textInput,
             styles.notesInput,
             {
-              backgroundColor: theme.backgroundSecondary,
-              borderColor: theme.border,
-              color: theme.text,
+              backgroundColor: "#FFFFFF",
             },
           ]}
           placeholder="أضف ملاحظة..."
-          placeholderTextColor={theme.textSecondary}
+          placeholderTextColor="rgba(0,0,0,0.35)"
           value={notes}
           onChangeText={setNotes}
           multiline
@@ -283,7 +279,7 @@ export default function NewCashTransactionScreen() {
             <TextInput
               style={[styles.searchInput, { color: theme.text }]}
               placeholder="بحث عن حساب..."
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(0,0,0,0.35)"
               value={accountSearch}
               onChangeText={setAccountSearch}
               textAlign="right"

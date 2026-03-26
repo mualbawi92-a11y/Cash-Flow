@@ -244,9 +244,9 @@ export default function NewAccountingEntryScreen() {
         <View style={styles.headerRow}>
           <View style={styles.headerField}>
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>رقم القيد</ThemedText>
-            <View style={[styles.smallInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+            <View style={[styles.smallInput, { backgroundColor: "#FFFFFF" }]}>
               <TextInput
-                style={[styles.inputText, { color: theme.text, textAlign: "center" }]}
+                style={[styles.inputText, { color: "#1A1A1A", textAlign: "center" }]}
                 value={entryNumber.toString()}
                 onChangeText={(t) => setEntryNumber(parseInt(t) || 0)}
                 keyboardType="number-pad"
@@ -262,9 +262,9 @@ export default function NewAccountingEntryScreen() {
         <View style={styles.inputSection}>
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>البيان</ThemedText>
           <TextInput
-            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+            style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
             placeholder="وصف القيد المحاسبي..."
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(0,0,0,0.35)"
             value={notes}
             onChangeText={setNotes}
             textAlign="right"
@@ -282,9 +282,9 @@ export default function NewAccountingEntryScreen() {
           <View key={line.id} style={[styles.tableRow, { backgroundColor: index % 2 === 0 ? theme.backgroundDefault : theme.backgroundSecondary, borderColor: theme.border }]}>
             <View style={[styles.cellDescription, { flex: 0.8 }]}>
               <TextInput
-                style={[styles.cellInput, { color: theme.text, fontSize: 11, textAlign: "right" }]}
+                style={[styles.cellInput, { color: "#1A1A1A", fontSize: 11, textAlign: "right" }]}
                 placeholder=""
-                placeholderTextColor={theme.textSecondary}
+                placeholderTextColor="rgba(0,0,0,0.35)"
                 value={line.description}
                 onChangeText={(t) => updateLine(index, "description", t)}
               />
@@ -292,9 +292,9 @@ export default function NewAccountingEntryScreen() {
 
             <View style={[styles.cell, { flex: 1 }]}>
               <TextInput
-                style={[styles.cellInput, { color: theme.text, textAlign: "center" }]}
+                style={[styles.cellInput, { color: "#1A1A1A", textAlign: "center" }]}
                 placeholder="0"
-                placeholderTextColor={theme.textSecondary}
+                placeholderTextColor="rgba(0,0,0,0.35)"
                 keyboardType="decimal-pad"
                 value={line.credit}
                 onChangeText={(t) => updateLine(index, "credit", t)}
@@ -303,9 +303,9 @@ export default function NewAccountingEntryScreen() {
 
             <View style={[styles.cell, { flex: 1 }]}>
               <TextInput
-                style={[styles.cellInput, { color: theme.text, textAlign: "center" }]}
+                style={[styles.cellInput, { color: "#1A1A1A", textAlign: "center" }]}
                 placeholder="0"
-                placeholderTextColor={theme.textSecondary}
+                placeholderTextColor="rgba(0,0,0,0.35)"
                 keyboardType="decimal-pad"
                 value={line.debit}
                 onChangeText={(t) => updateLine(index, "debit", t)}
@@ -382,7 +382,7 @@ export default function NewAccountingEntryScreen() {
             <TextInput
               style={[styles.searchInput, { color: theme.text }]}
               placeholder="بحث عن حساب..."
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(0,0,0,0.35)"
               value={accountSearch}
               onChangeText={setAccountSearch}
               textAlign="right"

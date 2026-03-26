@@ -359,7 +359,7 @@ export default function NewTransferScreen() {
             <TextInput
               style={[styles.searchInput, { color: theme.text }]}
               placeholder="بحث عن حساب..."
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(0,0,0,0.35)"
               value={accountSearch}
               onChangeText={setAccountSearch}
               textAlign="right"
@@ -493,11 +493,11 @@ export default function NewTransferScreen() {
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
           المبلغ
         </ThemedText>
-        <View style={[styles.amountInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+        <View style={[styles.amountInput, { backgroundColor: "#FFFFFF" }]}>
           <TextInput
-            style={[styles.amountText, { color: theme.text }]}
+            style={styles.amountText}
             placeholder="0.00"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(0,0,0,0.35)"
             keyboardType="decimal-pad"
             value={amount}
             onChangeText={(t) => setAmount(formatAmountInput(t))}
@@ -515,9 +515,9 @@ export default function NewTransferScreen() {
               اسم المرسل *
             </ThemedText>
             <TextInput
-              style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+              style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
               placeholder="أدخل اسم المرسل"
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(0,0,0,0.35)"
               value={senderName}
               onChangeText={setSenderName}
               textAlign="right"
@@ -529,9 +529,9 @@ export default function NewTransferScreen() {
               اسم المستفيد *
             </ThemedText>
             <TextInput
-              style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+              style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
               placeholder="أدخل اسم المستفيد"
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(0,0,0,0.35)"
               value={beneficiaryName}
               onChangeText={setBeneficiaryName}
               textAlign="right"
@@ -559,9 +559,9 @@ export default function NewTransferScreen() {
               </Pressable>
             ) : (
               <TextInput
-                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
                 placeholder="أدخل مدينة الاستلام"
-                placeholderTextColor={theme.textSecondary}
+                placeholderTextColor="rgba(0,0,0,0.35)"
                 value={receivingCity}
                 onChangeText={setReceivingCity}
                 textAlign="right"
@@ -575,7 +575,7 @@ export default function NewTransferScreen() {
             </ThemedText>
             <Pressable
               onPress={() => setCreditModalVisible(true)}
-              style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}
+              style={[styles.accountSelector, { backgroundColor: "#FFFFFF" }]}
             >
               <View style={styles.accountSelectorContent}>
                 <Feather name="arrow-down-left" size={20} color={theme.success} />
@@ -600,7 +600,7 @@ export default function NewTransferScreen() {
             </ThemedText>
             <Pressable
               onPress={() => setDebitModalVisible(true)}
-              style={[styles.accountSelector, { backgroundColor: theme.error + "10", borderColor: theme.error }]}
+              style={[styles.accountSelector, { backgroundColor: "#FFFFFF" }]}
             >
               <View style={styles.accountSelectorContent}>
                 <Feather name="arrow-up-right" size={20} color={theme.error} />
@@ -622,9 +622,9 @@ export default function NewTransferScreen() {
               اسم المستفيد *
             </ThemedText>
             <TextInput
-              style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+              style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
               placeholder="أدخل اسم المستفيد"
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(0,0,0,0.35)"
               value={beneficiaryName}
               onChangeText={setBeneficiaryName}
               textAlign="right"
@@ -637,7 +637,7 @@ export default function NewTransferScreen() {
             </ThemedText>
             <Pressable
               onPress={() => setCreditModalVisible(true)}
-              style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}
+              style={[styles.accountSelector, { backgroundColor: "#FFFFFF" }]}
             >
               <View style={styles.accountSelectorContent}>
                 <Feather name="arrow-down-left" size={20} color={theme.success} />
@@ -675,9 +675,9 @@ export default function NewTransferScreen() {
               </Pressable>
             ) : (
               <TextInput
-                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+                style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
                 placeholder="أدخل مدينة الاستلام"
-                placeholderTextColor={theme.textSecondary}
+                placeholderTextColor="rgba(0,0,0,0.35)"
                 value={receivingCity}
                 onChangeText={setReceivingCity}
                 textAlign="right"
@@ -725,9 +725,9 @@ export default function NewTransferScreen() {
             مبلغ العمولة
           </ThemedText>
           <TextInput
-            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+            style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
             placeholder="0.00"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(0,0,0,0.35)"
             value={commissionAmount}
             onChangeText={(t) => setCommissionAmount(formatAmountInput(t))}
             keyboardType="decimal-pad"
@@ -741,9 +741,9 @@ export default function NewTransferScreen() {
           ملاحظات (اختياري)
         </ThemedText>
         <TextInput
-          style={[styles.textInput, styles.notesInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+          style={[styles.textInput, styles.notesInput, { backgroundColor: "#FFFFFF" }]}
           placeholder="أضف ملاحظة..."
-          placeholderTextColor={theme.textSecondary}
+          placeholderTextColor="rgba(0,0,0,0.35)"
           value={notes}
           onChangeText={setNotes}
           multiline
@@ -804,14 +804,14 @@ const styles = StyleSheet.create({
   typeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
   modeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.xl },
   modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg },
-  amountSection: { marginBottom: Spacing.lg },
-  label: { marginBottom: Spacing.sm },
+  amountSection: { marginBottom: Spacing.xs },
+  label: { marginBottom: 2 },
   amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, minHeight: 56 },
   amountText: { fontSize: 32, fontWeight: "700", paddingVertical: 4 },
-  inputSection: { marginBottom: Spacing.lg },
-  textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40 },
+  inputSection: { marginBottom: Spacing.xs },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40 },
   notesInput: { minHeight: 80, height: undefined },
-  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, height: 40 },
+  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 0, height: 40 },
   accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   commissionTypeRow: { flexDirection: "row", gap: Spacing.sm },
   commissionTypeButton: { flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center" },

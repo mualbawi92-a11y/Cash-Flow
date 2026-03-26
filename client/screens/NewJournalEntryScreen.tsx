@@ -208,7 +208,7 @@ export default function NewJournalEntryScreen() {
             <TextInput
               style={[styles.searchInput, { color: theme.text }]}
               placeholder="بحث عن حساب..."
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(0,0,0,0.35)"
               value={accountSearch}
               onChangeText={setAccountSearch}
               textAlign="right"
@@ -280,11 +280,11 @@ export default function NewJournalEntryScreen() {
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
           المبلغ
         </ThemedText>
-        <View style={[styles.amountInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+        <View style={[styles.amountInput, { backgroundColor: "#FFFFFF" }]}>
           <TextInput
-            style={[styles.amountText, { color: theme.text }]}
+            style={styles.amountText}
             placeholder="0.00"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(0,0,0,0.35)"
             keyboardType="decimal-pad"
             value={amount}
             onChangeText={(t) => setAmount(formatAmountInput(t))}
@@ -301,7 +301,7 @@ export default function NewJournalEntryScreen() {
         </ThemedText>
         <Pressable
           onPress={() => setFromAccountModalVisible(true)}
-          style={[styles.accountSelector, { backgroundColor: theme.error + "10", borderColor: theme.error }]}
+          style={[styles.accountSelector, { backgroundColor: "#FFFFFF" }]}
         >
           <View style={styles.accountSelectorContent}>
             <Feather name="arrow-up-right" size={20} color={theme.error} />
@@ -350,9 +350,9 @@ export default function NewJournalEntryScreen() {
         </View>
         {debitCommissionType !== "none" ? (
           <TextInput
-            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text, marginTop: Spacing.sm }]}
+            style={[styles.textInput, { backgroundColor: "#FFFFFF", marginTop: Spacing.sm }]}
             placeholder="مبلغ العمولة"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(0,0,0,0.35)"
             keyboardType="decimal-pad"
             value={debitCommissionAmount}
             onChangeText={(t) => setDebitCommissionAmount(formatAmountInput(t))}
@@ -375,7 +375,7 @@ export default function NewJournalEntryScreen() {
         </ThemedText>
         <Pressable
           onPress={() => setToAccountModalVisible(true)}
-          style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}
+          style={[styles.accountSelector, { backgroundColor: "#FFFFFF" }]}
         >
           <View style={styles.accountSelectorContent}>
             <Feather name="arrow-down-left" size={20} color={theme.success} />
@@ -427,9 +427,9 @@ export default function NewJournalEntryScreen() {
         </View>
         {creditCommissionType === "paid" ? (
           <TextInput
-            style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text, marginTop: Spacing.sm }]}
+            style={[styles.textInput, { backgroundColor: "#FFFFFF", marginTop: Spacing.sm }]}
             placeholder="مبلغ العمولة"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(0,0,0,0.35)"
             keyboardType="decimal-pad"
             value={creditCommissionAmount}
             onChangeText={(t) => setCreditCommissionAmount(formatAmountInput(t))}
@@ -443,9 +443,9 @@ export default function NewJournalEntryScreen() {
           ملاحظات (اختياري)
         </ThemedText>
         <TextInput
-          style={[styles.textInput, styles.notesInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+          style={[styles.textInput, styles.notesInput, { backgroundColor: "#FFFFFF" }]}
           placeholder="أضف ملاحظة..."
-          placeholderTextColor={theme.textSecondary}
+          placeholderTextColor="rgba(0,0,0,0.35)"
           value={notes}
           onChangeText={setNotes}
           multiline
@@ -470,14 +470,14 @@ export default function NewJournalEntryScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   headerCard: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.xl },
-  amountSection: { marginBottom: Spacing.lg },
-  label: { marginBottom: Spacing.sm },
+  amountSection: { marginBottom: Spacing.xs },
+  label: { marginBottom: 2 },
   amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, minHeight: 56 },
   amountText: { fontSize: 32, fontWeight: "700", paddingVertical: 4 },
-  inputSection: { marginBottom: Spacing.lg },
-  textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40 },
+  inputSection: { marginBottom: Spacing.xs },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40 },
   notesInput: { minHeight: 80, height: undefined },
-  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, height: 40 },
+  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 0, height: 40 },
   accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   arrowContainer: { alignItems: "center", marginVertical: Spacing.md },
   arrowLine: { width: 2, height: 20 },

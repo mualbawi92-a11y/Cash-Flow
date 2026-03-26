@@ -209,7 +209,7 @@ export default function CurrencyExchangeScreen() {
             <TextInput
               style={[styles.searchInput, { color: theme.text }]}
               placeholder="بحث عن حساب..."
-              placeholderTextColor={theme.textSecondary}
+              placeholderTextColor="rgba(0,0,0,0.35)"
               value={accountSearch}
               onChangeText={setAccountSearch}
               textAlign="right"
@@ -361,7 +361,7 @@ export default function CurrencyExchangeScreen() {
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
             الصندوق
           </ThemedText>
-          <View style={[styles.accountSelector, { backgroundColor: theme.success + "10", borderColor: theme.success }]}>
+          <View style={[styles.accountSelector, { backgroundColor: "#FFFFFF" }]}>
             <View style={styles.accountSelectorContent}>
               <Feather name="box" size={20} color={theme.success} />
               <View>
@@ -393,11 +393,11 @@ export default function CurrencyExchangeScreen() {
         <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
           الكمية ({getCurrencySymbol(foreignCurrency)})
         </ThemedText>
-        <View style={[styles.amountInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+        <View style={[styles.amountInput, { backgroundColor: "#FFFFFF" }]}>
           <TextInput
-            style={[styles.amountText, { color: theme.text }]}
+            style={styles.amountText}
             placeholder="0"
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor="rgba(0,0,0,0.35)"
             keyboardType="decimal-pad"
             value={amount}
             onChangeText={(t) => setAmount(formatAmountInput(t))}
@@ -411,9 +411,9 @@ export default function CurrencyExchangeScreen() {
           سعر الصرف (دينار عراقي)
         </ThemedText>
         <TextInput
-          style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+          style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
           placeholder="مثال: 1300"
-          placeholderTextColor={theme.textSecondary}
+          placeholderTextColor="rgba(0,0,0,0.35)"
           value={exchangeRate}
           onChangeText={(t) => setExchangeRate(formatAmountInput(t))}
           keyboardType="decimal-pad"
@@ -428,7 +428,7 @@ export default function CurrencyExchangeScreen() {
         </ThemedText>
       </View>
 
-      <View style={[styles.summaryCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+      <View style={[styles.summaryCard, { backgroundColor: "#FFFFFF" }]}>
         <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>ملخص العملية:</ThemedText>
         <ThemedText type="body" style={{ color: theme.text }}>
           {exchangeType === "sell" 
@@ -443,9 +443,9 @@ export default function CurrencyExchangeScreen() {
           ملاحظات (اختياري)
         </ThemedText>
         <TextInput
-          style={[styles.textInput, styles.notesInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text }]}
+          style={[styles.textInput, styles.notesInput, { backgroundColor: "#FFFFFF" }]}
           placeholder="أضف ملاحظة..."
-          placeholderTextColor={theme.textSecondary}
+          placeholderTextColor="rgba(0,0,0,0.35)"
           value={notes}
           onChangeText={setNotes}
           multiline
@@ -474,16 +474,16 @@ const styles = StyleSheet.create({
   modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg },
   typeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.xl },
   typeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
-  inputSection: { marginBottom: Spacing.lg },
-  label: { marginBottom: Spacing.sm },
-  amountSection: { marginBottom: Spacing.lg },
+  inputSection: { marginBottom: Spacing.xs },
+  label: { marginBottom: 2 },
+  amountSection: { marginBottom: Spacing.xs },
   amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, minHeight: 56 },
   amountText: { fontSize: 32, fontWeight: "700", paddingVertical: 4 },
-  textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40 },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40 },
   notesInput: { minHeight: 80, height: undefined },
   resultCard: { padding: Spacing.xl, borderRadius: BorderRadius.lg, borderWidth: 1, alignItems: "center", marginBottom: Spacing.lg, gap: Spacing.sm },
   summaryCard: { padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.lg },
-  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, height: 40 },
+  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 0, height: 40 },
   accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   submitButton: { marginTop: Spacing.lg },
   modalContainer: { flex: 1 },
