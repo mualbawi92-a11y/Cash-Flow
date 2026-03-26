@@ -9,7 +9,7 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Transaction, JournalLine, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
-import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction, saveTransaction, generateId, recalculateAllBalances } from "@/lib/storage";
+import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction, saveTransaction, generateId, recalculateAllBalances, getCommissions, updateCommission } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -159,6 +159,18 @@ export default function TransactionDetailsScreen() {
 
     if (transaction.status !== "cancelled") {
       await reverseCommission(transaction.id);
+    }
+
+    // إذا كان القيد إقفالاً، أعد فتح العمولات المغلقة للعملة نفسها
+    const isClosingEntry = transaction.notes?.includes("إقفال المصاريف والأرباح") && transaction.type === "accounting_entry";
+    if (isClosingEntry && transaction.currency) {
+      const allCommissions = await getCommissions();
+      const closedForCurrency = allCommissions.filter(
+        c => (c.status as string) === "closed" && (c.currency || "USD") === transaction.currency
+      );
+      for (const c of closedForCurrency) {
+        await updateCommission(c.id, { status: "completed" });
+      }
     }
 
     await deleteTransaction(transaction.id);

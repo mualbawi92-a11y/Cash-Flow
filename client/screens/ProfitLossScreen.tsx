@@ -10,7 +10,7 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { Account, Commission, Transaction, CURRENCIES, getCurrencySymbol, formatCurrency } from "@/types/transaction";
-import { getAccounts, getCommissions, getTransactions, getSettings, AppSettings, saveTransaction, updateAccountCurrencyBalance, updateCommission, generateId } from "@/lib/storage";
+import { getAccounts, getCommissions, getTransactions, getSettings, AppSettings, saveTransaction, updateCommission, recalculateAllBalances, generateId } from "@/lib/storage";
 
 interface ProfitItem {
   label: string;
@@ -148,17 +148,50 @@ export default function ProfitLossScreen() {
     const earnedAccount = accounts.find(a => a.systemType === "commission_earned");
     const paidAccount = accounts.find(a => a.systemType === "commission_paid");
 
-    // تصفير حساب العمولات المحققة
-    if (earnedAccount) {
-      const bal = getBalanceForCurrency(earnedAccount, selectedCurrency);
-      if (bal !== 0) await updateAccountCurrencyBalance(earnedAccount.id, selectedCurrency, -bal);
-    }
+    // بناء journalLines لكل الحسابات المُصفَّرة
+    // credit - debit = -bal → يُصفّر الرصيد
+    const journalLines: Array<{ accountId: string; accountName: string; debit: number; credit: number; description: string }> = [];
 
-    // تصفير حساب العمولات المدفوعة
-    if (paidAccount) {
-      const bal = getBalanceForCurrency(paidAccount, selectedCurrency);
-      if (bal !== 0) await updateAccountCurrencyBalance(paidAccount.id, selectedCurrency, -bal);
-    }
+    const addZeroLine = (acc: Account, label: string) => {
+      const bal = getBalanceForCurrency(acc, selectedCurrency);
+      if (bal === 0) return;
+      journalLines.push({
+        accountId: acc.id,
+        accountName: acc.name,
+        debit: Math.max(0, bal),
+        credit: Math.max(0, -bal),
+        description: label,
+      });
+    };
+
+    if (earnedAccount) addZeroLine(earnedAccount, "إقفال عمولات محققة");
+    if (paidAccount) addZeroLine(paidAccount, "إقفال عمولات مدفوعة");
+    for (const acc of revenueAccounts) addZeroLine(acc, "إقفال إيرادات");
+    for (const acc of expenseAccounts) addZeroLine(acc, "إقفال مصاريف");
+
+    // سطر الحساب المستلم للصافي
+    journalLines.push({
+      accountId: selectedAccountId,
+      accountName: targetAccount.name,
+      debit: Math.max(0, -netBalance),
+      credit: Math.max(0, netBalance),
+      description: `صافي ${netBalance >= 0 ? "ربح" : "خسارة"} الإقفال`,
+    });
+
+    const closingTransaction: Transaction = {
+      id: generateId(),
+      type: "accounting_entry",
+      amount: Math.abs(netBalance),
+      currency: selectedCurrency,
+      accountId: selectedAccountId,
+      accountName: targetAccount.name,
+      journalLines,
+      notes: closingNotes || `إقفال المصاريف والأرباح - صافي ${netBalance >= 0 ? "ربح" : "خسارة"}: ${Math.abs(netBalance).toLocaleString("en-US")} ${selectedCurrency}`,
+      status: "completed",
+      createdAt: new Date().toISOString(),
+    };
+
+    await saveTransaction(closingTransaction);
 
     // إغلاق سجلات العمولات للعملة المختارة
     const commissionsToClose = commissions.filter(
@@ -168,36 +201,8 @@ export default function ProfitLossScreen() {
       await updateCommission(c.id, { status: "closed" as any });
     }
 
-    // تصفير حسابات الإيرادات
-    for (const acc of revenueAccounts) {
-      const bal = getBalanceForCurrency(acc, selectedCurrency);
-      if (bal !== 0) await updateAccountCurrencyBalance(acc.id, selectedCurrency, -bal);
-    }
-
-    // تصفير حسابات المصاريف
-    for (const acc of expenseAccounts) {
-      const bal = getBalanceForCurrency(acc, selectedCurrency);
-      if (bal !== 0) await updateAccountCurrencyBalance(acc.id, selectedCurrency, -bal);
-    }
-
-    // تحويل الصافي للحساب المختار
-    await updateAccountCurrencyBalance(selectedAccountId, selectedCurrency, netBalance);
-
-    const closingTransaction: Transaction = {
-      id: generateId(),
-      type: "journal_entry",
-      amount: Math.abs(netBalance),
-      currency: selectedCurrency,
-      accountId: netBalance >= 0 ? earnedAccount?.id : paidAccount?.id,
-      accountName: netBalance >= 0 ? "عمولات محققة" : "عمولات مدفوعة",
-      toAccountId: selectedAccountId,
-      toAccountName: targetAccount.name,
-      notes: closingNotes || `إقفال المصاريف والأرباح - صافي ${netBalance >= 0 ? "ربح" : "خسارة"}: ${Math.abs(netBalance).toLocaleString("en-US")} ${selectedCurrency}`,
-      status: "completed",
-      createdAt: new Date().toISOString(),
-    };
-
-    await saveTransaction(closingTransaction);
+    // إعادة حساب جميع الأرصدة بشكل صحيح من المعاملات
+    await recalculateAllBalances();
 
     setClosingModalVisible(false);
     setSelectedAccountId("");
