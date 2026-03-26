@@ -62,6 +62,14 @@ export default function ProfitLossScreen() {
     return ["IQD", ...currencies.filter(c => c !== "IQD")];
   }, [settings]);
 
+  const getBalanceForCurrency = (account: Account, currency: string): number => {
+    if (account.balances && account.balances[currency] !== undefined) {
+      return account.balances[currency];
+    }
+    if (account.currency === currency) return account.balance || 0;
+    return 0;
+  };
+
   const completedCommissions = useMemo(() =>
     commissions.filter(c => c.status === "completed" && (c.currency || "USD") === selectedCurrency),
     [commissions, selectedCurrency]
@@ -77,28 +85,44 @@ export default function ProfitLossScreen() {
     [completedCommissions]
   );
 
-  const completedReceipts = useMemo(() =>
-    transactions.filter(t => t.type === "receipt" && t.status === "completed" && (t.currency || "USD") === selectedCurrency)
-      .reduce((sum, t) => sum + (t.commissionAmount || 0), 0),
-    [transactions, selectedCurrency]
+  const revenueAccounts = useMemo(() =>
+    accounts.filter(a => a.type === "revenue"),
+    [accounts]
   );
 
-  const completedPayments = useMemo(() =>
-    transactions.filter(t => t.type === "payment" && t.status === "completed" && (t.currency || "USD") === selectedCurrency)
-      .reduce((sum, t) => sum + (t.commissionAmount || 0), 0),
-    [transactions, selectedCurrency]
+  const expenseAccounts = useMemo(() =>
+    accounts.filter(a => a.type === "expense"),
+    [accounts]
   );
 
-  const totalProfits = earnedCommissions;
-  const totalExpenses = paidCommissions;
+  const totalRevenueAccounts = useMemo(() =>
+    revenueAccounts.reduce((sum, acc) => sum + Math.max(0, getBalanceForCurrency(acc, selectedCurrency)), 0),
+    [revenueAccounts, selectedCurrency]
+  );
+
+  const totalExpenseAccounts = useMemo(() =>
+    expenseAccounts.reduce((sum, acc) => sum + Math.abs(getBalanceForCurrency(acc, selectedCurrency)), 0),
+    [expenseAccounts, selectedCurrency]
+  );
+
+  const totalProfits = earnedCommissions + totalRevenueAccounts;
+  const totalExpenses = paidCommissions + totalExpenseAccounts;
   const netBalance = totalProfits - totalExpenses;
 
   const profitItems: ProfitItem[] = useMemo(() => {
     const items: ProfitItem[] = [];
     if (earnedCommissions > 0) items.push({ label: "عمولات محققة", amount: earnedCommissions, type: "profit" });
+    revenueAccounts.forEach(acc => {
+      const bal = getBalanceForCurrency(acc, selectedCurrency);
+      if (bal !== 0) items.push({ label: acc.name, amount: Math.abs(bal), type: bal >= 0 ? "profit" : "expense" });
+    });
     if (paidCommissions > 0) items.push({ label: "عمولات مدفوعة", amount: paidCommissions, type: "expense" });
+    expenseAccounts.forEach(acc => {
+      const bal = getBalanceForCurrency(acc, selectedCurrency);
+      if (bal !== 0) items.push({ label: acc.name, amount: Math.abs(bal), type: "expense" });
+    });
     return items;
-  }, [earnedCommissions, paidCommissions]);
+  }, [earnedCommissions, paidCommissions, revenueAccounts, expenseAccounts, selectedCurrency]);
 
   const clientAccounts = useMemo(() =>
     accounts.filter(a => a.type !== "system"),
