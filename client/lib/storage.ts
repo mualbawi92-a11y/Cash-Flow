@@ -636,6 +636,8 @@ export async function recalculateAllBalances(): Promise<void> {
         }
       }
     } else if (t.type === "accounting_entry" && t.journalLines) {
+      // قيود الإقفال تُتجاهل — الأرصدة محسوبة من سجلات العمولات والمعاملات مباشرةً
+      if (t.notes?.includes("إقفال المصاريف والأرباح")) continue;
       for (const line of t.journalLines) {
         const acc = accounts.find(a => a.id === line.accountId);
         if (acc) {

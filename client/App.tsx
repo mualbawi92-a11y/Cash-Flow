@@ -12,11 +12,15 @@ import { queryClient } from "@/lib/query-client";
 import RootStackNavigator from "@/navigation/RootStackNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ThemeProvider } from "@/contexts/ThemeContext";
-import { initializeSystemAccounts } from "@/lib/storage";
+import { initializeSystemAccounts, recalculateAllBalances } from "@/lib/storage";
 
 export default function App() {
   useEffect(() => {
-    initializeSystemAccounts();
+    const init = async () => {
+      await initializeSystemAccounts();
+      await recalculateAllBalances();
+    };
+    init();
   }, []);
 
   return (

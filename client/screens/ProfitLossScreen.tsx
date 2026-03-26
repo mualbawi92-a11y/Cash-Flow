@@ -38,8 +38,7 @@ export default function ProfitLossScreen() {
   const [closingSearch, setClosingSearch] = useState("");
 
   const loadData = useCallback(async () => {
-    // احذف قيود الإقفال القديمة/الخاطئة ثم أعد حساب الأرصدة بشكل نظيف
-    await deleteAllClosingEntries();
+    // أعد حساب الأرصدة (قيود الإقفال مُتجاهَلة تلقائياً في recalculateAllBalances)
     await recalculateAllBalances();
     const [comms, txns, accts, sett] = await Promise.all([
       getCommissions(),
