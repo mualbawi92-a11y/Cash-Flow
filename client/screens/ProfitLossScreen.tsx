@@ -36,32 +36,19 @@ export default function ProfitLossScreen() {
   const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [closingNotes, setClosingNotes] = useState("");
   const [closingSearch, setClosingSearch] = useState("");
-  const [hasPreviousClosing, setHasPreviousClosing] = useState(false);
 
   const loadData = useCallback(async () => {
-    // فحص حالة غير متسقة: عمولات مغلقة بدون قيد إقفال → أعد فتحها تلقائياً
+    // إصلاح تلقائي: إذا وجدت عمولات "مغلقة" من نظام قديم → أعد فتحها وأزل قيد الإقفال الخاطئ
     const allCommsCheck = await getCommissions();
     const hasClosedComms = allCommsCheck.some(c => (c.status as string) === "closed");
     if (hasClosedComms) {
-      const txnsCheck = await getTransactions();
-      const hasClosingEntry = txnsCheck.some(t =>
-        t.type === "accounting_entry" &&
-        (t.isClosingEntry === true || t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d"))
-      );
-      if (!hasClosingEntry) {
-        // استعادة: أعد فتح العمولات المغلقة بدون قيد إقفال
-        for (const c of allCommsCheck) {
-          if ((c.status as string) === "closed") {
-            await updateCommission(c.id, { status: "completed" });
-          }
+      await deleteAllClosingEntries();
+      for (const c of allCommsCheck) {
+        if ((c.status as string) === "closed") {
+          await updateCommission(c.id, { status: "completed" });
         }
-        console.log("[RECOVERY] Reopened", allCommsCheck.filter(c => (c.status as string) === "closed").length, "closed commissions (no closing entry found)");
-        setHasPreviousClosing(false);
-      } else {
-        setHasPreviousClosing(true);
       }
-    } else {
-      setHasPreviousClosing(false);
+      console.log("[RECOVERY] Re-opened", allCommsCheck.filter(c => (c.status as string) === "closed").length, "closed commissions");
     }
 
     await recalculateAllBalances();
@@ -182,45 +169,18 @@ export default function ProfitLossScreen() {
     [transactions]
   );
 
-  const handleUndoClosing = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    // احذف قيود الإقفال وأعد فتح العمولات
-    await deleteAllClosingEntries();
-    const allComms = await getCommissions();
-    for (const c of allComms) {
-      if ((c.status as string) === "closed") {
-        await updateCommission(c.id, { status: "completed" });
-      }
-    }
-    setHasPreviousClosing(false);
-    setLoading(true);
-    await loadData();
-  };
-
   const handleClosing = async () => {
     if (!selectedAccountId) return;
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    // خطوة 0: احذف جميع قيود الإقفال القديمة/الخاطئة لضمان حساب نظيف
+    // خطوة 1: احذف قيد الإقفال السابق إن وجد (ليُستبدل بالصحيح)
     await deleteAllClosingEntries();
 
-    // خطوة 1: أعد فتح أي عمولات مُغلقة سابقاً لضمان حساب صحيح
-    const allCommissions = await getCommissions();
-    console.log("[CLOSING] Total commissions:", allCommissions.length);
-    console.log("[CLOSING] Statuses:", allCommissions.map(c => `${c.status}/${c.currency}/${c.amount}`));
-    const closedComms = allCommissions.filter(
-      c => (c.status as string) === "closed"
-    );
-    console.log("[CLOSING] Re-opening closed commissions:", closedComms.length);
-    for (const c of closedComms) {
-      await updateCommission(c.id, { status: "completed" });
-    }
-
-    // خطوة 2: أعد حساب الأرصدة للحصول على أرصدة حقيقية ومتسقة
+    // خطوة 2: أعد حساب الأرصدة من المعاملات الفعلية
     await recalculateAllBalances();
 
-    // خطوة 3: اقرأ الأرصدة الجديدة
+    // خطوة 3: اقرأ الأرصدة الحقيقية من الحسابات
     const freshAccounts = await getAccounts();
     const getBal = (id: string): number => {
       const acc = freshAccounts.find(a => a.id === id);
@@ -236,23 +196,17 @@ export default function ProfitLossScreen() {
     const revAccs = freshAccounts.filter(a => a.type === "revenue");
     const expAccs = freshAccounts.filter(a => a.type === "expense");
 
-    console.log("[CLOSING] selectedCurrency:", selectedCurrency);
-    console.log("[CLOSING] earnedAcc:", earnedAcc ? `${earnedAcc.name} bal=${getBal(earnedAcc.id)}` : "NOT FOUND");
-    console.log("[CLOSING] paidAcc:", paidAcc ? `${paidAcc.name} bal=${getBal(paidAcc.id)}` : "NOT FOUND");
+    // الأرصدة:
+    // earnedBal > 0: رصيد دائن (إيرادات) → نُقفله بمدين
+    // paidBal < 0: رصيد مدين (مصاريف مُخزَّنة سالبة) → نُقفله بدائن
+    const earnedBal = earnedAcc ? getBal(earnedAcc.id) : 0;
+    const paidBal = paidAcc ? getBal(paidAcc.id) : 0;
 
-    // خطوة 4: بناء قيد الإقفال المحاسبي
-    // القيد الصحيح لحسابات العمولة (3 أسطر):
-    //   مدين: عمولات محققة (إقفال حساب الإيرادات)
-    //   دائن: عمولات مدفوعة (إقفال حساب المصاريف)
-    //   دائن: أرباح وخسائر (صافي الربح) أو مدين (صافي الخسارة)
     type JournalLine = { accountId: string; accountName: string; debit: number; credit: number; description: string };
     const journalLines: JournalLine[] = [];
     let hasEntries = false;
 
-    const earnedBal = earnedAcc ? getBal(earnedAcc.id) : 0;
-    const paidBal = paidAcc ? getBal(paidAcc.id) : 0;
-
-    // سطر 1: مدين - عمولات محققة (إقفال حساب الإيرادات)
+    // === سطر 1: مدين عمولات محققة (إقفال رصيد دائن) ===
     if (earnedBal !== 0 && earnedAcc) {
       journalLines.push({
         accountId: earnedAcc.id,
@@ -264,80 +218,60 @@ export default function ProfitLossScreen() {
       hasEntries = true;
     }
 
-    // سطر 2: دائن - عمولات مدفوعة (إقفال حساب المصاريف)
+    // === سطر 2: دائن عمولات مدفوعة (إقفال رصيد مدين مُخزَّن سالباً) ===
     if (paidBal !== 0 && paidAcc) {
       journalLines.push({
         accountId: paidAcc.id,
         accountName: paidAcc.name,
-        debit: paidBal < 0 ? Math.abs(paidBal) : 0,
-        credit: paidBal > 0 ? paidBal : 0,
+        debit: paidBal > 0 ? paidBal : 0,
+        credit: paidBal < 0 ? Math.abs(paidBal) : 0,
         description: "إقفال عمولات مدفوعة",
       });
       hasEntries = true;
     }
 
-    // حسابات الإيرادات والمصاريف الأخرى (زوج من السطور لكل حساب)
-    const addClosingPair = (accId: string, accName: string, label: string, isExpense = false) => {
+    // === حسابات الإيرادات والمصاريف الأخرى ===
+    const addClosingPair = (accId: string, accName: string, label: string, isRevenue: boolean) => {
       const bal = getBal(accId);
       if (bal === 0) return;
       const amt = Math.abs(bal);
-      if (!isExpense && bal > 0) {
-        // إيرادات (رصيد دائن) → مدين الحساب | دائن أرباح وخسائر
+      if (isRevenue) {
+        // إيرادات: رصيد دائن → Dr. الحساب | Cr. أرباح وخسائر
         journalLines.push({ accountId: accId, accountName: accName, debit: amt, credit: 0, description: label });
         journalLines.push({ accountId: selectedAccountId, accountName: targetAccount.name, debit: 0, credit: amt, description: label });
-      } else if (isExpense && bal > 0) {
-        // مصاريف (رصيد مدين) → مدين أرباح وخسائر | دائن الحساب
-        journalLines.push({ accountId: selectedAccountId, accountName: targetAccount.name, debit: amt, credit: 0, description: label });
-        journalLines.push({ accountId: accId, accountName: accName, debit: 0, credit: amt, description: label });
       } else {
+        // مصاريف: رصيد مدين → Dr. أرباح وخسائر | Cr. الحساب
         journalLines.push({ accountId: selectedAccountId, accountName: targetAccount.name, debit: amt, credit: 0, description: label });
         journalLines.push({ accountId: accId, accountName: accName, debit: 0, credit: amt, description: label });
       }
       hasEntries = true;
     };
 
-    for (const acc of revAccs) addClosingPair(acc.id, acc.name, "إقفال إيرادات", false);
-    for (const acc of expAccs) addClosingPair(acc.id, acc.name, "إقفال مصاريف", true);
+    for (const acc of revAccs) addClosingPair(acc.id, acc.name, "إقفال إيرادات", true);
+    for (const acc of expAccs) addClosingPair(acc.id, acc.name, "إقفال مصاريف", false);
 
     if (!hasEntries) {
       setClosingModalVisible(false);
       return;
     }
 
-    // سطر 3 (نهائي): صافي الأرباح أو الخسائر لحساب الأرباح والخسائر
-    // احسب صافي العمولات بشكل مباشر (إيرادات - مصاريف)
-    const commissionNet = earnedBal - paidBal;
-    // أضف أيضاً صافي الإيرادات والمصاريف الأخرى
-    const otherPlLines = journalLines.filter(l => l.accountId === selectedAccountId);
-    const otherPlNet = otherPlLines.reduce((s, l) => s + l.credit - l.debit, 0);
-    const totalNet = commissionNet + otherPlNet;
-
-    if (earnedBal !== 0 || paidBal !== 0) {
-      // أضف سطر الأرباح والخسائر للعمولات
-      if (commissionNet > 0) {
-        journalLines.push({
-          accountId: selectedAccountId,
-          accountName: targetAccount.name,
-          debit: 0,
-          credit: commissionNet,
-          description: "صافي أرباح العمولات",
-        });
-      } else if (commissionNet < 0) {
-        journalLines.push({
-          accountId: selectedAccountId,
-          accountName: targetAccount.name,
-          debit: Math.abs(commissionNet),
-          credit: 0,
-          description: "صافي خسائر العمولات",
-        });
-      }
+    // === سطر 3: صافي العمولات → حساب الأرباح والخسائر ===
+    // commissionNet = earnedBal + paidBal (paidBal سالب دائماً)
+    // مثال: earnedBal=270,000 + paidBal=-22,000 = 248,000 (ربح)
+    const commissionNet = earnedBal + paidBal;
+    if (commissionNet !== 0) {
+      journalLines.push({
+        accountId: selectedAccountId,
+        accountName: targetAccount.name,
+        debit: commissionNet < 0 ? Math.abs(commissionNet) : 0,
+        credit: commissionNet > 0 ? commissionNet : 0,
+        description: commissionNet > 0 ? "صافي أرباح العمولات" : "صافي خسائر العمولات",
+      });
     }
 
-    // صافي الأرباح والخسائر الإجمالي
+    // احسب صافي الأرباح والخسائر الإجمالي من جميع الأسطر
     const allPlLines = journalLines.filter(l => l.accountId === selectedAccountId);
-    const plCredit = allPlLines.reduce((s, l) => s + l.credit, 0);
-    const plDebit = allPlLines.reduce((s, l) => s + l.debit, 0);
-    const net = plCredit - plDebit; // موجب = ربح، سالب = خسارة
+    const net = allPlLines.reduce((s, l) => s + l.credit - l.debit, 0); // موجب = ربح، سالب = خسارة
 
     const closingTransaction: Transaction = {
       id: generateId(),
@@ -354,17 +288,6 @@ export default function ProfitLossScreen() {
     };
 
     await saveTransaction(closingTransaction);
-
-    // خطوة 6: أغلق جميع العمولات المكتملة (بصرف النظر عن العملة)
-    const commsToClose = await getCommissions();
-    let closedCount = 0;
-    for (const c of commsToClose) {
-      if ((c.status as string) === "completed") {
-        await updateCommission(c.id, { status: "closed" as any });
-        closedCount++;
-      }
-    }
-    console.log("[CLOSING] Marked as closed:", closedCount, "commissions");
 
     // خطوة 7: إعادة الحساب النهائية — قيد الإقفال يُصفّر الحسابات تلقائياً
     await recalculateAllBalances();
@@ -497,18 +420,6 @@ export default function ProfitLossScreen() {
         </Pressable>
       ) : null}
 
-      {hasPreviousClosing && Math.abs(netBalance) === 0 ? (
-        <Pressable
-          onPress={handleUndoClosing}
-          style={[styles.closingButton, { backgroundColor: theme.warning || "#F59E0B", marginTop: netBalance !== 0 ? Spacing.md : 0 }]}
-          testID="button-undo-closing"
-        >
-          <Feather name="refresh-ccw" size={20} color="#FFFFFF" />
-          <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", marginRight: Spacing.sm, fontSize: 16 }}>
-            إعادة الإقفال
-          </ThemedText>
-        </Pressable>
-      ) : null}
 
       {closingHistory.length > 0 ? (
         <View style={{ marginTop: Spacing.xl }}>
