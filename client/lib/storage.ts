@@ -127,22 +127,10 @@ export async function deleteTransaction(id: string): Promise<void> {
 
 export async function deleteAllClosingEntries(): Promise<void> {
   const transactions = await getTransactions();
-  // احذف أي قيد إقفال: إما بالعلامة الجديدة، أو بالملاحظات، أو بوجود حسابات العمولة في بنوده
-  const commissionIds = new Set(["sys_commission_earned", "sys_commission_paid"]);
-  const accounts = await getAccounts();
-  for (const acc of accounts) {
-    if (acc.systemType === "commission_earned" || acc.systemType === "commission_paid") {
-      commissionIds.add(acc.id);
-    }
-  }
+  // احذف قيود الإقفال فقط: المعلّمة بـ isClosingEntry أو بملاحظات الإقفال الصريحة
   const filtered = transactions.filter((t) => {
     if (t.isClosingEntry === true) return false;
-    if (t.type === "accounting_entry" && t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d")) return false;
-    // اكتشاف القيود القديمة: أي قيد محاسبي يحتوي على حساب عمولة في بنوده
-    if (t.type === "accounting_entry" && t.journalLines) {
-      const hasCommissionLine = t.journalLines.some(l => commissionIds.has(l.accountId));
-      if (hasCommissionLine) return false;
-    }
+    if (t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d")) return false;
     return true;
   });
   console.log("[DELETE_CLOSING] Deleted", transactions.length - filtered.length, "closing entries");

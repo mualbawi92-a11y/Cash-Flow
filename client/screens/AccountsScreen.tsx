@@ -191,14 +191,19 @@ export default function AccountsScreen() {
           }
         }
       } else if ((t.type === "accounting_entry" || (t.type === "journal_entry" && t.journalLines && t.journalLines.length > 0)) && t.journalLines) {
-        // accounting_entry و journal_entry بسطور — يُعالَج من journalLines مباشرة
-        t.journalLines.forEach(line => {
-          if (line.accountId === accountId) {
-            const lineCurrency = t.currency || "USD";
-            if (!balances[lineCurrency]) balances[lineCurrency] = 0;
-            balances[lineCurrency] = balances[lineCurrency] + line.credit - line.debit;
-          }
-        });
+        // accounting_entry → يُعالَج دائماً (قيود محاسبية + إقفال)
+        // journal_entry → يُتجاوز لحسابات العمولة (قيود قديمة خاطئة كانت تؤثر عليها)
+        const isCommissionAcc = accountId === "sys_commission_earned" || accountId === "sys_commission_paid";
+        const skipForComm = isCommissionAcc && t.type === "journal_entry";
+        if (!skipForComm) {
+          t.journalLines.forEach(line => {
+            if (line.accountId === accountId) {
+              const lineCurrency = t.currency || "USD";
+              if (!balances[lineCurrency]) balances[lineCurrency] = 0;
+              balances[lineCurrency] = balances[lineCurrency] + line.credit - line.debit;
+            }
+          });
+        }
       } else {
         const currency = t.currency || "USD";
         if (!balances[currency]) balances[currency] = 0;

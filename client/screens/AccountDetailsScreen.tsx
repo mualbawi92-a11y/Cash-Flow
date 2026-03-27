@@ -109,11 +109,16 @@ export default function AccountDetailsScreen() {
       initialAccount.id === "sys_commission_paid";
     const txns = isCommissionAccount
       ? rawTxns.filter(
-          (t) =>
-            !(
-              t.isClosingEntry === true ||
-              t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d")
-            )
+          (t) => {
+            if (t.isClosingEntry === true) return false;
+            if (t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d")) return false;
+            // استثناء journal_entry التي فيها سطور عمولة — قيود قديمة خاطئة
+            if (t.type === "journal_entry" && t.journalLines?.some(l =>
+              l.accountId === "sys_commission_earned" || l.accountId === "sys_commission_paid" ||
+              l.accountId === initialAccount.id
+            )) return false;
+            return true;
+          }
         )
       : rawTxns;
     const currencies = settings.activeCurrencies || [initialAccount.currency];
