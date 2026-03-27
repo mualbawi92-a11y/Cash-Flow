@@ -36,6 +36,7 @@ export default function ProfitLossScreen() {
   const [selectedAccountId, setSelectedAccountId] = useState<string>("");
   const [closingNotes, setClosingNotes] = useState("");
   const [closingSearch, setClosingSearch] = useState("");
+  const [hasPreviousClosing, setHasPreviousClosing] = useState(false);
 
   const loadData = useCallback(async () => {
     // فحص حالة غير متسقة: عمولات مغلقة بدون قيد إقفال → أعد فتحها تلقائياً
@@ -45,7 +46,7 @@ export default function ProfitLossScreen() {
       const txnsCheck = await getTransactions();
       const hasClosingEntry = txnsCheck.some(t =>
         t.type === "accounting_entry" &&
-        t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d")
+        (t.isClosingEntry === true || t.notes?.includes("\u0625\u0642\u0641\u0627\u0644 \u0627\u0644\u0645\u0635\u0627\u0631\u064a\u0641 \u0648\u0627\u0644\u0623\u0631\u0628\u0627\u062d"))
       );
       if (!hasClosingEntry) {
         // استعادة: أعد فتح العمولات المغلقة بدون قيد إقفال
@@ -55,7 +56,12 @@ export default function ProfitLossScreen() {
           }
         }
         console.log("[RECOVERY] Reopened", allCommsCheck.filter(c => (c.status as string) === "closed").length, "closed commissions (no closing entry found)");
+        setHasPreviousClosing(false);
+      } else {
+        setHasPreviousClosing(true);
       }
+    } else {
+      setHasPreviousClosing(false);
     }
 
     await recalculateAllBalances();
@@ -171,10 +177,25 @@ export default function ProfitLossScreen() {
 
   const closingHistory = useMemo(() =>
     transactions
-      .filter(t => t.type === "accounting_entry" && t.notes?.includes("إقفال المصاريف والأرباح"))
+      .filter(t => t.type === "accounting_entry" && (t.isClosingEntry === true || t.notes?.includes("إقفال المصاريف والأرباح")))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
     [transactions]
   );
+
+  const handleUndoClosing = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    // احذف قيود الإقفال وأعد فتح العمولات
+    await deleteAllClosingEntries();
+    const allComms = await getCommissions();
+    for (const c of allComms) {
+      if ((c.status as string) === "closed") {
+        await updateCommission(c.id, { status: "completed" });
+      }
+    }
+    setHasPreviousClosing(false);
+    setLoading(true);
+    await loadData();
+  };
 
   const handleClosing = async () => {
     if (!selectedAccountId) return;
@@ -472,6 +493,19 @@ export default function ProfitLossScreen() {
           <Feather name="check-circle" size={20} color="#FFFFFF" />
           <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", marginRight: Spacing.sm, fontSize: 16 }}>
             إقفال الحساب
+          </ThemedText>
+        </Pressable>
+      ) : null}
+
+      {hasPreviousClosing && Math.abs(netBalance) === 0 ? (
+        <Pressable
+          onPress={handleUndoClosing}
+          style={[styles.closingButton, { backgroundColor: theme.warning || "#F59E0B", marginTop: netBalance !== 0 ? Spacing.md : 0 }]}
+          testID="button-undo-closing"
+        >
+          <Feather name="refresh-ccw" size={20} color="#FFFFFF" />
+          <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", marginRight: Spacing.sm, fontSize: 16 }}>
+            إعادة الإقفال
           </ThemedText>
         </Pressable>
       ) : null}
