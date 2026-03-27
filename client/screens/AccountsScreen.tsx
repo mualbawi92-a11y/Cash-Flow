@@ -190,7 +190,8 @@ export default function AccountsScreen() {
             }
           }
         }
-      } else if (t.type === "accounting_entry" && t.journalLines) {
+      } else if ((t.type === "accounting_entry" || (t.type === "journal_entry" && t.journalLines && t.journalLines.length > 0)) && t.journalLines) {
+        // accounting_entry و journal_entry بسطور — يُعالَج من journalLines مباشرة
         t.journalLines.forEach(line => {
           if (line.accountId === accountId) {
             const lineCurrency = t.currency || "USD";
@@ -250,10 +251,13 @@ export default function AccountsScreen() {
       if (!balances[currency]) balances[currency] = 0;
       
       if (c.accountId === accountId) {
+        // الحساب العميل: عمولة محصلة = مدين (عليه)، مدفوعة = دائن (له)
         if (c.type === "earned") balances[currency] -= c.amount;
         else balances[currency] += c.amount;
       } else if (c.commissionAccountId === accountId) {
-        balances[currency] += c.amount;
+        // حساب العمولة: محصلة = دائن (+)، مدفوعة = مدين (-)
+        if (c.type === "earned") balances[currency] += c.amount;
+        else balances[currency] -= c.amount;
       }
     });
     
@@ -261,7 +265,7 @@ export default function AccountsScreen() {
   };
 
   const loadData = useCallback(async () => {
-    // استخدام recalculateAllBalances لضمان توحيد الأرصدة مع بقية الشاشات
+    // recalculateAllBalances مطلوب لشاشات الأرباح والخسائر وميزان المراجعة
     await recalculateAllBalances();
     const [accts, settings] = await Promise.all([getAccounts(), getSettings()]);
     setAccounts(accts);
@@ -270,14 +274,16 @@ export default function AccountsScreen() {
     if (!currencies.includes(selectedCurrency)) {
       setSelectedCurrency(currencies[0] || "USD");
     }
-    
-    // استخدام account.balances مباشرة (من recalculateAllBalances) لضمان التوحيد
+
+    // الأرصدة المعروضة تُحسب من المعاملات مباشرة — نفس منطق كشف الحساب الداخلي
     const allBalances: Record<string, Record<string, number>> = {};
-    for (const acc of accts) {
-      allBalances[acc.id] = acc.balances || {};
-    }
+    await Promise.all(
+      accts.map(async (acc) => {
+        allBalances[acc.id] = await calculateAccountBalances(acc.id);
+      })
+    );
     setAccountBalances(allBalances);
-    
+
     setLoading(false);
   }, [selectedCurrency]);
 
