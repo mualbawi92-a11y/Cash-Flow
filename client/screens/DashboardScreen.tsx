@@ -39,7 +39,6 @@ const QUICK_ACTIONS = [
   { key: "receipt", label: "قبض", icon: "arrow-down-circle" as const, screen: "CashReceiptsList" as const, isTab: false },
   { key: "payment", label: "صرف", icon: "arrow-up-circle" as const, screen: "CashPaymentsList" as const, isTab: false },
   { key: "trialBalance", label: "ميزان مراجعة", icon: "bar-chart-2" as const, screen: "TrialBalance" as const, isTab: false },
-  { key: "profitLoss", label: "الأرباح والمصاريف", icon: "pie-chart" as const, screen: "ProfitLoss" as const, isTab: false },
   { key: "accounts", label: "أرصدة الحسابات", icon: "users" as const, screen: "AccountsTab" as const, isTab: true },
   { key: "transactions", label: "المعاملات", icon: "activity" as const, screen: "TransactionsTab" as const, isTab: true },
   { key: "accountManagement", label: "إدارة الحسابات", icon: "settings" as const, screen: "AccountManagement" as const, isTab: false },
