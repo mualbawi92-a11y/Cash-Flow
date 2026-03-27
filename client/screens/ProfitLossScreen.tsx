@@ -1,9 +1,7 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, Pressable, Modal, TextInput, Alert, Platform, ActivityIndicator, ScrollView } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, Pressable, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { useFocusEffect } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
@@ -11,8 +9,8 @@ import { ThemedText } from "@/components/ThemedText";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { Account, Commission, Transaction, CURRENCIES, getCurrencySymbol, formatCurrency } from "@/types/transaction";
-import { getAccounts, getCommissions, getTransactions, getSettings, AppSettings, saveTransaction, updateCommission, recalculateAllBalances, generateId, deleteAllClosingEntries } from "@/lib/storage";
+import { Account, Commission, CURRENCIES, getCurrencySymbol } from "@/types/transaction";
+import { getAccounts, getCommissions, getSettings, AppSettings, recalculateAllBalances } from "@/lib/storage";
 
 interface ProfitItem {
   label: string;
@@ -23,43 +21,22 @@ interface ProfitItem {
 export default function ProfitLossScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const [commissions, setCommissions] = useState<Commission[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [settings, setSettings] = useState<AppSettings>({ activeCurrencies: ["USD"], defaultCurrency: "USD", company: { name: "", address: "", phone: "" }, cities: [] });
   const [selectedCurrency, setSelectedCurrency] = useState<string>("IQD");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [closingModalVisible, setClosingModalVisible] = useState(false);
-  const [selectedAccountId, setSelectedAccountId] = useState<string>("");
-  const [closingNotes, setClosingNotes] = useState("");
-  const [closingSearch, setClosingSearch] = useState("");
 
   const loadData = useCallback(async () => {
-    // إصلاح تلقائي: إذا وجدت عمولات "مغلقة" من نظام قديم → أعد فتحها وأزل قيد الإقفال الخاطئ
-    const allCommsCheck = await getCommissions();
-    const hasClosedComms = allCommsCheck.some(c => (c.status as string) === "closed");
-    if (hasClosedComms) {
-      await deleteAllClosingEntries();
-      for (const c of allCommsCheck) {
-        if ((c.status as string) === "closed") {
-          await updateCommission(c.id, { status: "completed" });
-        }
-      }
-      console.log("[RECOVERY] Re-opened", allCommsCheck.filter(c => (c.status as string) === "closed").length, "closed commissions");
-    }
-
     await recalculateAllBalances();
-    const [comms, txns, accts, sett] = await Promise.all([
+    const [comms, accts, sett] = await Promise.all([
       getCommissions(),
-      getTransactions(),
       getAccounts(),
       getSettings(),
     ]);
     setCommissions(comms);
-    setTransactions(txns);
     setAccounts(accts);
     setSettings(sett);
     setLoading(false);
@@ -150,163 +127,6 @@ export default function ProfitLossScreen() {
     return items;
   }, [earnedCommissions, paidCommissions, revenueAccounts, expenseAccounts, selectedCurrency]);
 
-  const clientAccounts = useMemo(() =>
-    accounts.filter(a => a.type !== "system" && a.type !== "expense" && a.type !== "revenue"),
-    [accounts]
-  );
-
-  const filteredClientAccounts = useMemo(() =>
-    closingSearch.trim()
-      ? clientAccounts.filter(a => a.name.toLowerCase().includes(closingSearch.toLowerCase()))
-      : clientAccounts,
-    [clientAccounts, closingSearch]
-  );
-
-  const closingHistory = useMemo(() =>
-    transactions
-      .filter(t => t.type === "accounting_entry" && (t.isClosingEntry === true || t.notes?.includes("إقفال المصاريف والأرباح")))
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
-    [transactions]
-  );
-
-  const handleClosing = async () => {
-    if (!selectedAccountId) return;
-
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-
-    // خطوة 1: احذف قيد الإقفال السابق إن وجد (ليُستبدل بالصحيح)
-    await deleteAllClosingEntries();
-
-    // خطوة 2: أعد حساب الأرصدة من المعاملات الفعلية
-    await recalculateAllBalances();
-
-    // خطوة 3: اقرأ الأرصدة الحقيقية من الحسابات
-    const freshAccounts = await getAccounts();
-    const getBal = (id: string): number => {
-      const acc = freshAccounts.find(a => a.id === id);
-      if (!acc) return 0;
-      return getBalanceForCurrency(acc, selectedCurrency);
-    };
-
-    const targetAccount = freshAccounts.find(a => a.id === selectedAccountId);
-    if (!targetAccount) return;
-
-    const earnedAcc = freshAccounts.find(a => a.systemType === "commission_earned" || a.id === "sys_commission_earned");
-    const paidAcc = freshAccounts.find(a => a.systemType === "commission_paid" || a.id === "sys_commission_paid");
-    const revAccs = freshAccounts.filter(a => a.type === "revenue");
-    const expAccs = freshAccounts.filter(a => a.type === "expense");
-
-    // الأرصدة:
-    // earnedBal > 0: رصيد دائن (إيرادات) → نُقفله بمدين
-    // paidBal < 0: رصيد مدين (مصاريف مُخزَّنة سالبة) → نُقفله بدائن
-    const earnedBal = earnedAcc ? getBal(earnedAcc.id) : 0;
-    const paidBal = paidAcc ? getBal(paidAcc.id) : 0;
-
-    type JournalLine = { accountId: string; accountName: string; debit: number; credit: number; description: string };
-    const journalLines: JournalLine[] = [];
-    let hasEntries = false;
-
-    // === سطر 1: مدين عمولات محققة (إقفال رصيد دائن) ===
-    if (earnedBal !== 0 && earnedAcc) {
-      journalLines.push({
-        accountId: earnedAcc.id,
-        accountName: earnedAcc.name,
-        debit: earnedBal > 0 ? earnedBal : 0,
-        credit: earnedBal < 0 ? Math.abs(earnedBal) : 0,
-        description: "إقفال عمولات محققة",
-      });
-      hasEntries = true;
-    }
-
-    // === سطر 2: دائن عمولات مدفوعة (إقفال رصيد مدين مُخزَّن سالباً) ===
-    if (paidBal !== 0 && paidAcc) {
-      journalLines.push({
-        accountId: paidAcc.id,
-        accountName: paidAcc.name,
-        debit: paidBal > 0 ? paidBal : 0,
-        credit: paidBal < 0 ? Math.abs(paidBal) : 0,
-        description: "إقفال عمولات مدفوعة",
-      });
-      hasEntries = true;
-    }
-
-    // === حسابات الإيرادات والمصاريف الأخرى ===
-    const addClosingPair = (accId: string, accName: string, label: string, isRevenue: boolean) => {
-      const bal = getBal(accId);
-      if (bal === 0) return;
-      const amt = Math.abs(bal);
-      if (isRevenue) {
-        // إيرادات: رصيد دائن → Dr. الحساب | Cr. أرباح وخسائر
-        journalLines.push({ accountId: accId, accountName: accName, debit: amt, credit: 0, description: label });
-        journalLines.push({ accountId: selectedAccountId, accountName: targetAccount.name, debit: 0, credit: amt, description: label });
-      } else {
-        // مصاريف: رصيد مدين → Dr. أرباح وخسائر | Cr. الحساب
-        journalLines.push({ accountId: selectedAccountId, accountName: targetAccount.name, debit: amt, credit: 0, description: label });
-        journalLines.push({ accountId: accId, accountName: accName, debit: 0, credit: amt, description: label });
-      }
-      hasEntries = true;
-    };
-
-    for (const acc of revAccs) addClosingPair(acc.id, acc.name, "إقفال إيرادات", true);
-    for (const acc of expAccs) addClosingPair(acc.id, acc.name, "إقفال مصاريف", false);
-
-    if (!hasEntries) {
-      setClosingModalVisible(false);
-      return;
-    }
-
-    // === سطر 3: صافي العمولات → حساب الأرباح والخسائر ===
-    // commissionNet = earnedBal + paidBal (paidBal سالب دائماً)
-    // مثال: earnedBal=270,000 + paidBal=-22,000 = 248,000 (ربح)
-    const commissionNet = earnedBal + paidBal;
-    if (commissionNet !== 0) {
-      journalLines.push({
-        accountId: selectedAccountId,
-        accountName: targetAccount.name,
-        debit: commissionNet < 0 ? Math.abs(commissionNet) : 0,
-        credit: commissionNet > 0 ? commissionNet : 0,
-        description: commissionNet > 0 ? "صافي أرباح العمولات" : "صافي خسائر العمولات",
-      });
-    }
-
-    // احسب صافي الأرباح والخسائر الإجمالي من جميع الأسطر
-    const allPlLines = journalLines.filter(l => l.accountId === selectedAccountId);
-    const net = allPlLines.reduce((s, l) => s + l.credit - l.debit, 0); // موجب = ربح، سالب = خسارة
-
-    const closingTransaction: Transaction = {
-      id: generateId(),
-      type: "accounting_entry",
-      amount: Math.abs(net),
-      currency: selectedCurrency,
-      accountId: selectedAccountId,
-      accountName: targetAccount.name,
-      journalLines,
-      notes: closingNotes || `إقفال المصاريف والأرباح - صافي ${net >= 0 ? "ربح" : "خسارة"}: ${Math.abs(net).toLocaleString("en-US")} ${selectedCurrency}`,
-      isClosingEntry: true,
-      status: "completed",
-      createdAt: new Date().toISOString(),
-    };
-
-    await saveTransaction(closingTransaction);
-
-    // خطوة 7: إعادة الحساب النهائية — قيد الإقفال يُصفّر الحسابات تلقائياً
-    await recalculateAllBalances();
-
-    // سجل الأرصدة النهائية للتحقق
-    const finalAccounts = await getAccounts();
-    const finalEarned = finalAccounts.find(a => a.systemType === "commission_earned" || a.id === "sys_commission_earned");
-    const finalPaid = finalAccounts.find(a => a.systemType === "commission_paid" || a.id === "sys_commission_paid");
-    console.log("[CLOSING DONE] earnedAcc final bal:", finalEarned?.balances?.[selectedCurrency] ?? 0);
-    console.log("[CLOSING DONE] paidAcc final bal:", finalPaid?.balances?.[selectedCurrency] ?? 0);
-    console.log("[CLOSING DONE] net in P&L:", net);
-
-    setClosingModalVisible(false);
-    setSelectedAccountId("");
-    setClosingNotes("");
-    setClosingSearch("");
-    setLoading(true);
-    await loadData();
-  };
 
   const renderSummaryCard = (title: string, amount: number, color: string, icon: "trending-up" | "trending-down") => (
     <View style={[styles.summaryCard, { backgroundColor: theme.backgroundSecondary }]}>
@@ -403,61 +223,7 @@ export default function ProfitLossScreen() {
   );
 
   const renderFooter = () => (
-    <View style={styles.footerContainer}>
-      {Math.abs(netBalance) > 0 ? (
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            setClosingModalVisible(true);
-          }}
-          style={[styles.closingButton, { backgroundColor: theme.primary }]}
-          testID="button-closing"
-        >
-          <Feather name="check-circle" size={20} color="#FFFFFF" />
-          <ThemedText style={{ color: "#FFFFFF", fontWeight: "600", marginRight: Spacing.sm, fontSize: 16 }}>
-            إقفال الحساب
-          </ThemedText>
-        </Pressable>
-      ) : null}
-
-
-      {closingHistory.length > 0 ? (
-        <View style={{ marginTop: Spacing.xl }}>
-          <ThemedText type="h4" style={[styles.sectionTitle, { marginBottom: Spacing.md }]}>
-            سجل الإقفال
-          </ThemedText>
-          {closingHistory.map(tx => {
-            const date = new Date(tx.createdAt);
-            const dateStr = `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, "0")}/${String(date.getDate()).padStart(2, "0")}`;
-            const isProfit = tx.notes?.includes("ربح");
-            return (
-              <Pressable
-                key={tx.id}
-                onPress={() => navigation.navigate("TransactionDetails", { transaction: tx })}
-                style={[styles.closingHistoryRow, { backgroundColor: theme.backgroundSecondary }]}
-              >
-                <View style={[styles.closingHistoryIcon, { backgroundColor: isProfit ? theme.success + "20" : theme.error + "20" }]}>
-                  <Feather name={isProfit ? "trending-up" : "trending-down"} size={18} color={isProfit ? theme.success : theme.error} />
-                </View>
-                <View style={{ flex: 1, alignItems: "flex-end" }}>
-                  <ThemedText type="body" style={{ color: theme.text, fontWeight: "600" }}>
-                    {isProfit ? "إقفال ربح" : "إقفال خسارة"}
-                  </ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{tx.toAccountName || tx.accountName}</ThemedText>
-                </View>
-                <View style={{ alignItems: "flex-start", marginLeft: Spacing.md }}>
-                  <ThemedText type="body" style={{ color: isProfit ? theme.success : theme.error, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-                    {(isProfit ? "+" : "-")}{tx.amount.toLocaleString("en-US")}
-                  </ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{tx.currency} · {dateStr}</ThemedText>
-                </View>
-                <Feather name="chevron-left" size={16} color={theme.textSecondary} style={{ marginLeft: Spacing.xs }} />
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-    </View>
+    <View style={styles.footerContainer} />
   );
 
   if (loading) {
@@ -497,115 +263,6 @@ export default function ProfitLossScreen() {
         }
       />
 
-      <Modal
-        visible={closingModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => { setClosingModalVisible(false); setClosingSearch(""); }}
-      >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => { setClosingModalVisible(false); setClosingSearch(""); }}
-        >
-          <Pressable style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]} onPress={() => {}}>
-            <ThemedText type="h4" style={[styles.modalTitle, { color: theme.text }]}>
-              إقفال المصاريف والأرباح
-            </ThemedText>
-
-            <View style={[styles.modalNetSummary, { backgroundColor: netBalance >= 0 ? theme.success + "15" : theme.error + "15" }]}>
-              <ThemedText type="body" style={{ color: theme.textSecondary }}>
-                {netBalance >= 0 ? "صافي الربح" : "صافي الخسارة"}
-              </ThemedText>
-              <ThemedText type="h3" style={{ color: netBalance >= 0 ? theme.success : theme.error }}>
-                {Math.abs(netBalance).toLocaleString("en-US")} {getCurrencySymbol(selectedCurrency)}
-              </ThemedText>
-            </View>
-
-            <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm, textAlign: "right" }}>
-              اختر الحساب لتحويل الرصيد إليه:
-            </ThemedText>
-
-            <View style={[styles.searchBox, { backgroundColor: theme.backgroundSecondary }]}>
-              <Feather name="search" size={16} color={theme.textSecondary} />
-              <TextInput
-                value={closingSearch}
-                onChangeText={setClosingSearch}
-                placeholder="بحث عن حساب..."
-                placeholderTextColor={theme.textSecondary}
-                style={{ flex: 1, color: theme.text, fontSize: 14, textAlign: "right", paddingVertical: 0 }}
-              />
-              {closingSearch.length > 0 ? (
-                <Pressable onPress={() => setClosingSearch("")}>
-                  <Feather name="x" size={16} color={theme.textSecondary} />
-                </Pressable>
-              ) : null}
-            </View>
-
-            <ScrollView style={styles.accountsList} showsVerticalScrollIndicator={false}>
-              {filteredClientAccounts.length === 0 ? (
-                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", paddingVertical: Spacing.md }}>
-                  لا توجد نتائج
-                </ThemedText>
-              ) : null}
-              {filteredClientAccounts.map(account => (
-                <Pressable
-                  key={account.id}
-                  onPress={() => setSelectedAccountId(account.id)}
-                  style={[
-                    styles.accountOption,
-                    {
-                      backgroundColor: selectedAccountId === account.id ? theme.primary + "20" : theme.backgroundSecondary,
-                      borderColor: selectedAccountId === account.id ? theme.primary : "transparent",
-                      borderWidth: selectedAccountId === account.id ? 1.5 : 1,
-                    },
-                  ]}
-                >
-                  <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: Spacing.sm, flex: 1 }}>
-                    <Feather
-                      name={account.type === "bank" ? "credit-card" : account.type === "cash" ? "dollar-sign" : account.type === "supplier" ? "briefcase" : "user"}
-                      size={16}
-                      color={selectedAccountId === account.id ? theme.primary : theme.textSecondary}
-                    />
-                    <ThemedText type="body" style={{ color: theme.text, flex: 1, textAlign: "right" }}>{account.name}</ThemedText>
-                  </View>
-                  {selectedAccountId === account.id ? (
-                    <Feather name="check-circle" size={18} color={theme.primary} />
-                  ) : (
-                    <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: theme.border }} />
-                  )}
-                </Pressable>
-              ))}
-            </ScrollView>
-
-            <TextInput
-              value={closingNotes}
-              onChangeText={setClosingNotes}
-              placeholder="ملاحظات (اختياري)"
-              placeholderTextColor={theme.textSecondary}
-              style={[styles.notesInput, { backgroundColor: theme.backgroundSecondary, color: theme.text, borderColor: theme.border }]}
-              textAlign="right"
-              testID="input-closing-notes"
-            />
-
-            <View style={styles.modalButtons}>
-              <Pressable
-                onPress={() => setClosingModalVisible(false)}
-                style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary }]}
-              >
-                <ThemedText style={{ color: theme.text, fontWeight: "600" }}>إلغاء</ThemedText>
-              </Pressable>
-              <Pressable
-                onPress={handleClosing}
-                style={[styles.modalButton, { backgroundColor: theme.primary, opacity: selectedAccountId ? 1 : 0.5 }]}
-                disabled={!selectedAccountId}
-                testID="button-confirm-closing"
-              >
-                <ThemedText style={{ color: "#FFFFFF", fontWeight: "600" }}>تأكيد الإقفال</ThemedText>
-              </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </GradientBackground>
   );
 }
@@ -698,96 +355,9 @@ const styles = StyleSheet.create({
   footerContainer: {
     marginTop: Spacing.lg,
   },
-  closingButton: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    gap: Spacing.sm,
-  },
-  closingHistoryRow: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    marginBottom: Spacing.xs,
-    gap: Spacing.sm,
-  },
-  closingHistoryIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: BorderRadius.lg,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   emptyContainer: {
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: Spacing["3xl"],
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: Spacing.xl,
-  },
-  modalContent: {
-    width: "100%",
-    maxHeight: "80%",
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.lg,
-  },
-  modalTitle: {
-    textAlign: "center",
-    marginBottom: Spacing.lg,
-  },
-  modalNetSummary: {
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    alignItems: "center",
-    marginBottom: Spacing.lg,
-    gap: Spacing.xs,
-  },
-  searchBox: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.md,
-    marginBottom: Spacing.sm,
-  },
-  accountsList: {
-    maxHeight: 200,
-    marginBottom: Spacing.md,
-  },
-  accountOption: {
-    flexDirection: "row-reverse",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    marginBottom: Spacing.xs,
-  },
-  notesInput: {
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    marginBottom: Spacing.lg,
-    fontSize: 14,
-  },
-  modalButtons: {
-    flexDirection: "row",
-    gap: Spacing.sm,
-  },
-  modalButton: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.lg,
   },
 });
