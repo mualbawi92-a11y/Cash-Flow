@@ -618,12 +618,13 @@ export default function AccountDetailsScreen() {
       return `${d.toLocaleDateString("en-GB").split('/').reverse().join('/')}<br/>${d.toLocaleTimeString("en-GB", { hour: '2-digit', minute: '2-digit' })}`;
     };
     
-    const totalRows = filteredStatements.length;
-    const rows = filteredStatements.map((s, index) => {
+    // ترتيب الصفوف من الأقدم إلى الأحدث في PDF (تصاعدي)
+    const pdfRows = [...filteredStatements].reverse();
+    const rows = pdfRows.map((s, index) => {
       const balanceColor = s.balance < 0 ? '#dc2626' : s.balance > 0 ? '#16a34a' : '#374151';
       return `
       <tr>
-        <td class="num-col">${totalRows - index}</td>
+        <td class="num-col">${index + 1}</td>
         <td class="date-col">${getDateTime(s)}</td>
         <td class="desc-col">${s.description}</td>
         <td class="amount-col debit">${s.debit > 0 ? s.debit.toLocaleString("en-US") : '-'}</td>
@@ -650,7 +651,7 @@ export default function AccountDetailsScreen() {
             padding: 10px;
             direction: rtl;
             background: white;
-            font-size: 11px;
+            font-size: 13px;
             color: #1f2937;
           }
           .header {
@@ -668,13 +669,13 @@ export default function AccountDetailsScreen() {
             flex: 1;
           }
           .company-name {
-            font-size: 18px;
+            font-size: 22px;
             font-weight: 800;
             margin-bottom: 4px;
             letter-spacing: 0.5px;
           }
           .company-detail {
-            font-size: 10px;
+            font-size: 12px;
             opacity: 0.9;
             margin-bottom: 2px;
           }
@@ -683,9 +684,10 @@ export default function AccountDetailsScreen() {
             margin: 0 15px;
           }
           .logo-section img {
-            max-height: 65px;
-            max-width: 90px;
-            border-radius: 6px;
+            max-height: 75px;
+            max-width: 100px;
+            mix-blend-mode: multiply;
+            background: transparent;
           }
           .logo-placeholder {
             width: 55px;
@@ -712,19 +714,19 @@ export default function AccountDetailsScreen() {
           }
           .account-box-row:last-child { margin-bottom: 0; }
           .account-label {
-            font-size: 10px;
+            font-size: 12px;
             color: #6b7280;
             font-weight: 500;
           }
           .account-value {
-            font-size: 11px;
+            font-size: 13px;
             font-weight: 600;
             color: #065f46;
           }
           table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 10px;
+            font-size: 12px;
             border-radius: 6px;
             overflow: hidden;
             border: 1px solid #d1d5db;
@@ -732,16 +734,16 @@ export default function AccountDetailsScreen() {
           thead th {
             background: #065f46;
             color: white;
-            padding: 8px 6px;
+            padding: 9px 6px;
             font-weight: 600;
             text-align: center;
-            font-size: 10px;
+            font-size: 12px;
             border: none;
             border-left: 1px solid rgba(255,255,255,0.15);
           }
           thead th:last-child { border-left: none; }
           td {
-            padding: 6px;
+            padding: 7px 6px;
             text-align: center;
             border-bottom: 1px solid #e5e7eb;
             border-left: 1px solid #e5e7eb;
@@ -750,24 +752,24 @@ export default function AccountDetailsScreen() {
           tr:nth-child(even) { background: #f9fafb; }
           tr:nth-child(odd) { background: white; }
           tr:hover { background: #f0fdf4; }
-          .num-col { width: 28px; color: #9ca3af; font-size: 9px; }
-          .date-col { width: 65px; font-size: 8.5px; line-height: 1.4; color: #6b7280; }
-          .desc-col { text-align: right; padding-right: 10px; min-width: 140px; font-size: 9.5px; }
-          .amount-col { width: 75px; font-weight: 500; }
+          .num-col { width: 30px; color: #9ca3af; font-size: 11px; }
+          .date-col { width: 70px; font-size: 10.5px; line-height: 1.5; color: #6b7280; }
+          .desc-col { text-align: right; padding-right: 10px; min-width: 140px; font-size: 11.5px; }
+          .amount-col { width: 80px; font-weight: 500; }
           .amount-col.debit { color: #dc2626; }
           .amount-col.credit { color: #16a34a; }
-          .balance-col { width: 80px; font-size: 10px; }
+          .balance-col { width: 85px; font-size: 12px; }
           .totals-row td {
             background: #f0fdf4;
             font-weight: 700;
-            font-size: 10.5px;
+            font-size: 12.5px;
             border-top: 2px solid #065f46;
-            padding: 8px 6px;
+            padding: 9px 6px;
           }
           .footer {
             margin-top: 10px;
             text-align: center;
-            font-size: 8px;
+            font-size: 10px;
             color: #9ca3af;
             padding-top: 8px;
             border-top: 1px solid #e5e7eb;
