@@ -29,7 +29,7 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 export default function MainTabNavigator() {
   const { theme, isDark } = useTheme();
   const { width } = useWindowDimensions();
-  const isDesktop = Platform.OS === "web" && width >= 768;
+  const isDesktop = Platform.OS === "web" && width >= 900;
 
   if (isDesktop) {
     return (

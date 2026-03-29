@@ -1,6 +1,5 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { GlassCard } from "../../components/web/GlassCard";
 import { WebColors, WebSpacing, WebTypography } from "../../constants/webTheme";
@@ -21,11 +20,7 @@ export default function WebJournalEntriesScreen({ onNavigate }: Props) {
     setLoading(false);
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      loadData();
-    }, [loadData])
-  );
+  useEffect(() => { loadData(); }, [loadData]);
 
   if (loading) {
     return (
@@ -97,7 +92,7 @@ const styles = StyleSheet.create({
   tableCard: { padding: 0, overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center", padding: 20, gap: 16 },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: "rgba(0, 0, 0, 0.06)" },
-  rowHovered: { backgroundColor: "rgba(59, 130, 246, 0.05)" },
+  rowHovered: { backgroundColor: WebColors.primarySoft },
   rowIcon: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   rowInfo: { flex: 1 },
   rowTitle: { ...WebTypography.body, color: WebColors.text.primary, fontWeight: "600", marginBottom: 2 },

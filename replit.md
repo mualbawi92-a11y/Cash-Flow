@@ -186,14 +186,20 @@ server/
 ## Currencies Supported
 USD, EUR, GBP, SAR, AED, KWD, IQD, JOD, EGP, TRY
 
-## Desktop Web Layout
-- **Breakpoint**: `Platform.OS === 'web' && width >= 768px` → desktop mode
-- **Header**: 60px fixed bar at top (left to right minus sidebar), shows company logo + name + welcome
-- **Sidebar**: 220px fixed on the right with teal gradient (#0C7A66 → #063D33)
-- **Content area**: `sceneContainerStyle: { paddingRight: 220, paddingTop: 60 }` to avoid overlap
-- **Mobile**: original floating bottom tab bar with glass effect unchanged
-- **Key file**: `client/components/WebDesktopTabBar.tsx`
-- Uses `position: 'fixed'` (CSS) for sidebar and header to be viewport-relative
+## Desktop Web Layout (نسخة الويب)
+- **Breakpoint**: `Platform.OS === 'web' && width >= 900px` → مود الديسكتوب
+- **Architecture**: على الديسكتوب يُعرض `WebApp` مباشرةً بدلاً من React Navigation
+- **Sidebar**: 240px على اليمين، تدرج تيل (#0C7A66 → #063D33)، مع الشعار واسم الشركة
+- **Header**: 60px ثابت في الأعلى، خلفية بيضاء، يعرض عنوان الشاشة النشطة
+- **Content area**: باقي العرض على اليسار بخلفية #F2F7F5 (خضراء فاتحة)
+- **Mobile**: شريط تبويب سفلي بتأثير الزجاج العائم (بدون تغيير)
+- **Key files**:
+  - `client/components/web/WebApp.tsx` - المكوّن الرئيسي للديسكتوب
+  - `client/components/web/WebSidebar.tsx` - الشريط الجانبي (تيل)
+  - `client/screens/web/` - شاشات الويب المخصصة (7 شاشات)
+  - `client/constants/webTheme.ts` - ثيم الألوان (تيل بدلاً من الأزرق)
+- **Font**: Tajawal من Google Fonts (محمّل ديناميكياً لواجهة الويب)
+- **Web screens** تستخدم `useEffect` (لا `useFocusEffect`) لأنها خارج NavigationContainer
 
 ## Running the App
 - **Frontend**: `npm run expo:dev` (port 8081)

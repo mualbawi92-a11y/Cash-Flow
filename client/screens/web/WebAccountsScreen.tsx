@@ -1,6 +1,5 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import { GlassCard } from "../../components/web/GlassCard";
 import { WebColors, WebSpacing, WebTypography, WebBorderRadius } from "../../constants/webTheme";
@@ -25,11 +24,7 @@ export default function WebAccountsScreen({ onNavigate }: Props) {
     setLoading(false);
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      loadData();
-    }, [loadData])
-  );
+  useEffect(() => { loadData(); }, [loadData]);
 
   const accountTypes = [
     { key: null, label: "الكل" },
@@ -264,7 +259,7 @@ const styles = StyleSheet.create({
     borderColor: WebColors.primary,
   },
   filterChipHovered: {
-    backgroundColor: "rgba(30, 58, 138, 0.1)",
+    backgroundColor: WebColors.primarySoft,
   },
   filterChipText: {
     ...WebTypography.caption,
@@ -289,7 +284,7 @@ const styles = StyleSheet.create({
     borderBottomColor: "rgba(0, 0, 0, 0.06)",
   },
   accountRowHovered: {
-    backgroundColor: "rgba(59, 130, 246, 0.05)",
+    backgroundColor: WebColors.primarySoft,
   },
   accountIcon: {
     width: 44,
