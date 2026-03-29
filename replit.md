@@ -186,6 +186,15 @@ server/
 ## Currencies Supported
 USD, EUR, GBP, SAR, AED, KWD, IQD, JOD, EGP, TRY
 
+## Desktop Web Layout
+- **Breakpoint**: `Platform.OS === 'web' && width >= 768px` → desktop mode
+- **Header**: 60px fixed bar at top (left to right minus sidebar), shows company logo + name + welcome
+- **Sidebar**: 220px fixed on the right with teal gradient (#0C7A66 → #063D33)
+- **Content area**: `sceneContainerStyle: { paddingRight: 220, paddingTop: 60 }` to avoid overlap
+- **Mobile**: original floating bottom tab bar with glass effect unchanged
+- **Key file**: `client/components/WebDesktopTabBar.tsx`
+- Uses `position: 'fixed'` (CSS) for sidebar and header to be viewport-relative
+
 ## Running the App
 - **Frontend**: `npm run expo:dev` (port 8081)
 - **Backend**: `npm run server:dev` (port 5000)

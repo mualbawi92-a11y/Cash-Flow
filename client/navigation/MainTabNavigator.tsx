@@ -1,9 +1,9 @@
 import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { Feather } from "@expo/vector-icons";
+import { Platform, StyleSheet, View, useWindowDimensions } from "react-native";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { Platform, StyleSheet, View } from "react-native";
+import { Feather } from "@expo/vector-icons";
 import DashboardStackNavigator from "@/navigation/DashboardStackNavigator";
 import AccountsStackNavigator from "@/navigation/AccountsStackNavigator";
 import TransactionsStackNavigator from "@/navigation/TransactionsStackNavigator";
@@ -12,6 +12,7 @@ import BankDepositsStackNavigator from "@/navigation/BankDepositsStackNavigator"
 import JournalEntriesStackNavigator from "@/navigation/JournalEntriesStackNavigator";
 import SettingsStackNavigator from "@/navigation/SettingsStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
+import { WebDesktopTabBar, DESKTOP_SIDEBAR_WIDTH, DESKTOP_HEADER_HEIGHT } from "@/components/WebDesktopTabBar";
 
 export type MainTabParamList = {
   DashboardTab: undefined;
@@ -27,6 +28,30 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export default function MainTabNavigator() {
   const { theme, isDark } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = Platform.OS === "web" && width >= 768;
+
+  if (isDesktop) {
+    return (
+      <Tab.Navigator
+        initialRouteName="DashboardTab"
+        tabBar={(props) => <WebDesktopTabBar {...props} isDesktop={true} />}
+        sceneContainerStyle={{
+          paddingRight: DESKTOP_SIDEBAR_WIDTH,
+          paddingTop: DESKTOP_HEADER_HEIGHT,
+        }}
+        screenOptions={{ headerShown: false }}
+      >
+        <Tab.Screen name="DashboardTab" component={DashboardStackNavigator} options={{ title: "الرئيسية" }} />
+        <Tab.Screen name="AccountsTab" component={AccountsStackNavigator} options={{ title: "أرصدة الحسابات" }} />
+        <Tab.Screen name="TransactionsTab" component={TransactionsStackNavigator} options={{ title: "المعاملات" }} />
+        <Tab.Screen name="TransfersTab" component={TransfersStackNavigator} options={{ title: "الحوالات" }} />
+        <Tab.Screen name="BankDepositsTab" component={BankDepositsStackNavigator} options={{ title: "الإيداعات" }} />
+        <Tab.Screen name="JournalEntriesTab" component={JournalEntriesStackNavigator} options={{ title: "القيود" }} />
+        <Tab.Screen name="SettingsTab" component={SettingsStackNavigator} options={{ title: "الإعدادات" }} />
+      </Tab.Navigator>
+    );
+  }
 
   return (
     <Tab.Navigator
@@ -88,9 +113,7 @@ export default function MainTabNavigator() {
         component={DashboardStackNavigator}
         options={{
           title: "الرئيسية",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="home" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Feather name="home" size={size} color={color} />,
         }}
       />
       <Tab.Screen
@@ -98,9 +121,7 @@ export default function MainTabNavigator() {
         component={AccountsStackNavigator}
         options={{
           title: "أرصدة الحسابات",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="bar-chart-2" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Feather name="bar-chart-2" size={size} color={color} />,
         }}
       />
       <Tab.Screen
@@ -108,9 +129,7 @@ export default function MainTabNavigator() {
         component={TransactionsStackNavigator}
         options={{
           title: "المعاملات",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="list" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Feather name="list" size={size} color={color} />,
         }}
       />
       <Tab.Screen
@@ -118,9 +137,7 @@ export default function MainTabNavigator() {
         component={TransfersStackNavigator}
         options={{
           title: "الحوالات",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="send" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Feather name="send" size={size} color={color} />,
         }}
       />
       <Tab.Screen
@@ -128,9 +145,7 @@ export default function MainTabNavigator() {
         component={BankDepositsStackNavigator}
         options={{
           title: "الإيداعات",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="credit-card" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Feather name="credit-card" size={size} color={color} />,
         }}
       />
       <Tab.Screen
@@ -138,9 +153,7 @@ export default function MainTabNavigator() {
         component={JournalEntriesStackNavigator}
         options={{
           title: "القيود",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="book-open" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Feather name="book-open" size={size} color={color} />,
         }}
       />
       <Tab.Screen
@@ -148,9 +161,7 @@ export default function MainTabNavigator() {
         component={SettingsStackNavigator}
         options={{
           title: "الإعدادات",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="settings" size={size} color={color} />
-          ),
+          tabBarIcon: ({ color, size }) => <Feather name="settings" size={size} color={color} />,
         }}
       />
     </Tab.Navigator>
