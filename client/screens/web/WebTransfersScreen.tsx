@@ -9,7 +9,7 @@ import {
 import {
   getTransactions, getAccounts, saveTransaction, generateId,
   createCommissionFromTransaction, updateAccountCurrencyBalance,
-  getSystemAccount, recalculateAllBalances,
+  getSystemAccount, recalculateAllBalances, getSettings,
 } from "../../lib/storage";
 import { Transaction, Account, CommissionType, getCurrencySymbol, parseAmountInput, formatAmountInput } from "../../types/transaction";
 
@@ -52,11 +52,13 @@ export default function WebTransfersScreen({ onNavigate }: Props) {
   const [commAmount, setCommAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [cities, setCities] = useState<string[]>([]);
 
   const loadData = useCallback(async () => {
-    const [txns, accts] = await Promise.all([getTransactions(), getAccounts()]);
+    const [txns, accts, sett] = await Promise.all([getTransactions(), getAccounts(), getSettings()]);
     setTransactions(txns.filter(t => t.type === "transfer" || t.type === "outgoing_transfer"));
     setAccounts(accts.filter(a => a.type !== "system"));
+    setCities(sett.cities || []);
     setLoading(false);
   }, []);
 
@@ -337,6 +339,21 @@ export default function WebTransfersScreen({ onNavigate }: Props) {
             onChangeText={setReceivingCity}
             textAlign="right"
           />
+          {cities.length > 0 && (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+              {cities.map((c) => (
+                <Pressable key={c}
+                  style={{
+                    paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14,
+                    backgroundColor: receivingCity === c ? WebColors.primary : WebColors.glass.background,
+                    borderWidth: 1, borderColor: receivingCity === c ? WebColors.primary : WebColors.glass.border,
+                  }}
+                  onPress={() => setReceivingCity(receivingCity === c ? "" : c)}>
+                  <Text style={{ fontSize: 12, fontWeight: "600", color: receivingCity === c ? "#fff" : WebColors.text.secondary }}>{c}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
         </FormRow>
 
         <FormRow label="العمولة">

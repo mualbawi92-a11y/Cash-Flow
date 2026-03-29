@@ -13,12 +13,13 @@ type SidebarItem = {
 
 const sidebarItems: SidebarItem[] = [
   { key: "Dashboard", label: "الرئيسية", icon: "home" },
-  { key: "Accounts", label: "أرصدة الحسابات", icon: "bar-chart-2" },
+  { key: "Accounts", label: "إدارة الحسابات", icon: "users" },
   { key: "Transfers", label: "الحوالات", icon: "send" },
   { key: "BankDeposits", label: "الإيداعات البنكية", icon: "credit-card" },
   { key: "CurrencyExchange", label: "صرف العملات", icon: "repeat" },
   { key: "CashTransactions", label: "القبض والصرف", icon: "dollar-sign" },
   { key: "JournalEntries", label: "القيود المحاسبية", icon: "book-open" },
+  { key: "TrialBalance", label: "ميزان المراجعة", icon: "sliders" },
 ];
 
 const settingsItem: SidebarItem = { key: "Settings", label: "الإعدادات", icon: "settings" };

@@ -23,15 +23,17 @@ import WebCurrencyExchangeScreen from "../../screens/web/WebCurrencyExchangeScre
 import WebCashTransactionsScreen from "../../screens/web/WebCashTransactionsScreen";
 import WebJournalEntriesScreen from "../../screens/web/WebJournalEntriesScreen";
 import WebSettingsScreen from "../../screens/web/WebSettingsScreen";
+import WebTrialBalanceScreen from "../../screens/web/WebTrialBalanceScreen";
 
 const screenLabels: Record<string, { title: string; icon: keyof typeof Feather.glyphMap }> = {
   Dashboard: { title: "الرئيسية", icon: "home" },
-  Accounts: { title: "أرصدة الحسابات", icon: "bar-chart-2" },
+  Accounts: { title: "إدارة الحسابات", icon: "users" },
   Transfers: { title: "الحوالات", icon: "send" },
   BankDeposits: { title: "الإيداعات البنكية", icon: "credit-card" },
   CurrencyExchange: { title: "صرف العملات", icon: "repeat" },
   CashTransactions: { title: "القبض والصرف", icon: "dollar-sign" },
   JournalEntries: { title: "القيود المحاسبية", icon: "book-open" },
+  TrialBalance: { title: "ميزان المراجعة", icon: "sliders" },
   Settings: { title: "الإعدادات", icon: "settings" },
 };
 
@@ -43,6 +45,7 @@ const screens: Record<string, React.ComponentType<any>> = {
   CurrencyExchange: WebCurrencyExchangeScreen,
   CashTransactions: WebCashTransactionsScreen,
   JournalEntries: WebJournalEntriesScreen,
+  TrialBalance: WebTrialBalanceScreen,
   Settings: WebSettingsScreen,
 };
 

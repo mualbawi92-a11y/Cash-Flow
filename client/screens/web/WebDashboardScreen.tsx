@@ -37,6 +37,7 @@ export default function WebDashboardScreen({ onNavigate }: Props) {
     cities: [],
   });
   const [loading, setLoading] = useState(true);
+  const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -65,23 +66,34 @@ export default function WebDashboardScreen({ onNavigate }: Props) {
     return sum + bal.amount * rate;
   }, 0);
 
+  const activeCurrencyForDisplay = selectedCurrency || activeCurrencies[0] || "USD";
+  const cashForCurrency = systemCashBox?.balances?.[activeCurrencyForDisplay] || 0;
+
   const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
   const todayTime = todayStart.getTime();
   const todayTxns = transactions.filter((t) => new Date(t.createdAt).getTime() >= todayTime);
 
-  const receiptsTotal = todayTxns
+  const filteredByTime = selectedCurrency
+    ? todayTxns.filter((t) => t.currency === selectedCurrency || !t.currency)
+    : todayTxns;
+
+  const receiptsTotal = filteredByTime
     .filter((t) => t.type === "receipt" && t.status === "completed")
     .reduce((s, t) => s + t.amount, 0);
 
-  const paymentsTotal = todayTxns
+  const paymentsTotal = filteredByTime
     .filter((t) => t.type === "payment" && t.status === "completed")
     .reduce((s, t) => s + t.amount, 0);
 
-  const earnedCommissions = commissions
+  const filteredComm = selectedCurrency
+    ? commissions.filter((c) => c.currency === selectedCurrency || !c.currency)
+    : commissions;
+
+  const earnedCommissions = filteredComm
     .filter((c) => c.type === "earned" && c.status === "completed")
     .reduce((s, c) => s + c.amount, 0);
 
-  const paidCommissions = commissions
+  const paidCommissions = filteredComm
     .filter((c) => c.type === "paid" && c.status === "completed")
     .reduce((s, c) => s + c.amount, 0);
 
@@ -120,10 +132,18 @@ export default function WebDashboardScreen({ onNavigate }: Props) {
             </View>
           </View>
           <View style={styles.heroRight}>
-            <Text style={styles.heroLabel}>رصيد الصندوق الإجمالي</Text>
-            <Text style={styles.heroBalance}>
-              ${totalUSD.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <Text style={styles.heroLabel}>
+              {selectedCurrency ? `رصيد الصندوق - ${selectedCurrency}` : "رصيد الصندوق الإجمالي"}
             </Text>
+            {selectedCurrency ? (
+              <Text style={styles.heroBalance}>
+                {getCurrencySymbol(selectedCurrency)} {cashForCurrency.toLocaleString("en-US")}
+              </Text>
+            ) : (
+              <Text style={styles.heroBalance}>
+                ${totalUSD.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Text>
+            )}
             <View style={styles.currencyBadges}>
               {cashBalances.filter((b) => b.amount !== 0).map((bal) => (
                 <View key={bal.currency} style={styles.currencyBadge}>
@@ -136,6 +156,31 @@ export default function WebDashboardScreen({ onNavigate }: Props) {
           </View>
         </LinearGradient>
       </View>
+
+      {/* Currency filter */}
+      {activeCurrencies.length > 1 && (
+        <View style={styles.currencyFilterRow}>
+          <Pressable
+            style={[styles.currencyFilterTab, selectedCurrency === null && styles.currencyFilterTabActive]}
+            onPress={() => setSelectedCurrency(null)}
+          >
+            <Text style={[styles.currencyFilterText, selectedCurrency === null && styles.currencyFilterTextActive]}>
+              الكل
+            </Text>
+          </Pressable>
+          {activeCurrencies.map((c) => (
+            <Pressable
+              key={c}
+              style={[styles.currencyFilterTab, selectedCurrency === c && styles.currencyFilterTabActive]}
+              onPress={() => setSelectedCurrency(selectedCurrency === c ? null : c)}
+            >
+              <Text style={[styles.currencyFilterText, selectedCurrency === c && styles.currencyFilterTextActive]}>
+                {c}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
 
       {/* KPI Stats grid */}
       <View style={styles.statsGrid}>
@@ -337,6 +382,18 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.18)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 16,
   },
   currencyBadgeText: { fontSize: 12, color: "#ffffff", fontWeight: "600" },
+
+  // Currency filter
+  currencyFilterRow: {
+    flexDirection: "row", gap: 8, marginBottom: WebSpacing.cardGap, flexWrap: "wrap",
+  },
+  currencyFilterTab: {
+    paddingHorizontal: 18, paddingVertical: 8, borderRadius: 20,
+    backgroundColor: WebColors.glass.background, borderWidth: 1.5, borderColor: WebColors.glass.border,
+  },
+  currencyFilterTabActive: { backgroundColor: WebColors.primary, borderColor: WebColors.primary },
+  currencyFilterText: { fontSize: 13, color: WebColors.text.secondary, fontWeight: "600" as const },
+  currencyFilterTextActive: { color: "#fff" },
 
   // Stats
   statsGrid: {
