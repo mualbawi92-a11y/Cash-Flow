@@ -195,11 +195,22 @@ USD, EUR, GBP, SAR, AED, KWD, IQD, JOD, EGP, TRY
 - **Mobile**: شريط تبويب سفلي بتأثير الزجاج العائم (بدون تغيير)
 - **Key files**:
   - `client/components/web/WebApp.tsx` - المكوّن الرئيسي للديسكتوب
-  - `client/components/web/WebSidebar.tsx` - الشريط الجانبي (تيل)
-  - `client/screens/web/` - شاشات الويب المخصصة (7 شاشات)
+  - `client/components/web/WebSidebar.tsx` - الشريط الجانبي (تيل) + زر الإعدادات في الأسفل
+  - `client/components/web/WebFormModal.tsx` - مكون مشترك للنماذج (AccountPickerField، CurrencySelect، ToggleGroup، SaveButton، FormRow)
+  - `client/screens/web/` - شاشات الويب المخصصة (8 شاشات)
   - `client/constants/webTheme.ts` - ثيم الألوان (تيل بدلاً من الأزرق)
 - **Font**: Tajawal من Google Fonts (محمّل ديناميكياً لواجهة الويب)
 - **Web screens** تستخدم `useEffect` (لا `useFocusEffect`) لأنها خارج NavigationContainer
+
+### شاشات الويب الكاملة (8 شاشات):
+1. **WebDashboardScreen** - الرئيسية مع إحصائيات وبطاقة رصيد
+2. **WebAccountsScreen** - قائمة الحسابات + كشف حساب لكل حساب (زر "كشف" على كل صف)
+3. **WebTransfersScreen** - قائمة الحوالات + نموذج إضافة حوالة واردة/صادرة
+4. **WebBankDepositsScreen** - قائمة الإيداعات + نموذج إضافة إيداع
+5. **WebCurrencyExchangeScreen** - قائمة عمليات الصرف + نموذج بيع/شراء عملة (نقدي/آجل)
+6. **WebCashTransactionsScreen** - قائمة القبض/الصرف + نموذج إضافة
+7. **WebJournalEntriesScreen** - تبويبان: القيد المزدوج + القيود المحاسبية المتعددة (multi-line)
+8. **WebSettingsScreen** - إعدادات الشركة + العملات النشطة + العملة الافتراضية
 
 ## Running the App
 - **Frontend**: `npm run expo:dev` (port 8081)

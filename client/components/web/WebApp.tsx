@@ -22,6 +22,7 @@ import WebBankDepositsScreen from "../../screens/web/WebBankDepositsScreen";
 import WebCurrencyExchangeScreen from "../../screens/web/WebCurrencyExchangeScreen";
 import WebCashTransactionsScreen from "../../screens/web/WebCashTransactionsScreen";
 import WebJournalEntriesScreen from "../../screens/web/WebJournalEntriesScreen";
+import WebSettingsScreen from "../../screens/web/WebSettingsScreen";
 
 const screenLabels: Record<string, { title: string; icon: keyof typeof Feather.glyphMap }> = {
   Dashboard: { title: "الرئيسية", icon: "home" },
@@ -31,6 +32,7 @@ const screenLabels: Record<string, { title: string; icon: keyof typeof Feather.g
   CurrencyExchange: { title: "صرف العملات", icon: "repeat" },
   CashTransactions: { title: "القبض والصرف", icon: "dollar-sign" },
   JournalEntries: { title: "القيود المحاسبية", icon: "book-open" },
+  Settings: { title: "الإعدادات", icon: "settings" },
 };
 
 const screens: Record<string, React.ComponentType<any>> = {
@@ -41,6 +43,7 @@ const screens: Record<string, React.ComponentType<any>> = {
   CurrencyExchange: WebCurrencyExchangeScreen,
   CashTransactions: WebCashTransactionsScreen,
   JournalEntries: WebJournalEntriesScreen,
+  Settings: WebSettingsScreen,
 };
 
 export function WebApp() {

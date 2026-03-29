@@ -21,6 +21,8 @@ const sidebarItems: SidebarItem[] = [
   { key: "JournalEntries", label: "القيود المحاسبية", icon: "book-open" },
 ];
 
+const settingsItem: SidebarItem = { key: "Settings", label: "الإعدادات", icon: "settings" };
+
 type Props = {
   activeTab: string;
   onTabChange: (tab: string) => void;
@@ -114,6 +116,11 @@ export function WebSidebar({ activeTab, onTabChange }: Props) {
       {/* Footer */}
       <View style={styles.footer}>
         <View style={styles.divider} />
+        <NavItem
+          item={settingsItem}
+          isActive={activeTab === "Settings"}
+          onPress={() => onTabChange("Settings")}
+        />
         <Text style={styles.footerText}>محاسب v1.0</Text>
       </View>
     </View>
