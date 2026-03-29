@@ -1,11 +1,11 @@
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback, useEffect, useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, ActivityIndicator, Switch } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { GlassCard } from "../../components/web/GlassCard";
 import { WebColors, WebSpacing, WebTypography } from "../../constants/webTheme";
 import { WebFormModal, FormRow, SaveButton, CurrencySelect } from "../../components/web/WebFormModal";
-import { getAccounts, getSettings, AppSettings, getTransactionsForAccount, saveAccount, updateAccount, generateId } from "../../lib/storage";
-import { Account, Transaction, getCurrencySymbol } from "../../types/transaction";
+import { getAccounts, getSettings, AppSettings, getTransactionsForAccount, getCommissionsForAccount, saveAccount, updateAccount, generateId } from "../../lib/storage";
+import { Account, Transaction, Commission, getCurrencySymbol } from "../../types/transaction";
 
 type Props = { onNavigate?: (screen: string) => void };
 
@@ -24,6 +24,7 @@ export default function WebAccountsScreen({ onNavigate }: Props) {
   const [loading, setLoading] = useState(true);
   const [statementAccount, setStatementAccount] = useState<Account | null>(null);
   const [statementTxns, setStatementTxns] = useState<Transaction[]>([]);
+  const [statementComms, setStatementComms] = useState<Commission[]>([]);
   const [statementLoading, setStatementLoading] = useState(false);
 
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -53,8 +54,12 @@ export default function WebAccountsScreen({ onNavigate }: Props) {
   const openStatement = async (account: Account) => {
     setStatementAccount(account);
     setStatementLoading(true);
-    const txns = await getTransactionsForAccount(account.id);
-    setStatementTxns(txns.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    const [txns, comms] = await Promise.all([
+      getTransactionsForAccount(account.id),
+      getCommissionsForAccount(account.id),
+    ]);
+    setStatementTxns(txns);
+    setStatementComms(comms);
     setStatementLoading(false);
   };
 
@@ -234,6 +239,7 @@ export default function WebAccountsScreen({ onNavigate }: Props) {
       <StatementView
         account={statementAccount}
         transactions={statementTxns}
+        commissions={statementComms}
         loading={statementLoading}
         settings={settings}
         onBack={() => setStatementAccount(null)}
@@ -303,60 +309,222 @@ export default function WebAccountsScreen({ onNavigate }: Props) {
   );
 }
 
+interface StatementEntry {
+  id: string;
+  date: string;
+  dateObj: Date;
+  txType: string;
+  typeBadge: string;
+  description: string;
+  debit: number;
+  credit: number;
+  balance: number;
+  currency: string;
+  isCancelled?: boolean;
+}
+
+const TX_TYPE_LABELS: Record<string, string> = {
+  transfer: "حوالة واردة", outgoing_transfer: "حوالة صادرة", bank_deposit: "إيداع بنكي",
+  journal_entry: "قيد مزدوج", accounting_entry: "قيد محاسبي", receipt: "قبض",
+  payment: "صرف", currency_exchange: "صرف عملات",
+};
+
+function buildStatementEntries(account: Account, transactions: Transaction[], commissions: Commission[]): StatementEntry[] {
+  const allItems: { date: Date; isComm: boolean; tx?: Transaction; comm?: Commission }[] = [];
+  transactions.forEach(t => allItems.push({ date: new Date(t.createdAt), isComm: false, tx: t }));
+  const embeddedIds = new Set(
+    transactions.filter(t => (t.type === "accounting_entry" || t.type === "journal_entry") && t.journalLines?.length).map(t => t.id)
+  );
+  commissions.filter(c => c.status === "completed" && !embeddedIds.has(c.transactionId || ""))
+    .forEach(c => allItems.push({ date: new Date(c.createdAt), isComm: true, comm: c }));
+  allItems.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+  let runningBalance = 0;
+  const results: StatementEntry[] = [];
+
+  for (const item of allItems) {
+    if (item.isComm && item.comm) {
+      const c = item.comm;
+      let debit = 0; let credit = 0;
+      let desc = "";
+      if (c.accountId === account.id) {
+        if (c.type === "earned") { debit = c.amount; desc = `عمولة محصلة - ${c.description || ""}`; }
+        else { credit = c.amount; desc = `عمولة مدفوعة - ${c.description || ""}`; }
+      } else if (c.commissionAccountId === account.id) {
+        if (c.type === "earned") { credit = c.amount; } else { debit = c.amount; }
+        desc = (c.type === "earned" ? "عمولة محققة" : "عمولة مدفوعة") + (c.accountName ? ` - ${c.accountName}` : "");
+      }
+      runningBalance = runningBalance - debit + credit;
+      results.push({ id: c.id, date: item.date.toLocaleDateString("en-GB"), dateObj: item.date, txType: "commission", typeBadge: "عمولة", description: desc, debit, credit, balance: runningBalance, currency: c.currency || account.currency || "USD" });
+      continue;
+    }
+    if (!item.tx) continue;
+    const t = item.tx;
+    const cancelled = t.status === "cancelled";
+    const dateStr = item.date.toLocaleDateString("en-GB");
+    const txLabel = TX_TYPE_LABELS[t.type] || t.type;
+
+    if ((t.type === "accounting_entry" || (t.type === "journal_entry" && t.journalLines?.length)) && t.journalLines) {
+      const lines = t.journalLines.filter(l => l.accountId === account.id);
+      const prefix = t.type === "accounting_entry" ? `قيد محاسبي #${t.entryNumber || ""}` : "قيد مزدوج";
+      for (const line of lines) {
+        if (!cancelled) runningBalance = runningBalance + line.credit - line.debit;
+        const desc = cancelled ? `${prefix} ${line.description || t.notes || ""} (ملغية)` : `${prefix} ${line.description || t.notes || ""}`;
+        results.push({ id: t.id + "-" + line.accountId + "-" + (line.description || ""), date: dateStr, dateObj: item.date, txType: t.type, typeBadge: TX_TYPE_LABELS[t.type] || t.type, description: desc, debit: line.debit, credit: line.credit, balance: runningBalance, currency: t.currency, isCancelled: cancelled });
+      }
+      continue;
+    }
+
+    if (t.type === "currency_exchange") {
+      const isSell = t.notes?.includes("بيع");
+      const isBuy = t.notes?.includes("شراء");
+      const isClient = t.accountId === account.id;
+      const isTrading = t.toAccountId === account.id || account.id === "sys_currency_trading";
+      const isCash = account.id === "sys_cash_box" && t.notes?.includes("نقدي");
+      let debit = 0; let credit = 0;
+      let desc = isSell ? `صرف عملات - بيع ${t.currency}` : `صرف عملات - شراء ${t.currency}`;
+      if (isCash || isClient) {
+        if (isSell) credit = t.amount; else if (isBuy) debit = t.amount;
+      } else if (isTrading) {
+        if (isSell) debit = t.amount; else if (isBuy) credit = t.amount;
+      }
+      if (!cancelled) runningBalance = runningBalance - debit + credit;
+      results.push({ id: t.id + "-fx", date: dateStr, dateObj: item.date, txType: t.type, typeBadge: "صرف عملات", description: cancelled ? `${desc} (ملغية)` : desc, debit, credit, balance: runningBalance, currency: t.currency, isCancelled: cancelled });
+      if (t.toAmount && t.toAmount > 0) {
+        let d2 = 0; let c2 = 0;
+        const d2label = isSell ? `مقابل بيع ${t.currency} (${t.toCurrency})` : `مقابل شراء ${t.currency} (${t.toCurrency})`;
+        if (isCash || isClient) { if (isSell) d2 = t.toAmount; else if (isBuy) c2 = t.toAmount; }
+        else if (isTrading) { if (isSell) c2 = t.toAmount; else if (isBuy) d2 = t.toAmount; }
+        if (!cancelled) runningBalance = runningBalance - d2 + c2;
+        results.push({ id: t.id + "-iqd", date: dateStr, dateObj: item.date, txType: t.type, typeBadge: "صرف عملات", description: cancelled ? `صرف عملات - ${d2label} (ملغية)` : `صرف عملات - ${d2label}`, debit: d2, credit: c2, balance: runningBalance, currency: t.toCurrency || "IQD", isCancelled: cancelled });
+      }
+      continue;
+    }
+
+    let debit = 0; let credit = 0;
+    let description = txLabel;
+    if (t.type === "receipt") {
+      if (t.accountId === account.id) { credit = t.amount; description += ` ← ${t.toAccountName || "الصندوق"}`; }
+      else if (t.toAccountId === account.id) { debit = t.amount; if (t.accountName) description += ` ← ${t.accountName}`; }
+    } else if (t.type === "payment") {
+      if (t.accountId === account.id) { credit = t.amount; description += ` → ${t.toAccountName || ""}`; }
+      else if (t.toAccountId === account.id) { debit = t.amount; if (t.accountName) description += ` ← ${t.accountName}`; }
+    } else {
+      const isCashTx = !!(t.senderName && !t.accountId);
+      const isCashBoxView = account.id === "sys_cash_box";
+      if (isCashBoxView && isCashTx) {
+        if (t.type === "transfer") { credit = t.amount; description = `حوالة واردة نقدي - ${t.senderName} → ${t.beneficiaryName || ""}`; }
+        else if (t.type === "outgoing_transfer") { debit = t.amount; description = `حوالة صادرة نقدي - ${t.senderName} → ${t.beneficiaryName || ""}`; }
+        else if (t.type === "bank_deposit") { debit = t.amount; description = `إيداع بنكي نقدي - ${t.toAccountName || t.bankName || ""}`; }
+      } else if (!isCashBoxView && isCashTx && t.type === "bank_deposit" && t.toAccountId === account.id) {
+        credit = t.amount; description = `إيداع بنكي نقدي - ${t.senderName || ""}`;
+      } else if (t.accountId === account.id) {
+        debit = t.amount;
+        if (t.toAccountName) description += ` → ${t.toAccountName}`;
+        if (t.beneficiaryName) description += ` (${t.beneficiaryName})`;
+      } else if (t.toAccountId === account.id) {
+        credit = t.amount;
+        if (t.accountName) description += ` ← ${t.accountName}`;
+        else if (t.senderName) description += ` ← ${t.senderName}`;
+      }
+    }
+
+    if (!cancelled) runningBalance = runningBalance - debit + credit;
+    const finalDesc = cancelled ? `${description} (ملغية)` : description;
+    results.push({ id: t.id, date: dateStr, dateObj: item.date, txType: t.type, typeBadge: txLabel, description: finalDesc, debit, credit, balance: runningBalance, currency: t.currency, isCancelled: cancelled });
+  }
+
+  return results;
+}
+
+const ALL_TX_TYPES = [
+  { key: "all", label: "الكل" },
+  { key: "transfer", label: "حوالة واردة" },
+  { key: "outgoing_transfer", label: "حوالة صادرة" },
+  { key: "bank_deposit", label: "إيداع بنكي" },
+  { key: "receipt", label: "قبض" },
+  { key: "payment", label: "صرف" },
+  { key: "journal_entry", label: "قيد مزدوج" },
+  { key: "accounting_entry", label: "قيد محاسبي" },
+  { key: "currency_exchange", label: "صرف عملات" },
+  { key: "commission", label: "عمولة" },
+];
+
 function StatementView({
-  account, transactions, loading, settings, onBack,
+  account, transactions, commissions, loading, settings, onBack,
 }: {
-  account: Account; transactions: Transaction[];
+  account: Account; transactions: Transaction[]; commissions: Commission[];
   loading: boolean; settings: AppSettings | null; onBack: () => void;
 }) {
   const activeCurrencies = settings?.activeCurrencies || ["USD", "IQD"];
+  const [filterCurrency, setFilterCurrency] = useState<string>("all");
+  const [filterType, setFilterType] = useState<string>("all");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [typeDropOpen, setTypeDropOpen] = useState(false);
+
+  const allEntries = useMemo(
+    () => buildStatementEntries(account, transactions, commissions),
+    [account, transactions, commissions]
+  );
+
+  const filteredEntries = useMemo(() => {
+    let list = allEntries;
+    if (filterCurrency !== "all") list = list.filter(e => e.currency === filterCurrency);
+    if (filterType !== "all") list = list.filter(e => e.txType === filterType);
+    if (fromDate) { const d = new Date(fromDate); list = list.filter(e => e.dateObj >= d); }
+    if (toDate) { const d = new Date(toDate); d.setHours(23, 59, 59); list = list.filter(e => e.dateObj <= d); }
+    return list;
+  }, [allEntries, filterCurrency, filterType, fromDate, toDate]);
 
   const getBalanceDisplay = () => {
     if (account.balances) {
       return activeCurrencies
-        .filter((c) => account.balances?.[c] !== undefined && account.balances[c] !== 0)
-        .map((c) => `${getCurrencySymbol(c)} ${(account.balances?.[c] || 0).toLocaleString("en-US")}`)
+        .filter(c => account.balances?.[c] !== undefined && account.balances![c] !== 0)
+        .map(c => `${getCurrencySymbol(c)} ${(account.balances![c] || 0).toLocaleString("en-US")}`)
         .join("  |  ") || "0";
     }
     return `${getCurrencySymbol(account.currency || "USD")} ${(account.balance || 0).toLocaleString("en-US")}`;
   };
 
-  const getTxLabel = (tx: Transaction) => {
-    const map: Record<string, string> = {
-      transfer: "حوالة واردة", outgoing_transfer: "حوالة صادرة", bank_deposit: "إيداع بنكي",
-      journal_entry: "قيد مزدوج", accounting_entry: "قيد محاسبي", receipt: "قبض",
-      payment: "صرف", currency_exchange: "صرف عملات",
-    };
-    return map[tx.type] || tx.type;
-  };
+  const totalDebit = filteredEntries.reduce((s, e) => s + e.debit, 0);
+  const totalCredit = filteredEntries.reduce((s, e) => s + e.credit, 0);
+  const dominantCurrency = filterCurrency !== "all" ? filterCurrency : (account.currency || "USD");
 
   const handlePrint = () => {
     if (typeof window === "undefined") return;
-    const rowsHtml = transactions.map(tx => {
-      const isDebit = tx.accountId === account.id;
-      const amtStr = `${getCurrencySymbol(tx.currency)} ${tx.amount.toLocaleString("en-US")}`;
-      return `<tr>
-        <td>${new Date(tx.createdAt).toLocaleDateString("en-GB")}</td>
-        <td>${getTxLabel(tx)}</td>
-        <td>${tx.notes || ""}</td>
-        <td style="color:${isDebit ? "#EF4444" : "#10B981"}">${isDebit ? amtStr : ""}</td>
-        <td style="color:${isDebit ? "#EF4444" : "#10B981"}">${!isDebit ? amtStr : ""}</td>
+    const rowsHtml = filteredEntries.map(e => {
+      const sym = getCurrencySymbol(e.currency);
+      return `<tr${e.isCancelled ? ' style="opacity:0.5"' : ""}>
+        <td>${e.date}</td><td>${e.typeBadge}</td><td>${e.description}</td>
+        <td style="color:#EF4444;text-align:center">${e.debit > 0 ? `${sym} ${e.debit.toLocaleString("en-US")}` : "-"}</td>
+        <td style="color:#10B981;text-align:center">${e.credit > 0 ? `${sym} ${e.credit.toLocaleString("en-US")}` : "-"}</td>
+        <td style="font-weight:bold;text-align:center">${sym} ${e.balance.toLocaleString("en-US")}</td>
       </tr>`;
     }).join("");
+    const sym = getCurrencySymbol(dominantCurrency);
     const html = `<html dir="rtl"><head><meta charset="utf-8"/>
       <style>body{font-family:Tajawal,Arial,sans-serif;direction:rtl;margin:20px}
       table{width:100%;border-collapse:collapse;margin-top:20px}
-      th{background:#0C7A66;color:#fff;padding:10px}td{padding:8px 10px;border-bottom:1px solid #eee}
-      h2{color:#0C7A66}</style>
+      th{background:#0C7A66;color:#fff;padding:10px;text-align:right}
+      td{padding:8px 10px;border-bottom:1px solid #eee;text-align:right}
+      tfoot td{font-weight:bold;background:#f0f0f0}h2,h3{color:#0C7A66}</style>
       <link href="https://fonts.googleapis.com/css2?family=Tajawal&display=swap" rel="stylesheet"/>
       </head><body>
       <h2>كشف حساب: ${account.name}</h2>
-      <p>الرصيد الحالي: ${getBalanceDisplay()}</p>
-      <table><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>مدين</th><th>دائن</th></tr></thead>
-      <tbody>${rowsHtml}</tbody></table></body></html>`;
+      <h3>الرصيد الحالي: ${getBalanceDisplay()}</h3>
+      <table><thead><tr><th>التاريخ</th><th>النوع</th><th>التفاصيل</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead>
+      <tbody>${rowsHtml}</tbody>
+      <tfoot><tr><td colspan="3">الإجمالي</td>
+        <td style="color:#EF4444">${sym} ${totalDebit.toLocaleString("en-US")}</td>
+        <td style="color:#10B981">${sym} ${totalCredit.toLocaleString("en-US")}</td>
+        <td></td></tr></tfoot>
+      </table></body></html>`;
     const win = window.open("", "_blank");
     if (win) { win.document.write(html); win.document.close(); win.print(); }
   };
+
+  const selectedTypeLabel = ALL_TX_TYPES.find(t => t.key === filterType)?.label || "الكل";
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -380,7 +548,67 @@ function StatementView({
           <Text style={styles.statBalance}>{getBalanceDisplay()}</Text>
         </View>
         <View style={styles.statHeaderBadge}>
-          <Text style={styles.statHeaderBadgeText}>{transactions.length} حركة</Text>
+          <Text style={styles.statHeaderBadgeText}>{filteredEntries.length} حركة</Text>
+        </View>
+      </GlassCard>
+
+      {/* ── Filters ── */}
+      <GlassCard style={styles.filtersCard}>
+        {/* Currency filter */}
+        <View style={styles.filterSection}>
+          <Text style={styles.filterLabel}>العملة</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterChipsRow}>
+            <Pressable style={[styles.filterChip, filterCurrency === "all" && styles.filterChipActive]} onPress={() => setFilterCurrency("all")}>
+              <Text style={[styles.filterChipText, filterCurrency === "all" && styles.filterChipTextActive]}>الكل</Text>
+            </Pressable>
+            {activeCurrencies.map(c => (
+              <Pressable key={c} style={[styles.filterChip, filterCurrency === c && styles.filterChipActive]} onPress={() => setFilterCurrency(c)}>
+                <Text style={[styles.filterChipText, filterCurrency === c && styles.filterChipTextActive]}>{c}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Date + Type row */}
+        <View style={styles.filterRow2}>
+          <View style={styles.filterDateGroup}>
+            <Text style={styles.filterLabel}>من تاريخ</Text>
+            <TextInput
+              style={styles.dateInput} placeholder="YYYY-MM-DD"
+              placeholderTextColor={WebColors.text.muted}
+              value={fromDate} onChangeText={setFromDate}
+            />
+          </View>
+          <View style={styles.filterDateGroup}>
+            <Text style={styles.filterLabel}>إلى تاريخ</Text>
+            <TextInput
+              style={styles.dateInput} placeholder="YYYY-MM-DD"
+              placeholderTextColor={WebColors.text.muted}
+              value={toDate} onChangeText={setToDate}
+            />
+          </View>
+          <View style={styles.filterDateGroup}>
+            <Text style={styles.filterLabel}>نوع الحركة</Text>
+            <Pressable style={styles.typeDropBtn} onPress={() => setTypeDropOpen(!typeDropOpen)}>
+              <Text style={styles.typeDropText}>{selectedTypeLabel}</Text>
+              <Feather name={typeDropOpen ? "chevron-up" : "chevron-down"} size={14} color={WebColors.text.muted} />
+            </Pressable>
+            {typeDropOpen && (
+              <View style={styles.typeDropList}>
+                {ALL_TX_TYPES.map(t => (
+                  <Pressable key={t.key} style={[styles.typeDropItem, filterType === t.key && styles.typeDropItemActive]} onPress={() => { setFilterType(t.key); setTypeDropOpen(false); }}>
+                    <Text style={[styles.typeDropItemText, filterType === t.key && styles.typeDropItemTextActive]}>{t.label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
+          {(fromDate || toDate || filterType !== "all") && (
+            <Pressable style={styles.clearBtn} onPress={() => { setFromDate(""); setToDate(""); setFilterType("all"); }}>
+              <Feather name="x" size={14} color={WebColors.accent.error} />
+              <Text style={styles.clearBtnText}>مسح</Text>
+            </Pressable>
+          )}
         </View>
       </GlassCard>
 
@@ -388,37 +616,55 @@ function StatementView({
         <View style={styles.loadingContainer}><ActivityIndicator size="large" color={WebColors.primary} /></View>
       ) : (
         <GlassCard style={styles.statTable}>
+          {/* Table Header */}
           <View style={styles.statTableHeader}>
-            <Text style={[styles.statTh, { flex: 1.5 }]}>التاريخ</Text>
-            <Text style={[styles.statTh, { flex: 2 }]}>النوع</Text>
-            <Text style={[styles.statTh, { flex: 3 }]}>البيان</Text>
-            <Text style={[styles.statTh, { flex: 1.5 }]}>مدين</Text>
-            <Text style={[styles.statTh, { flex: 1.5 }]}>دائن</Text>
+            <Text style={[styles.statTh, { flex: 1.4 }]}>التاريخ</Text>
+            <Text style={[styles.statTh, { flex: 1.6 }]}>نوع الحركة</Text>
+            <Text style={[styles.statTh, { flex: 3 }]}>التفاصيل</Text>
+            <Text style={[styles.statTh, { flex: 1.5, color: WebColors.accent.error }]}>مدين</Text>
+            <Text style={[styles.statTh, { flex: 1.5, color: WebColors.accent.success }]}>دائن</Text>
+            <Text style={[styles.statTh, { flex: 1.5 }]}>الرصيد</Text>
           </View>
-          {transactions.length > 0 ? (
-            transactions.map((tx, i) => {
-              const isDebit = tx.accountId === account.id || tx.type === "payment";
-              const amtStr = `${getCurrencySymbol(tx.currency)} ${tx.amount.toLocaleString("en-US")}`;
-              return (
-                <View key={tx.id} style={[styles.statRow, i < transactions.length - 1 && styles.statRowBorder]}>
-                  <Text style={[styles.statCell, { flex: 1.5 }]}>
-                    {new Date(tx.createdAt).toLocaleDateString("en-GB")}
-                  </Text>
-                  <View style={{ flex: 2 }}>
-                    <View style={styles.txTypeBadge}>
-                      <Text style={styles.txTypeText}>{getTxLabel(tx)}</Text>
+
+          {filteredEntries.length > 0 ? (
+            <>
+              {filteredEntries.map((entry, i) => {
+                const sym = getCurrencySymbol(entry.currency);
+                const isLast = i === filteredEntries.length - 1;
+                return (
+                  <View key={entry.id} style={[styles.statRow, !isLast && styles.statRowBorder, entry.isCancelled && { opacity: 0.5 }]}>
+                    <Text style={[styles.statCell, { flex: 1.4 }]}>{entry.date}</Text>
+                    <View style={{ flex: 1.6 }}>
+                      <View style={styles.txTypeBadge}>
+                        <Text style={styles.txTypeText} numberOfLines={1}>{entry.typeBadge}</Text>
+                      </View>
                     </View>
+                    <Text style={[styles.statCell, { flex: 3 }]} numberOfLines={2}>{entry.description || "-"}</Text>
+                    <Text style={[styles.statCellNum, { flex: 1.5, color: entry.debit > 0 ? WebColors.accent.error : WebColors.text.muted }]}>
+                      {entry.debit > 0 ? `${sym} ${entry.debit.toLocaleString("en-US")}` : "-"}
+                    </Text>
+                    <Text style={[styles.statCellNum, { flex: 1.5, color: entry.credit > 0 ? WebColors.accent.success : WebColors.text.muted }]}>
+                      {entry.credit > 0 ? `${sym} ${entry.credit.toLocaleString("en-US")}` : "-"}
+                    </Text>
+                    <Text style={[styles.statCellNum, { flex: 1.5, color: entry.balance < 0 ? WebColors.accent.error : WebColors.primary, fontWeight: "700" }]}>
+                      {`${sym} ${entry.balance.toLocaleString("en-US")}`}
+                    </Text>
                   </View>
-                  <Text style={[styles.statCell, { flex: 3 }]} numberOfLines={1}>{tx.notes || "-"}</Text>
-                  <Text style={[styles.statCellBold, { flex: 1.5, color: isDebit ? WebColors.accent.error : WebColors.text.muted }]}>
-                    {isDebit ? amtStr : "-"}
-                  </Text>
-                  <Text style={[styles.statCellBold, { flex: 1.5, color: !isDebit ? WebColors.accent.success : WebColors.text.muted }]}>
-                    {!isDebit ? amtStr : "-"}
-                  </Text>
-                </View>
-              );
-            })
+                );
+              })}
+              {/* Totals Row */}
+              <View style={styles.statTotalsRow}>
+                <Text style={[styles.statTh, { flex: 1.4 }]}>الإجمالي</Text>
+                <View style={{ flex: 1.6 + 3 }} />
+                <Text style={[styles.statCellNum, { flex: 1.5, color: WebColors.accent.error, fontWeight: "700" }]}>
+                  {`${getCurrencySymbol(dominantCurrency)} ${totalDebit.toLocaleString("en-US")}`}
+                </Text>
+                <Text style={[styles.statCellNum, { flex: 1.5, color: WebColors.accent.success, fontWeight: "700" }]}>
+                  {`${getCurrencySymbol(dominantCurrency)} ${totalCredit.toLocaleString("en-US")}`}
+                </Text>
+                <View style={{ flex: 1.5 }} />
+              </View>
+            </>
           ) : (
             <View style={styles.emptyState}>
               <Feather name="file-text" size={40} color={WebColors.text.muted} />
@@ -514,11 +760,7 @@ const styles = StyleSheet.create({
   searchInputContainer: { flexDirection: "row", alignItems: "center", gap: 12 },
   searchInput: { flex: 1, ...WebTypography.body, color: WebColors.text.primary, textAlign: "right" } as any,
   filterRow: { flexDirection: "row", gap: 12, marginBottom: WebSpacing.cardGap, flexWrap: "wrap" },
-  filterChip: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 24, backgroundColor: WebColors.glass.background, borderWidth: 1, borderColor: WebColors.glass.border },
-  filterChipActive: { backgroundColor: WebColors.primary, borderColor: WebColors.primary },
   filterChipHovered: { backgroundColor: WebColors.primarySoft },
-  filterChipText: { ...WebTypography.caption, color: WebColors.text.secondary, fontWeight: "500" } as any,
-  filterChipTextActive: { color: "#FFFFFF" },
   accountsCard: { padding: 0, overflow: "hidden" },
   accountRow: { flexDirection: "row", alignItems: "center", padding: 20, gap: 16 },
   accountRowBorder: { borderBottomWidth: 1, borderBottomColor: "rgba(0, 0, 0, 0.06)" },
@@ -579,6 +821,40 @@ const styles = StyleSheet.create({
     backgroundColor: WebColors.primarySoft, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8,
   },
   statHeaderBadgeText: { ...WebTypography.caption, color: WebColors.primary, fontWeight: "700" } as any,
+  filtersCard: { padding: 20, marginBottom: WebSpacing.cardGap },
+  filterSection: { marginBottom: 16 },
+  filterLabel: { ...WebTypography.caption, color: WebColors.text.secondary, fontWeight: "700", marginBottom: 8, textAlign: "right" } as any,
+  filterChipsRow: { flexDirection: "row", gap: 8 },
+  filterChip: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20, backgroundColor: WebColors.glass.background, borderWidth: 1, borderColor: WebColors.glass.border },
+  filterChipActive: { backgroundColor: WebColors.primary, borderColor: WebColors.primary },
+  filterChipText: { ...WebTypography.caption, color: WebColors.text.secondary, fontWeight: "500" } as any,
+  filterChipTextActive: { color: "#fff" },
+  filterRow2: { flexDirection: "row", alignItems: "flex-end", gap: 16, flexWrap: "wrap" },
+  filterDateGroup: { flex: 1, minWidth: 160 },
+  dateInput: {
+    height: 40, borderWidth: 1.5, borderColor: "rgba(12,122,102,0.2)", borderRadius: 10,
+    paddingHorizontal: 12, fontSize: 13, color: WebColors.text.primary, backgroundColor: "#FAFCFB", textAlign: "right",
+  },
+  typeDropBtn: {
+    height: 40, borderWidth: 1.5, borderColor: "rgba(12,122,102,0.2)", borderRadius: 10,
+    paddingHorizontal: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    backgroundColor: "#FAFCFB",
+  },
+  typeDropText: { ...WebTypography.caption, color: WebColors.text.primary } as any,
+  typeDropList: {
+    marginTop: 4, borderWidth: 1, borderColor: WebColors.glass.border,
+    borderRadius: 10, backgroundColor: "#fff", overflow: "hidden",
+  },
+  typeDropItem: { paddingHorizontal: 14, paddingVertical: 10 },
+  typeDropItemActive: { backgroundColor: WebColors.primarySoft },
+  typeDropItemText: { ...WebTypography.caption, color: WebColors.text.secondary } as any,
+  typeDropItemTextActive: { color: WebColors.primary, fontWeight: "700" },
+  clearBtn: {
+    flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, paddingVertical: 7,
+    borderRadius: 10, borderWidth: 1, borderColor: "rgba(239,68,68,0.2)", backgroundColor: "rgba(239,68,68,0.05)",
+    alignSelf: "flex-end", marginBottom: 1,
+  },
+  clearBtnText: { ...WebTypography.caption, color: WebColors.accent.error, fontWeight: "600" } as any,
   statTable: { padding: 0, overflow: "hidden" },
   statTableHeader: {
     flexDirection: "row", alignItems: "center",
@@ -587,8 +863,13 @@ const styles = StyleSheet.create({
   statTh: { ...WebTypography.caption, color: WebColors.text.secondary, fontWeight: "700", textAlign: "right" } as any,
   statRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 14 },
   statRowBorder: { borderBottomWidth: 1, borderBottomColor: "rgba(0,0,0,0.05)" },
+  statTotalsRow: {
+    flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 14,
+    backgroundColor: "rgba(12,122,102,0.05)", borderTopWidth: 1.5, borderTopColor: "rgba(12,122,102,0.15)",
+  },
   statCell: { ...WebTypography.caption, color: WebColors.text.secondary, textAlign: "right" } as any,
   statCellBold: { ...WebTypography.caption, color: WebColors.text.primary, fontWeight: "600", textAlign: "right" } as any,
+  statCellNum: { ...WebTypography.caption, color: WebColors.text.primary, fontWeight: "600", textAlign: "right" } as any,
   txTypeBadge: { backgroundColor: WebColors.primarySoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, alignSelf: "flex-start" },
   txTypeText: { ...WebTypography.caption, color: WebColors.primary, fontSize: 11 } as any,
 });
