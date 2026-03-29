@@ -150,8 +150,12 @@ export function AccountPickerField({
     a.name.toLowerCase().includes(search.toLowerCase())
   );
 
+  const TYPE_LABELS: Record<string, string> = {
+    client: "عميل", supplier: "مورد", bank: "بنك", cash: "صندوق", system: "نظام",
+  };
+
   return (
-    <View style={{ zIndex: open ? 999 : 1 }}>
+    <View>
       <Pressable
         style={pickerStyles.trigger}
         onPress={() => { setOpen(!open); setSearch(""); }}
@@ -162,18 +166,18 @@ export function AccountPickerField({
         <Feather name={open ? "chevron-up" : "chevron-down"} size={16} color={WebColors.text.muted} />
       </Pressable>
       {open && (
-        <View style={pickerStyles.dropdown}>
+        <View style={pickerStyles.inlineDropdown}>
           <TextInput
             style={pickerStyles.searchInput}
-            placeholder="بحث..."
+            placeholder="بحث عن حساب..."
             placeholderTextColor={WebColors.text.muted}
             value={search}
             onChangeText={setSearch}
             autoFocus
             textAlign="right"
           />
-          <ScrollView style={{ maxHeight: 200 }} keyboardShouldPersistTaps="handled">
-            {filtered.map((a) => (
+          <View>
+            {filtered.slice(0, 8).map((a) => (
               <Pressable
                 key={a.id}
                 style={[pickerStyles.option, a.id === selectedId && pickerStyles.optionActive]}
@@ -183,15 +187,27 @@ export function AccountPickerField({
                   setSearch("");
                 }}
               >
-                <Text style={[pickerStyles.optionText, a.id === selectedId && pickerStyles.optionTextActive]}>
-                  {a.name}
-                </Text>
+                <View style={pickerStyles.optionRow}>
+                  <View style={pickerStyles.optionTypeBadge}>
+                    <Text style={pickerStyles.optionTypeBadgeText}>
+                      {TYPE_LABELS[a.type || ""] || a.type || ""}
+                    </Text>
+                  </View>
+                  <Text style={[pickerStyles.optionText, a.id === selectedId && pickerStyles.optionTextActive]}>
+                    {a.name}
+                  </Text>
+                </View>
               </Pressable>
             ))}
+            {filtered.length > 8 && (
+              <Text style={pickerStyles.moreResults}>
+                {filtered.length - 8} نتيجة أخرى... دقّق البحث
+              </Text>
+            )}
             {filtered.length === 0 && (
               <Text style={pickerStyles.noResults}>لا توجد نتائج</Text>
             )}
-          </ScrollView>
+          </View>
         </View>
       )}
     </View>
@@ -201,15 +217,18 @@ export function AccountPickerField({
 export function CurrencySelect({
   value,
   onChange,
+  currencies,
 }: {
   value: string;
   onChange: (v: string) => void;
+  currencies?: string[];
 }) {
-  const CURRENCIES = ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "IQD", "JOD", "EGP", "TRY"];
+  const DEFAULT_CURRENCIES = ["USD", "EUR", "GBP", "SAR", "AED", "KWD", "IQD", "JOD", "EGP", "TRY"];
+  const CURRENCIES = currencies || DEFAULT_CURRENCIES;
   const [open, setOpen] = React.useState(false);
 
   return (
-    <View style={{ zIndex: open ? 999 : 1, width: 120 }}>
+    <View style={{ width: 140 }}>
       <Pressable
         style={pickerStyles.currencyTrigger}
         onPress={() => setOpen(!open)}
@@ -218,18 +237,16 @@ export function CurrencySelect({
         <Feather name={open ? "chevron-up" : "chevron-down"} size={14} color={WebColors.text.muted} />
       </Pressable>
       {open && (
-        <View style={[pickerStyles.dropdown, { right: 0, left: undefined }]}>
-          <ScrollView style={{ maxHeight: 200 }}>
-            {CURRENCIES.map((c) => (
-              <Pressable
-                key={c}
-                style={[pickerStyles.option, c === value && pickerStyles.optionActive]}
-                onPress={() => { onChange(c); setOpen(false); }}
-              >
-                <Text style={[pickerStyles.optionText, c === value && pickerStyles.optionTextActive]}>{c}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+        <View style={pickerStyles.inlineDropdown}>
+          {CURRENCIES.map((c) => (
+            <Pressable
+              key={c}
+              style={[pickerStyles.option, c === value && pickerStyles.optionActive]}
+              onPress={() => { onChange(c); setOpen(false); }}
+            >
+              <Text style={[pickerStyles.optionText, c === value && pickerStyles.optionTextActive]}>{c}</Text>
+            </Pressable>
+          ))}
         </View>
       )}
     </View>
@@ -381,6 +398,40 @@ const pickerStyles = StyleSheet.create({
     elevation: 10,
     zIndex: 9999,
     overflow: "hidden",
+  },
+  inlineDropdown: {
+    marginTop: 8,
+    backgroundColor: "#FAFCFB",
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "rgba(12,122,102,0.15)",
+    overflow: "hidden",
+  },
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 10,
+  },
+  optionTypeBadge: {
+    backgroundColor: "rgba(12,122,102,0.08)",
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  optionTypeBadgeText: {
+    fontSize: 10,
+    color: WebColors.primary,
+    fontWeight: "600" as const,
+  },
+  moreResults: {
+    padding: 12,
+    fontSize: 12,
+    color: WebColors.text.muted,
+    textAlign: "center" as const,
+    fontStyle: "italic" as const,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(0,0,0,0.04)",
   },
   searchInput: {
     height: 40,
