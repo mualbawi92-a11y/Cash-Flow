@@ -369,6 +369,22 @@
       <div class="new-code-form">
         <input type="text" id="customer-name" placeholder="اسم العميل (اختياري)">
         <input type="text" id="notes" placeholder="ملاحظات (اختياري)">
+        <div style="display:flex;gap:10px;margin-bottom:5px;">
+          <label style="flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;cursor:pointer;border:2px solid transparent;transition:border 0.2s;" id="label-annual">
+            <input type="radio" name="sub-type" value="annual" checked onchange="highlightType()" style="width:18px;height:18px;margin:0;flex-shrink:0;">
+            <div>
+              <div style="font-weight:600;font-size:14px;">سنوي</div>
+              <div style="font-size:11px;opacity:0.6;">360 يوم</div>
+            </div>
+          </label>
+          <label style="flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;cursor:pointer;border:2px solid transparent;transition:border 0.2s;" id="label-lifetime">
+            <input type="radio" name="sub-type" value="lifetime" onchange="highlightType()" style="width:18px;height:18px;margin:0;flex-shrink:0;">
+            <div>
+              <div style="font-weight:600;font-size:14px;">مدى الحياة</div>
+              <div style="font-size:11px;opacity:0.6;">بدون انتهاء</div>
+            </div>
+          </label>
+        </div>
         <button onclick="createCode()">توليد كود</button>
       </div>
     </div>
@@ -420,6 +436,7 @@
           codes = data;
           renderCodes();
           loadSettings();
+          highlightType();
         }
       });
     }
@@ -471,8 +488,15 @@
       });
     }
 
-    function getDaysRemaining(activated_at) {
+    function highlightType() {
+      const val = document.querySelector('input[name="sub-type"]:checked')?.value;
+      document.getElementById('label-annual').style.borderColor = val === 'annual' ? '#4ecdc4' : 'transparent';
+      document.getElementById('label-lifetime').style.borderColor = val === 'lifetime' ? '#f59e0b' : 'transparent';
+    }
+
+    function getDaysRemaining(activated_at, subscription_type) {
       if (!activated_at) return null;
+      if (subscription_type === 'lifetime') return Infinity;
       const activatedDate = new Date(activated_at);
       const expiryDate = new Date(activatedDate.getTime() + SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000);
       const now = new Date();
@@ -482,6 +506,7 @@
 
     function getDaysClass(days) {
       if (days === null) return '';
+      if (days === Infinity) return 'days-ok';
       if (days <= 0) return 'days-expired';
       if (days <= 30) return 'days-warning';
       return 'days-ok';
@@ -494,7 +519,8 @@
       const available = codes.filter(c => !c.is_used).length;
       const expired = codes.filter(c => {
         if (!c.is_used || !c.activated_at) return false;
-        return getDaysRemaining(c.activated_at) <= 0;
+        const d = getDaysRemaining(c.activated_at, c.subscription_type);
+        return d !== null && d !== Infinity && d <= 0;
       }).length;
 
       document.getElementById('total-codes').textContent = total;
@@ -508,9 +534,14 @@
       }
 
       list.innerHTML = codes.map(code => {
-        const daysRemaining = getDaysRemaining(code.activated_at);
+        const isLifetime = code.subscription_type === 'lifetime';
+        const daysRemaining = getDaysRemaining(code.activated_at, code.subscription_type);
         const daysClass = getDaysClass(daysRemaining);
-        const isExpired = daysRemaining !== null && daysRemaining <= 0;
+        const isExpired = !isLifetime && daysRemaining !== null && daysRemaining <= 0;
+
+        const typeColor = isLifetime ? '#f59e0b' : '#4ecdc4';
+        const typeLabel = isLifetime ? 'مدى الحياة' : 'سنوي';
+        const typeBadge = `<span style="font-size:10px;padding:2px 8px;border-radius:20px;background:${typeColor}22;color:${typeColor};border:1px solid ${typeColor}55;font-weight:600;">${typeLabel}</span>`;
 
         let statusHtml = '';
         if (code.is_used && isExpired) {
@@ -523,7 +554,9 @@
 
         let daysHtml = '';
         if (code.is_used && daysRemaining !== null) {
-          if (daysRemaining > 0) {
+          if (isLifetime) {
+            daysHtml = `<span class="days-remaining days-ok">مدى الحياة</span>`;
+          } else if (daysRemaining > 0) {
             daysHtml = `<span class="days-remaining ${daysClass}">متبقي ${daysRemaining} يوم</span>`;
           } else {
             daysHtml = `<span class="days-remaining ${daysClass}">منتهي منذ ${Math.abs(daysRemaining)} يوم</span>`;
@@ -534,7 +567,10 @@
           <li class="code-item">
             <div class="code-item-header">
               <div class="code-info">
-                <div class="code-value">${code.code}</div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div class="code-value">${code.code}</div>
+                  ${typeBadge}
+                </div>
                 <div class="code-meta">
                   ${code.customer_name ? `العميل: ${code.customer_name}` : ''}
                   ${code.notes ? ` | ${code.notes}` : ''}
@@ -561,6 +597,7 @@
     function createCode() {
       const customerName = document.getElementById('customer-name').value;
       const notes = document.getElementById('notes').value;
+      const subscriptionType = document.querySelector('input[name="sub-type"]:checked')?.value || 'annual';
 
       fetch('/api/admin/codes', {
         method: 'POST',
@@ -568,7 +605,7 @@
           'Content-Type': 'application/json',
           'x-admin-password': adminPassword
         },
-        body: JSON.stringify({ customer_name: customerName, notes })
+        body: JSON.stringify({ customer_name: customerName, notes, subscription_type: subscriptionType })
       })
       .then(res => res.json())
       .then(newCode => {
@@ -576,7 +613,7 @@
         renderCodes();
         document.getElementById('customer-name').value = '';
         document.getElementById('notes').value = '';
-        showToast(`تم إنشاء الكود: ${newCode.code}`);
+        showToast(`تم إنشاء الكود: ${newCode.code} (${subscriptionType === 'lifetime' ? 'مدى الحياة' : 'سنوي'})`);
       });
     }
 

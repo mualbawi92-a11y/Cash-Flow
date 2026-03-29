@@ -6,6 +6,7 @@ import { getApiUrl } from "./query-client";
 const SUBSCRIPTION_KEY = "app_subscription";
 const ACTIVATION_CODE_KEY = "app_activation_code";
 const ACTIVATION_DATE_KEY = "app_activation_date";
+const SUBSCRIPTION_TYPE_KEY = "app_subscription_type";
 const DEVICE_ID_KEY = "app_device_id";
 const OPERATION_COUNT_KEY = "app_operation_count";
 const SUBSCRIPTION_DAYS = 360;
@@ -53,7 +54,8 @@ async function getDeviceId(): Promise<string> {
   }
 }
 
-function calculateDaysRemaining(activationDateStr: string): number {
+function calculateDaysRemaining(activationDateStr: string, subscriptionType?: string): number {
+  if (subscriptionType === 'lifetime') return 99999;
   const activationDate = new Date(activationDateStr);
   const expiryDate = new Date(activationDate.getTime() + SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000);
   const now = new Date();
@@ -61,7 +63,8 @@ function calculateDaysRemaining(activationDateStr: string): number {
   return Math.ceil(diffMs / (24 * 60 * 60 * 1000));
 }
 
-function getExpiryDate(activationDateStr: string): string {
+function getExpiryDate(activationDateStr: string, subscriptionType?: string): string {
+  if (subscriptionType === 'lifetime') return 'lifetime';
   const activationDate = new Date(activationDateStr);
   const expiryDate = new Date(activationDate.getTime() + SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000);
   return expiryDate.toISOString();
@@ -118,6 +121,9 @@ export async function checkServerActivation(): Promise<boolean> {
       if (data.code) {
         await AsyncStorage.setItem(ACTIVATION_CODE_KEY, data.code);
       }
+      if (data.subscription_type) {
+        await AsyncStorage.setItem(SUBSCRIPTION_TYPE_KEY, data.subscription_type);
+      }
       if (data.activated_at) {
         await AsyncStorage.setItem(ACTIVATION_DATE_KEY, data.activated_at);
       } else {
@@ -156,6 +162,9 @@ export async function activateWithCode(code: string): Promise<boolean> {
       await AsyncStorage.setItem(SUBSCRIPTION_KEY, "true");
       await AsyncStorage.setItem(ACTIVATION_CODE_KEY, cleanCode);
       await AsyncStorage.setItem(ACTIVATION_DATE_KEY, activationDate);
+      if (data.subscription_type) {
+        await AsyncStorage.setItem(SUBSCRIPTION_TYPE_KEY, data.subscription_type);
+      }
       return true;
     }
 

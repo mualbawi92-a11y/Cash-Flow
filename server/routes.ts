@@ -50,7 +50,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Generate new code (admin only)
   app.post("/api/admin/codes", verifyAdmin, async (req, res) => {
     try {
-      const { customer_name, notes } = req.body;
+      const { customer_name, notes, subscription_type } = req.body;
+      const subType = subscription_type === 'lifetime' ? 'lifetime' : 'annual';
       let code = generateCode();
       
       // Ensure unique code
@@ -68,8 +69,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const result = await pool.query(
-        "INSERT INTO activation_codes (code, customer_name, notes) VALUES ($1, $2, $3) RETURNING *",
-        [code, customer_name || null, notes || null]
+        "INSERT INTO activation_codes (code, customer_name, notes, subscription_type) VALUES ($1, $2, $3, $4) RETURNING *",
+        [code, customer_name || null, notes || null, subType]
       );
       res.json(result.rows[0]);
     } catch (error) {
@@ -200,15 +201,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       if (codeRecord.is_used && codeRecord.device_id === device_id) {
-        return res.json({ success: true, message: "Already activated", activated_at: codeRecord.activated_at });
+        return res.json({ 
+          success: true, 
+          message: "Already activated", 
+          activated_at: codeRecord.activated_at,
+          subscription_type: codeRecord.subscription_type || 'annual'
+        });
       }
 
       const updateResult = await pool.query(
-        "UPDATE activation_codes SET is_used = TRUE, device_id = $1, activated_at = CURRENT_TIMESTAMP WHERE code = $2 RETURNING activated_at",
+        "UPDATE activation_codes SET is_used = TRUE, device_id = $1, activated_at = CURRENT_TIMESTAMP WHERE code = $2 RETURNING activated_at, subscription_type",
         [device_id, cleanCode]
       );
 
-      res.json({ success: true, message: "Activated successfully", activated_at: updateResult.rows[0].activated_at });
+      res.json({ 
+        success: true, 
+        message: "Activated successfully", 
+        activated_at: updateResult.rows[0].activated_at,
+        subscription_type: updateResult.rows[0].subscription_type || 'annual'
+      });
     } catch (error) {
       console.error("Error activating code:", error);
       res.status(500).json({ error: "Activation failed", success: false });
@@ -225,12 +236,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const result = await pool.query(
-        "SELECT code, activated_at FROM activation_codes WHERE device_id = $1 AND is_used = TRUE",
+        "SELECT code, activated_at, subscription_type FROM activation_codes WHERE device_id = $1 AND is_used = TRUE",
         [device_id]
       );
 
       if (result.rows.length > 0) {
-        return res.json({ activated: true, code: result.rows[0].code, activated_at: result.rows[0].activated_at });
+        return res.json({ 
+          activated: true, 
+          code: result.rows[0].code, 
+          activated_at: result.rows[0].activated_at,
+          subscription_type: result.rows[0].subscription_type || 'annual'
+        });
       }
 
       res.json({ activated: false });
