@@ -126,16 +126,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update admin settings (admin only)
   app.put("/api/admin/settings", verifyAdmin, async (req, res) => {
     try {
-      const { whatsapp, phone } = req.body;
-      await pool.query(
-        "INSERT INTO admin_settings (key, value) VALUES ('whatsapp', $1) ON CONFLICT (key) DO UPDATE SET value = $1",
-        [whatsapp || '']
-      );
-      await pool.query(
-        "INSERT INTO admin_settings (key, value) VALUES ('phone', $1) ON CONFLICT (key) DO UPDATE SET value = $1",
-        [phone || '']
-      );
-      res.json({ success: true, whatsapp, phone });
+      const { whatsapp, phone, annual_price, lifetime_price } = req.body;
+      const pairs = [
+        ['whatsapp', whatsapp || ''],
+        ['phone', phone || ''],
+        ['annual_price', annual_price || ''],
+        ['lifetime_price', lifetime_price || ''],
+      ];
+      for (const [key, value] of pairs) {
+        await pool.query(
+          "INSERT INTO admin_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2",
+          [key, value]
+        );
+      }
+      res.json({ success: true });
     } catch (error) {
       console.error("Error updating settings:", error);
       res.status(500).json({ error: "Failed to update settings" });
@@ -145,12 +149,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get contact info (public - for app to show)
   app.get("/api/contact-info", async (req, res) => {
     try {
-      const result = await pool.query("SELECT key, value FROM admin_settings WHERE key IN ('whatsapp', 'phone')");
+      const result = await pool.query("SELECT key, value FROM admin_settings WHERE key IN ('whatsapp', 'phone', 'annual_price', 'lifetime_price')");
       const info: Record<string, string> = {};
       result.rows.forEach((row: any) => { info[row.key] = row.value; });
       res.json(info);
     } catch (error) {
-      res.json({ whatsapp: '', phone: '' });
+      res.json({ whatsapp: '', phone: '', annual_price: '', lifetime_price: '' });
     }
   });
 

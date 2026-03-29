@@ -354,12 +354,17 @@
     </div>
 
     <div class="card">
-      <h2>أرقام التواصل</h2>
+      <h2>أرقام التواصل والأسعار</h2>
       <p class="section-label">أرقامك التي سيتواصل عليها الزبائن معك</p>
       <div class="settings-form">
         <input type="text" id="settings-whatsapp" placeholder="رقم الواتساب">
         <input type="text" id="settings-phone" placeholder="رقم الاتصال">
-        <button class="form-full" onclick="saveSettings()">حفظ أرقام التواصل</button>
+      </div>
+      <p class="section-label" style="margin-top:15px;">أسعار الاشتراك (ستظهر للمستخدم في نافذة التفعيل)</p>
+      <div class="settings-form">
+        <input type="text" id="settings-annual-price" placeholder="سعر الاشتراك السنوي (مثال: 50,000 دينار)">
+        <input type="text" id="settings-lifetime-price" placeholder="سعر الاشتراك مدى الحياة (مثال: 150,000 دينار)">
+        <button class="form-full" onclick="saveSettings()">حفظ الإعدادات</button>
       </div>
       <span class="settings-saved" id="settings-saved">تم الحفظ</span>
     </div>
@@ -464,12 +469,16 @@
       .then(settings => {
         document.getElementById('settings-whatsapp').value = settings.whatsapp || '';
         document.getElementById('settings-phone').value = settings.phone || '';
+        document.getElementById('settings-annual-price').value = settings.annual_price || '';
+        document.getElementById('settings-lifetime-price').value = settings.lifetime_price || '';
       });
     }
 
     function saveSettings() {
       const whatsapp = document.getElementById('settings-whatsapp').value;
       const phone = document.getElementById('settings-phone').value;
+      const annual_price = document.getElementById('settings-annual-price').value;
+      const lifetime_price = document.getElementById('settings-lifetime-price').value;
 
       fetch('/api/admin/settings', {
         method: 'PUT',
@@ -477,14 +486,14 @@
           'Content-Type': 'application/json',
           'x-admin-password': adminPassword
         },
-        body: JSON.stringify({ whatsapp, phone })
+        body: JSON.stringify({ whatsapp, phone, annual_price, lifetime_price })
       })
       .then(res => res.json())
       .then(() => {
         const saved = document.getElementById('settings-saved');
         saved.classList.add('show');
         setTimeout(() => saved.classList.remove('show'), 2000);
-        showToast('تم حفظ أرقام التواصل');
+        showToast('تم حفظ الإعدادات');
       });
     }
 
