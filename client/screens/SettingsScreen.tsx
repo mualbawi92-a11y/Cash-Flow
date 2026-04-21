@@ -993,6 +993,7 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     fontSize: 16,
     color: "#1A1A1A",
+    backgroundColor: "#FFFFFF",
   },
   infoBox: {
     flexDirection: "row",

@@ -438,6 +438,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     height: 40,
     color: "#1A1A1A",
+    backgroundColor: "#FFFFFF",
   },
   typeGrid: {
     flexDirection: "row",

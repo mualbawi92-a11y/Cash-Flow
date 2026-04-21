@@ -614,7 +614,7 @@ const styles = StyleSheet.create({
   amountInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
   amountText: { fontSize: 26, fontWeight: "700", color: "#1A1A1A" },
   inputSection: { marginBottom: Spacing.xs },
-  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, fontSize: 16, color: "#1A1A1A" },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, fontSize: 16, color: "#1A1A1A", backgroundColor: "#FFFFFF" },
   notesInput: { minHeight: 80, borderRadius: BorderRadius.lg },
   accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 0 },
   accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },

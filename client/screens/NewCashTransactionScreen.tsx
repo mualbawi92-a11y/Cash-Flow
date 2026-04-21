@@ -387,6 +387,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     fontSize: 16,
     color: "#1A1A1A",
+    backgroundColor: "#FFFFFF",
   },
   notesInput: {
     minHeight: 80,

@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   smallInput: { borderRadius: BorderRadius.md, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, height: 40, width: 80, justifyContent: "center" },
   inputText: { fontSize: 14, fontWeight: "600", color: "#1A1A1A" },
   inputSection: { marginBottom: Spacing.md },
-  textInput: { borderRadius: BorderRadius.md, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A" },
+  textInput: { borderRadius: BorderRadius.md, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A", backgroundColor: "#FFFFFF" },
   tableHeader: { flexDirection: "row", borderRadius: BorderRadius.md, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.xs },
   thText: { color: "#FFFFFF", fontWeight: "600", fontSize: 12, textAlign: "center" },
   tableRow: { flexDirection: "row", borderWidth: 1, borderTopWidth: 0, paddingVertical: 2, paddingHorizontal: Spacing.xs, minHeight: 48, alignItems: "center" },
