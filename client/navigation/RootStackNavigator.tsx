@@ -25,7 +25,7 @@ export type RootStackParamList = {
   NewTransaction: { type?: TransactionType } | undefined;
   TransactionDetails: { transaction: Transaction };
   NewAccount: undefined;
-  AccountDetails: { account: Account };
+  AccountDetails: { account: Account; initialCurrency?: string };
   NewCashTransaction: { type?: "receipt" | "payment"; transaction?: Transaction } | undefined;
   NewCommission: undefined;
   NewTransfer: { transaction?: Transaction } | undefined;

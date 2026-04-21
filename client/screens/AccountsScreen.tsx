@@ -315,7 +315,7 @@ export default function AccountsScreen() {
   });
 
   const handleAccountPress = (account: Account) => {
-    navigation.navigate("AccountDetails", { account });
+    navigation.navigate("AccountDetails", { account, initialCurrency: selectedCurrency });
   };
 
   const renderHeader = () => (

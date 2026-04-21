@@ -40,14 +40,14 @@ export default function AccountDetailsScreen() {
   const { theme } = useTheme();
   const route = useRoute<AccountDetailsRouteProp>();
   const navigation = useNavigation<NavigationProp>();
-  const { account: initialAccount } = route.params;
+  const { account: initialAccount, initialCurrency } = route.params;
 
   const [account, setAccount] = useState<Account>(initialAccount);
   const [allStatements, setAllStatements] = useState<StatementEntry[]>([]);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeCurrencies, setActiveCurrencies] = useState<string[]>([initialAccount.currency]);
+  const [activeCurrencies, setActiveCurrencies] = useState<string[]>([initialCurrency || initialAccount.currency]);
   
-  const [selectedCurrency, setSelectedCurrency] = useState<string>(initialAccount.currency);
+  const [selectedCurrency, setSelectedCurrency] = useState<string>(initialCurrency || initialAccount.currency);
   const [startDate, setStartDate] = useState<Date | null>(null);
   const [endDate, setEndDate] = useState<Date | null>(null);
   const [showStartPicker, setShowStartPicker] = useState(false);
