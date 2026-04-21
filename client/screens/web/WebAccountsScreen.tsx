@@ -529,8 +529,8 @@ function StatementView({
         <td style="text-align:center;color:#888;font-size:12px">${i + 1}</td>
         <td style="white-space:nowrap">${e.date}</td>
         <td><span class="badge">${e.typeBadge}</span></td>
-        <td style="color:#EF4444;text-align:center">${e.debit > 0 ? `${eSym} ${e.debit.toLocaleString("en-US")}` : "-"}</td>
-        <td style="color:#10B981;text-align:center">${e.credit > 0 ? `${eSym} ${e.credit.toLocaleString("en-US")}` : "-"}</td>
+        <td style="color:#10B981;text-align:center;font-weight:600">${e.credit > 0 ? `${eSym} ${e.credit.toLocaleString("en-US")}` : "-"}</td>
+        <td style="color:#EF4444;text-align:center;font-weight:600">${e.debit > 0 ? `${eSym} ${e.debit.toLocaleString("en-US")}` : "-"}</td>
         <td style="font-weight:700;text-align:center;${balanceColor}">${eSym} ${e.balance.toLocaleString("en-US")}</td>
         <td style="color:#444;font-size:13px">${e.description || "-"}</td>
       </tr>`;
@@ -593,17 +593,17 @@ function StatementView({
         <thead><tr>
           <th style="text-align:center">#</th>
           <th>التاريخ</th>
-          <th>نوع الحركة</th>
-          <th style="text-align:center">مدين</th>
+          <th>نوع القيد</th>
           <th style="text-align:center">دائن</th>
+          <th style="text-align:center">مدين</th>
           <th style="text-align:center">الرصيد</th>
           <th>التفاصيل</th>
         </tr></thead>
         <tbody>${rowsHtml}</tbody>
         <tfoot><tr>
           <td colspan="3">الإجمالي (${filteredEntries.length} حركة)</td>
-          <td style="text-align:center;color:#EF4444">${sym} ${totalDebit.toLocaleString("en-US")}</td>
           <td style="text-align:center;color:#10B981">${sym} ${totalCredit.toLocaleString("en-US")}</td>
+          <td style="text-align:center;color:#EF4444">${sym} ${totalDebit.toLocaleString("en-US")}</td>
           <td colspan="2"></td>
         </tr></tfoot>
       </table>
