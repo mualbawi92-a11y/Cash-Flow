@@ -340,20 +340,20 @@ export default function CurrencyExchangeScreen() {
           </ThemedText>
           <Pressable
             onPress={() => setAccountModalVisible(true)}
-            style={[styles.accountSelector, { backgroundColor: theme.primary + "10", borderColor: theme.primary }]}
+            style={[styles.accountSelector, { backgroundColor: "#FFFFFF", borderColor: theme.primary }]}
           >
             <View style={styles.accountSelectorContent}>
               <Feather name="user" size={20} color={theme.primary} />
               {clientAccount ? (
                 <View>
-                  <ThemedText type="body">{clientAccount.name}</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(clientAccount.type)}</ThemedText>
+                  <ThemedText type="body" style={{ color: "#1A1A1A" }}>{clientAccount.name}</ThemedText>
+                  <ThemedText type="small" style={{ color: "rgba(0,0,0,0.5)" }}>{getAccountTypeName(clientAccount.type)}</ThemedText>
                 </View>
               ) : (
-                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر حساب العميل...</ThemedText>
+                <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>اختر حساب العميل...</ThemedText>
               )}
             </View>
-            <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+            <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
           </Pressable>
         </View>
       ) : (
@@ -365,8 +365,8 @@ export default function CurrencyExchangeScreen() {
             <View style={styles.accountSelectorContent}>
               <Feather name="box" size={20} color={theme.success} />
               <View>
-                <ThemedText type="body">{cashBoxAccount?.name || "الصندوق الرئيسي"}</ThemedText>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>حساب نظام</ThemedText>
+                <ThemedText type="body" style={{ color: "#1A1A1A" }}>{cashBoxAccount?.name || "الصندوق الرئيسي"}</ThemedText>
+                <ThemedText type="small" style={{ color: "rgba(0,0,0,0.5)" }}>حساب نظام</ThemedText>
               </View>
             </View>
           </View>

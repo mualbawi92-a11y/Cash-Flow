@@ -422,14 +422,14 @@ export default function NewJournalEntryScreen() {
             <Feather name="arrow-up-right" size={20} color={theme.error} />
             {fromAccount ? (
               <View>
-                <ThemedText type="body">{fromAccount.name}</ThemedText>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(fromAccount.type)}</ThemedText>
+                <ThemedText type="body" style={{ color: "#1A1A1A" }}>{fromAccount.name}</ThemedText>
+                <ThemedText type="small" style={{ color: "rgba(0,0,0,0.5)" }}>{getAccountTypeName(fromAccount.type)}</ThemedText>
               </View>
             ) : (
-              <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب المدين...</ThemedText>
+              <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>اختر الحساب المدين...</ThemedText>
             )}
           </View>
-          <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+          <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
         </Pressable>
       </View>
 
@@ -496,14 +496,14 @@ export default function NewJournalEntryScreen() {
             <Feather name="arrow-down-left" size={20} color={theme.success} />
             {toAccount ? (
               <View>
-                <ThemedText type="body">{toAccount.name}</ThemedText>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(toAccount.type)}</ThemedText>
+                <ThemedText type="body" style={{ color: "#1A1A1A" }}>{toAccount.name}</ThemedText>
+                <ThemedText type="small" style={{ color: "rgba(0,0,0,0.5)" }}>{getAccountTypeName(toAccount.type)}</ThemedText>
               </View>
             ) : (
-              <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب الدائن...</ThemedText>
+              <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>اختر الحساب الدائن...</ThemedText>
             )}
           </View>
-          <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+          <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
         </Pressable>
       </View>
 

@@ -549,17 +549,17 @@ export default function NewTransferScreen() {
             {cities.length > 0 ? (
               <Pressable
                 onPress={() => setCityModalVisible(true)}
-                style={[styles.accountSelector, { backgroundColor: theme.primary + "10", borderColor: theme.primary }]}
+                style={[styles.accountSelector, { backgroundColor: "#FFFFFF", borderColor: theme.primary }]}
               >
                 <View style={styles.accountSelectorContent}>
                   <Feather name="map-pin" size={20} color={theme.primary} />
                   {receivingCity ? (
-                    <ThemedText type="body">{receivingCity}</ThemedText>
+                    <ThemedText type="body" style={{ color: "#1A1A1A" }}>{receivingCity}</ThemedText>
                   ) : (
-                    <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر مدينة الاستلام...</ThemedText>
+                    <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>اختر مدينة الاستلام...</ThemedText>
                   )}
                 </View>
-                <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+                <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
               </Pressable>
             ) : (
               <TextInput
@@ -585,14 +585,14 @@ export default function NewTransferScreen() {
                 <Feather name="arrow-down-left" size={20} color={theme.success} />
                 {creditAccount ? (
                   <View>
-                    <ThemedText type="body">{creditAccount.name}</ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(creditAccount.type)}</ThemedText>
+                    <ThemedText type="body" style={{ color: "#1A1A1A" }}>{creditAccount.name}</ThemedText>
+                    <ThemedText type="small" style={{ color: "rgba(0,0,0,0.5)" }}>{getAccountTypeName(creditAccount.type)}</ThemedText>
                   </View>
                 ) : (
-                  <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب الدائن...</ThemedText>
+                  <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>اختر الحساب الدائن...</ThemedText>
                 )}
               </View>
-              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+              <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
             </Pressable>
           </View>
         </>
@@ -610,14 +610,14 @@ export default function NewTransferScreen() {
                 <Feather name="arrow-up-right" size={20} color={theme.error} />
                 {debitAccount ? (
                   <View>
-                    <ThemedText type="body">{debitAccount.name}</ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(debitAccount.type)}</ThemedText>
+                    <ThemedText type="body" style={{ color: "#1A1A1A" }}>{debitAccount.name}</ThemedText>
+                    <ThemedText type="small" style={{ color: "rgba(0,0,0,0.5)" }}>{getAccountTypeName(debitAccount.type)}</ThemedText>
                   </View>
                 ) : (
-                  <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب المدين...</ThemedText>
+                  <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>اختر الحساب المدين...</ThemedText>
                 )}
               </View>
-              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+              <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
             </Pressable>
           </View>
 
@@ -647,14 +647,14 @@ export default function NewTransferScreen() {
                 <Feather name="arrow-down-left" size={20} color={theme.success} />
                 {creditAccount ? (
                   <View>
-                    <ThemedText type="body">{creditAccount.name}</ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{getAccountTypeName(creditAccount.type)}</ThemedText>
+                    <ThemedText type="body" style={{ color: "#1A1A1A" }}>{creditAccount.name}</ThemedText>
+                    <ThemedText type="small" style={{ color: "rgba(0,0,0,0.5)" }}>{getAccountTypeName(creditAccount.type)}</ThemedText>
                   </View>
                 ) : (
-                  <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب الدائن...</ThemedText>
+                  <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>اختر الحساب الدائن...</ThemedText>
                 )}
               </View>
-              <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+              <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
             </Pressable>
           </View>
 
@@ -665,17 +665,17 @@ export default function NewTransferScreen() {
             {cities.length > 0 ? (
               <Pressable
                 onPress={() => setCityModalVisible(true)}
-                style={[styles.accountSelector, { backgroundColor: theme.primary + "10", borderColor: theme.primary }]}
+                style={[styles.accountSelector, { backgroundColor: "#FFFFFF", borderColor: theme.primary }]}
               >
                 <View style={styles.accountSelectorContent}>
                   <Feather name="map-pin" size={20} color={theme.primary} />
                   {receivingCity ? (
-                    <ThemedText type="body">{receivingCity}</ThemedText>
+                    <ThemedText type="body" style={{ color: "#1A1A1A" }}>{receivingCity}</ThemedText>
                   ) : (
-                    <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر مدينة الاستلام...</ThemedText>
+                    <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>اختر مدينة الاستلام...</ThemedText>
                   )}
                 </View>
-                <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+                <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
               </Pressable>
             ) : (
               <TextInput

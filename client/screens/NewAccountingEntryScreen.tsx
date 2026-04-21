@@ -319,7 +319,7 @@ export default function NewAccountingEntryScreen() {
               >
                 <ThemedText
                   type="small"
-                  style={{ color: line.account ? theme.text : theme.textSecondary, textAlign: "right", fontSize: 11 }}
+                  style={{ color: line.account ? "#1A1A1A" : "rgba(0,0,0,0.35)", textAlign: "right", fontSize: 11 }}
                   numberOfLines={2}
                 >
                   {line.account ? line.account.name : "اختر حساب"}

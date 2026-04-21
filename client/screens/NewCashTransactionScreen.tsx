@@ -211,17 +211,17 @@ export default function NewCashTransactionScreen() {
         >
           {selectedAccount ? (
             <View>
-              <ThemedText type="body">{selectedAccount.name}</ThemedText>
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              <ThemedText type="body" style={{ color: "#1A1A1A" }}>{selectedAccount.name}</ThemedText>
+              <ThemedText type="small" style={{ color: "rgba(0,0,0,0.5)" }}>
                 {getAccountTypeName(selectedAccount.type)}
               </ThemedText>
             </View>
           ) : (
-            <ThemedText type="body" style={{ color: theme.textSecondary }}>
+            <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>
               اختر حساب...
             </ThemedText>
           )}
-          <Feather name="chevron-down" size={20} color={theme.textSecondary} />
+          <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
         </Pressable>
       </View>
 
