@@ -33,6 +33,7 @@ interface StatementEntry {
   transaction?: Transaction;
   commission?: Commission;
   isCancelled?: boolean;
+  isOpeningBalance?: boolean; // سطر الرصيد السابق
 }
 
 export default function AccountDetailsScreen() {
@@ -544,42 +545,50 @@ export default function AccountDetailsScreen() {
   }, [initialAccount.id]);
 
   const filteredStatements = useMemo(() => {
-    let filtered = allStatements;
-    
+    // دالة مساعدة لاستخراج تاريخ القيد للمقارنة
+    const getEntryDate = (s: StatementEntry): Date =>
+      s.transaction
+        ? new Date(s.transaction.createdAt)
+        : s.commission
+        ? new Date(s.commission.createdAt)
+        : new Date();
+
+    // فلترة أولاً بالعملة فقط (لحساب الرصيد السابق الصحيح)
+    let byCurrency = allStatements;
     if (selectedCurrency) {
-      filtered = filtered.filter((s) => {
+      byCurrency = byCurrency.filter((s) => {
         if (s.transaction) return s.transaction.currency === selectedCurrency;
         if (s.commission) return s.commission.currency === selectedCurrency;
         return true;
       });
     }
-    
+
+    // حساب الرصيد السابق (كل القيود قبل تاريخ البداية)
+    let openingBalance = 0;
     if (startDate) {
       const start = new Date(startDate);
       start.setHours(0, 0, 0, 0);
-      filtered = filtered.filter((s) => {
-        const entryDate = s.transaction 
-          ? new Date(s.transaction.createdAt) 
-          : s.commission 
-            ? new Date(s.commission.createdAt)
-            : new Date();
-        return entryDate >= start;
+      byCurrency.forEach((s) => {
+        if (getEntryDate(s) < start) {
+          openingBalance = openingBalance - s.debit + s.credit;
+        }
       });
     }
-    
+
+    // فلترة بنطاق التاريخ
+    let filtered = byCurrency;
+    if (startDate) {
+      const start = new Date(startDate);
+      start.setHours(0, 0, 0, 0);
+      filtered = filtered.filter((s) => getEntryDate(s) >= start);
+    }
     if (endDate) {
       const end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
-      filtered = filtered.filter((s) => {
-        const entryDate = s.transaction 
-          ? new Date(s.transaction.createdAt) 
-          : s.commission 
-            ? new Date(s.commission.createdAt)
-            : new Date();
-        return entryDate <= end;
-      });
+      filtered = filtered.filter((s) => getEntryDate(s) <= end);
     }
-    
+
+    // فلترة بنوع المعاملة
     if (selectedTypes.length > 0) {
       filtered = filtered.filter((s) => {
         if (s.transaction) return selectedTypes.includes(s.transaction.type);
@@ -587,17 +596,38 @@ export default function AccountDetailsScreen() {
         return true;
       });
     }
-    
-    // Recalculate running balance for the selected currency only
-    // Reverse to process oldest first, then reverse back
+
+    // إعادة حساب الرصيد الجاري بدءاً من الرصيد السابق
     const chronological = [...filtered].reverse();
-    let runningBal = 0;
-    const recalculated = chronological.map(s => {
+    let runningBal = openingBalance;
+    const recalculated = chronological.map((s) => {
       runningBal = runningBal - s.debit + s.credit;
       return { ...s, balance: runningBal };
     });
-    
-    return recalculated.reverse();
+
+    const result = recalculated.reverse();
+
+    // إضافة سطر "رصيد سابق" في نهاية القائمة (أسفل القائمة لأن الترتيب أحدث أولاً)
+    if (startDate) {
+      const prevDayDate = new Date(startDate);
+      prevDayDate.setDate(prevDayDate.getDate() - 1);
+      const openingRow: StatementEntry = {
+        id: "opening-balance",
+        date: prevDayDate.toLocaleDateString("en-GB", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }),
+        description: "رصيد سابق",
+        debit: 0,
+        credit: 0,
+        balance: openingBalance,
+        isOpeningBalance: true,
+      };
+      result.push(openingRow);
+    }
+
+    return result;
   }, [allStatements, selectedCurrency, startDate, endDate, selectedTypes]);
 
   // Calculate balances per currency from all statements (not filtered)
@@ -637,11 +667,24 @@ export default function AccountDetailsScreen() {
     
     // ترتيب الصفوف من الأقدم إلى الأحدث في PDF (تصاعدي)
     const pdfRows = [...filteredStatements].reverse();
-    const rows = pdfRows.map((s, index) => {
+    let rowIndex = 0;
+    const rows = pdfRows.map((s) => {
       const balanceColor = s.balance < 0 ? '#dc2626' : s.balance > 0 ? '#16a34a' : '#374151';
+      if (s.isOpeningBalance) {
+        return `
+      <tr style="background-color:#EFF6FF; font-weight:700;">
+        <td class="num-col" style="color:#6B7280;">-</td>
+        <td class="date-col" style="color:#6B7280;">${s.date}</td>
+        <td class="desc-col" style="color:#1D4ED8;">رصيد سابق</td>
+        <td class="amount-col" style="color:#9CA3AF;">-</td>
+        <td class="amount-col" style="color:#9CA3AF;">-</td>
+        <td class="balance-col" style="color:${balanceColor}; font-weight:700;">${s.balance.toLocaleString("en-US")}</td>
+      </tr>`;
+      }
+      rowIndex++;
       return `
       <tr>
-        <td class="num-col">${index + 1}</td>
+        <td class="num-col">${rowIndex}</td>
         <td class="date-col">${getDateTime(s)}</td>
         <td class="desc-col">${s.description}</td>
         <td class="amount-col debit">${s.debit > 0 ? s.debit.toLocaleString("en-US") : '-'}</td>
@@ -650,8 +693,9 @@ export default function AccountDetailsScreen() {
       </tr>`;
     }).join("");
 
-    const totalDebit = filteredStatements.reduce((sum, s) => sum + s.debit, 0);
-    const totalCredit = filteredStatements.reduce((sum, s) => sum + s.credit, 0);
+    const txnOnly = filteredStatements.filter(s => !s.isOpeningBalance);
+    const totalDebit = txnOnly.reduce((sum, s) => sum + s.debit, 0);
+    const totalCredit = txnOnly.reduce((sum, s) => sum + s.credit, 0);
     const finalBalance = selectedCurrencyBalance;
     const finalBalanceColor = finalBalance < 0 ? '#dc2626' : finalBalance > 0 ? '#16a34a' : '#374151';
 
@@ -1063,7 +1107,7 @@ export default function AccountDetailsScreen() {
           <View style={styles.statementTitleRow}>
             <ThemedText type="h4">كشف العمليات</ThemedText>
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              {filteredStatements.length} عملية
+              {filteredStatements.filter(s => !s.isOpeningBalance).length} عملية
             </ThemedText>
           </View>
           
@@ -1091,6 +1135,7 @@ export default function AccountDetailsScreen() {
   );
 
   const handleStatementPress = (item: StatementEntry) => {
+    if (item.isOpeningBalance) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (item.transaction) {
       navigation.navigate("TransactionDetails", { transaction: item.transaction });
@@ -1098,6 +1143,26 @@ export default function AccountDetailsScreen() {
   };
 
   const renderItem = ({ item }: { item: StatementEntry }) => {
+    // سطر الرصيد السابق يُعرض بتصميم خاص
+    if (item.isOpeningBalance) {
+      return (
+        <View style={[styles.tableRow, { backgroundColor: "#EFF6FF", borderBottomColor: "#BFDBFE", borderBottomWidth: 1.5 }]}>
+          <View style={styles.reconcileCol} />
+          <ThemedText style={[styles.colAmount, styles.cellText, { color: "#9CA3AF" }]} numberOfLines={1}>-</ThemedText>
+          <ThemedText style={[styles.colAmount, styles.cellText, { color: "#9CA3AF" }]} numberOfLines={1}>-</ThemedText>
+          <ThemedText style={[styles.colAmount, styles.cellText, { color: item.balance >= 0 ? "#1D4ED8" : "#B91C1C", fontWeight: "700" }]} numberOfLines={1}>
+            {Math.abs(item.balance).toLocaleString("en-US")}
+          </ThemedText>
+          <ThemedText style={[styles.colDesc, styles.cellText, { color: "#1D4ED8", fontWeight: "700" }]} numberOfLines={1}>
+            {item.description}
+          </ThemedText>
+          <ThemedText style={[styles.colDate, styles.cellText, { color: "#6B7280" }]} numberOfLines={1}>
+            {item.date}
+          </ThemedText>
+        </View>
+      );
+    }
+
     const isReconciled = reconciledIds.has(item.id);
     return (
       <Pressable
