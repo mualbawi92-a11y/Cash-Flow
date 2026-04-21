@@ -133,27 +133,11 @@ export default function AccountDetailsScreen() {
     const embeddedCommissionTxnIds = new Set(
       txns.filter(t => (t.type === "accounting_entry" || t.type === "journal_entry") && t.journalLines && t.journalLines.length > 0).map(t => t.id)
     );
-    // بناء خريطة المعاملات للبحث السريع عن تاريخ المعاملة الأم
-    const txnDateMap = new Map(txns.map(t => [t.id, new Date(t.createdAt)]));
     comms.filter((c) => c.status === "completed" && !embeddedCommissionTxnIds.has(c.transactionId || "")).forEach((c) => {
-      // استخدم تاريخ المعاملة الأم إذا متوفرة — العمولة تتبع تاريخ قيدها
-      const commDate = (c.transactionId && txnDateMap.has(c.transactionId))
-        ? txnDateMap.get(c.transactionId)!
-        : new Date(c.createdAt);
-      allEntries.push({ type: 'commission', data: c, date: commDate });
+      allEntries.push({ type: 'commission', data: c, date: new Date(c.createdAt) });
     });
-    
-    allEntries.sort((a, b) => {
-      const timeDiff = a.date.getTime() - b.date.getTime();
-      if (timeDiff !== 0) return timeDiff;
-      // نفس التاريخ: العمولة قبل المعاملة (ترتيب عكسي) → بعد الـ reverse تظهر المعاملة فوق والعمولة تحتها مباشرة
-      if (a.type === 'commission' && b.type === 'transaction') return -1;
-      if (a.type === 'transaction' && b.type === 'commission') return 1;
-      // عمولات متعددة: نرتبها بـ transactionId لتبقى مع قيودها
-      const aId = a.type === 'commission' ? (a.data as Commission).transactionId || '' : (a.data as Transaction).id;
-      const bId = b.type === 'commission' ? (b.data as Commission).transactionId || '' : (b.data as Transaction).id;
-      return aId.localeCompare(bId);
-    });
+
+    allEntries.sort((a, b) => a.date.getTime() - b.date.getTime());
 
     let runningBalance = 0;
     const entries: StatementEntry[] = allEntries.flatMap((entry) => {
@@ -501,7 +485,7 @@ export default function AccountDetailsScreen() {
 
         return [{
           id: c.id,
-          date: entry.date.toLocaleDateString("en-GB", {
+          date: new Date(c.createdAt).toLocaleDateString("en-GB", {
             year: "numeric",
             month: "2-digit",
             day: "2-digit",

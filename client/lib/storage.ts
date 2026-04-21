@@ -708,22 +708,6 @@ export async function recalculateAllBalances(): Promise<void> {
   // Save updated accounts
   await AsyncStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
 
-  // إصلاح تواريخ العمولات: تاريخ العمولة = تاريخ المعاملة الأم
-  const txnMap = new Map(transactions.map(t => [t.id, t]));
-  let commissionsChanged = false;
-  for (const c of commissions) {
-    if (c.transactionId) {
-      const parentTxn = txnMap.get(c.transactionId);
-      if (parentTxn && c.createdAt !== parentTxn.createdAt) {
-        c.createdAt = parentTxn.createdAt;
-        commissionsChanged = true;
-      }
-    }
-  }
-  if (commissionsChanged) {
-    await AsyncStorage.setItem(COMMISSIONS_KEY, JSON.stringify(commissions));
-  }
-
   console.log("=== BALANCES RECALCULATED ===");
 }
 
