@@ -173,9 +173,6 @@ export default function NewCashTransactionScreen() {
         <View
           style={[
             styles.amountInput,
-            {
-              backgroundColor: "#FFFFFF",
-            },
           ]}
         >
           <TextInput
@@ -204,9 +201,6 @@ export default function NewCashTransactionScreen() {
           onPress={() => setAccountModalVisible(true)}
           style={[
             styles.accountSelector,
-            {
-              backgroundColor: "#FFFFFF",
-            },
           ]}
         >
           {selectedAccount ? (
@@ -233,9 +227,6 @@ export default function NewCashTransactionScreen() {
           style={[
             styles.textInput,
             styles.notesInput,
-            {
-              backgroundColor: "#FFFFFF",
-            },
           ]}
           placeholder="أضف ملاحظة..."
           placeholderTextColor="rgba(0,0,0,0.35)"
@@ -369,9 +360,11 @@ const styles = StyleSheet.create({
   },
   amountInput: {
     borderRadius: BorderRadius.lg,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: "#DDE5E3",
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
+    backgroundColor: "#F8FAFA",
   },
   amountText: {
     fontSize: 26,
@@ -383,12 +376,13 @@ const styles = StyleSheet.create({
   },
   textInput: {
     borderRadius: BorderRadius.lg,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: "#DDE5E3",
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
     fontSize: 16,
     color: "#1A1A1A",
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#F8FAFA",
   },
   notesInput: {
     minHeight: 80,
@@ -400,7 +394,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
     borderRadius: BorderRadius.lg,
-    borderWidth: 0,
+    borderWidth: 1,
+    borderColor: "#DDE5E3",
+    backgroundColor: "#F8FAFA",
   },
   submitButton: {
     marginTop: Spacing.lg,

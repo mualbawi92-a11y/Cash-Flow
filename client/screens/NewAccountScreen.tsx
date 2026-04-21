@@ -176,9 +176,6 @@ export default function NewAccountScreen() {
         <TextInput
           style={[
             styles.textInput,
-            {
-              backgroundColor: "#FFFFFF",
-            },
           ]}
           placeholder="أدخل اسم الحساب"
           placeholderTextColor="rgba(0,0,0,0.35)"
@@ -284,9 +281,6 @@ export default function NewAccountScreen() {
         <TextInput
           style={[
             styles.textInput,
-            {
-              backgroundColor: "#FFFFFF",
-            },
           ]}
           placeholder="0.00"
           placeholderTextColor="rgba(0,0,0,0.35)"
@@ -307,9 +301,6 @@ export default function NewAccountScreen() {
         <TextInput
           style={[
             styles.textInput,
-            {
-              backgroundColor: "#FFFFFF",
-            },
           ]}
           placeholder="عنوان العميل أو الشركة"
           placeholderTextColor="rgba(0,0,0,0.35)"
@@ -328,9 +319,6 @@ export default function NewAccountScreen() {
             style={[
               styles.textInput,
               styles.phoneInput,
-              {
-                backgroundColor: "#FFFFFF",
-              },
             ]}
             placeholder="رقم الهاتف"
             placeholderTextColor="rgba(0,0,0,0.35)"
@@ -387,7 +375,7 @@ export default function NewAccountScreen() {
               </Pressable>
             </View>
             <TextInput
-              style={[styles.contactsSearchInput, { backgroundColor: "#FFFFFF" }]}
+              style={[styles.contactsSearchInput]}
               placeholder="بحث..."
               placeholderTextColor="rgba(0,0,0,0.35)"
               value={contactsSearch}

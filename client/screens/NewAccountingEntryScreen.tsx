@@ -244,7 +244,7 @@ export default function NewAccountingEntryScreen() {
         <View style={styles.headerRow}>
           <View style={styles.headerField}>
             <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>رقم القيد</ThemedText>
-            <View style={[styles.smallInput, { backgroundColor: "#FFFFFF" }]}>
+            <View style={[styles.smallInput]}>
               <TextInput
                 style={[styles.inputText, { color: "#1A1A1A", textAlign: "center" }]}
                 value={entryNumber.toString()}
@@ -262,7 +262,7 @@ export default function NewAccountingEntryScreen() {
         <View style={styles.inputSection}>
           <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>البيان</ThemedText>
           <TextInput
-            style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
+            style={[styles.textInput]}
             placeholder="وصف القيد المحاسبي..."
             placeholderTextColor="rgba(0,0,0,0.35)"
             value={notes}

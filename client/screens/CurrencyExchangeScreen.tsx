@@ -340,7 +340,7 @@ export default function CurrencyExchangeScreen() {
           </ThemedText>
           <Pressable
             onPress={() => setAccountModalVisible(true)}
-            style={[styles.accountSelector, { backgroundColor: "#FFFFFF", borderColor: theme.primary }]}
+            style={[styles.accountSelector, { backgroundColor: "#F8FAFA", borderColor: theme.primary }]}
           >
             <View style={styles.accountSelectorContent}>
               <Feather name="user" size={20} color={theme.primary} />
@@ -361,7 +361,7 @@ export default function CurrencyExchangeScreen() {
           <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
             الصندوق
           </ThemedText>
-          <View style={[styles.accountSelector, { backgroundColor: "#FFFFFF" }]}>
+          <View style={[styles.accountSelector, { backgroundColor: "#F8FAFA" }]}>
             <View style={styles.accountSelectorContent}>
               <Feather name="box" size={20} color={theme.success} />
               <View>
@@ -393,7 +393,7 @@ export default function CurrencyExchangeScreen() {
         <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           الكمية ({getCurrencySymbol(foreignCurrency)})
         </ThemedText>
-        <View style={[styles.amountInput, { backgroundColor: "#FFFFFF" }]}>
+        <View style={[styles.amountInput, { backgroundColor: "#F8FAFA" }]}>
           <TextInput
             style={styles.amountText}
             placeholder="0"
@@ -411,7 +411,7 @@ export default function CurrencyExchangeScreen() {
           سعر الصرف (دينار عراقي)
         </ThemedText>
         <TextInput
-          style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
+          style={[styles.textInput]}
           placeholder="مثال: 1300"
           placeholderTextColor="rgba(0,0,0,0.35)"
           value={exchangeRate}
@@ -428,7 +428,7 @@ export default function CurrencyExchangeScreen() {
         </ThemedText>
       </View>
 
-      <View style={[styles.summaryCard, { backgroundColor: "#FFFFFF" }]}>
+      <View style={[styles.summaryCard]}>
         <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>ملخص العملية:</ThemedText>
         <ThemedText type="body" style={{ color: theme.text }}>
           {exchangeType === "sell" 
@@ -443,7 +443,7 @@ export default function CurrencyExchangeScreen() {
           ملاحظات (اختياري)
         </ThemedText>
         <TextInput
-          style={[styles.textInput, styles.notesInput, { backgroundColor: "#FFFFFF" }]}
+          style={[styles.textInput, styles.notesInput]}
           placeholder="أضف ملاحظة..."
           placeholderTextColor="rgba(0,0,0,0.35)"
           value={notes}
@@ -477,13 +477,13 @@ const styles = StyleSheet.create({
   inputSection: { marginBottom: Spacing.xs },
   label: { marginBottom: 2 },
   amountSection: { marginBottom: Spacing.xs },
-  amountInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
+  amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, backgroundColor: "#F8FAFA" },
   amountText: { fontSize: 26, fontWeight: "700", color: "#1A1A1A" },
-  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A", backgroundColor: "#FFFFFF" },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A", backgroundColor: "#F8FAFA" },
   notesInput: { minHeight: 80, height: undefined },
   resultCard: { padding: Spacing.xl, borderRadius: BorderRadius.lg, borderWidth: 1, alignItems: "center", marginBottom: Spacing.lg, gap: Spacing.sm },
   summaryCard: { padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.lg },
-  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 0 },
+  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3" },
   accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   submitButton: { marginTop: Spacing.lg },
   modalContainer: { flex: 1 },

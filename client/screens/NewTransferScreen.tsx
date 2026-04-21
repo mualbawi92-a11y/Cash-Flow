@@ -497,7 +497,7 @@ export default function NewTransferScreen() {
         <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           المبلغ
         </ThemedText>
-        <View style={[styles.amountInput, { backgroundColor: "#FFFFFF" }]}>
+        <View style={[styles.amountInput, { backgroundColor: "#F8FAFA" }]}>
           <TextInput
             style={styles.amountText}
             placeholder="0.00"
@@ -519,7 +519,7 @@ export default function NewTransferScreen() {
               اسم المرسل *
             </ThemedText>
             <TextInput
-              style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
+              style={[styles.textInput]}
               placeholder="أدخل اسم المرسل"
               placeholderTextColor="rgba(0,0,0,0.35)"
               value={senderName}
@@ -533,7 +533,7 @@ export default function NewTransferScreen() {
               اسم المستفيد *
             </ThemedText>
             <TextInput
-              style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
+              style={[styles.textInput]}
               placeholder="أدخل اسم المستفيد"
               placeholderTextColor="rgba(0,0,0,0.35)"
               value={beneficiaryName}
@@ -549,7 +549,7 @@ export default function NewTransferScreen() {
             {cities.length > 0 ? (
               <Pressable
                 onPress={() => setCityModalVisible(true)}
-                style={[styles.accountSelector, { backgroundColor: "#FFFFFF", borderColor: theme.primary }]}
+                style={[styles.accountSelector, { backgroundColor: "#F8FAFA", borderColor: theme.primary }]}
               >
                 <View style={styles.accountSelectorContent}>
                   <Feather name="map-pin" size={20} color={theme.primary} />
@@ -563,7 +563,7 @@ export default function NewTransferScreen() {
               </Pressable>
             ) : (
               <TextInput
-                style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
+                style={[styles.textInput]}
                 placeholder="أدخل مدينة الاستلام"
                 placeholderTextColor="rgba(0,0,0,0.35)"
                 value={receivingCity}
@@ -579,7 +579,7 @@ export default function NewTransferScreen() {
             </ThemedText>
             <Pressable
               onPress={() => setCreditModalVisible(true)}
-              style={[styles.accountSelector, { backgroundColor: "#FFFFFF" }]}
+              style={[styles.accountSelector, { backgroundColor: "#F8FAFA" }]}
             >
               <View style={styles.accountSelectorContent}>
                 <Feather name="arrow-down-left" size={20} color={theme.success} />
@@ -604,7 +604,7 @@ export default function NewTransferScreen() {
             </ThemedText>
             <Pressable
               onPress={() => setDebitModalVisible(true)}
-              style={[styles.accountSelector, { backgroundColor: "#FFFFFF" }]}
+              style={[styles.accountSelector, { backgroundColor: "#F8FAFA" }]}
             >
               <View style={styles.accountSelectorContent}>
                 <Feather name="arrow-up-right" size={20} color={theme.error} />
@@ -626,7 +626,7 @@ export default function NewTransferScreen() {
               اسم المستفيد *
             </ThemedText>
             <TextInput
-              style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
+              style={[styles.textInput]}
               placeholder="أدخل اسم المستفيد"
               placeholderTextColor="rgba(0,0,0,0.35)"
               value={beneficiaryName}
@@ -641,7 +641,7 @@ export default function NewTransferScreen() {
             </ThemedText>
             <Pressable
               onPress={() => setCreditModalVisible(true)}
-              style={[styles.accountSelector, { backgroundColor: "#FFFFFF" }]}
+              style={[styles.accountSelector, { backgroundColor: "#F8FAFA" }]}
             >
               <View style={styles.accountSelectorContent}>
                 <Feather name="arrow-down-left" size={20} color={theme.success} />
@@ -665,7 +665,7 @@ export default function NewTransferScreen() {
             {cities.length > 0 ? (
               <Pressable
                 onPress={() => setCityModalVisible(true)}
-                style={[styles.accountSelector, { backgroundColor: "#FFFFFF", borderColor: theme.primary }]}
+                style={[styles.accountSelector, { backgroundColor: "#F8FAFA", borderColor: theme.primary }]}
               >
                 <View style={styles.accountSelectorContent}>
                   <Feather name="map-pin" size={20} color={theme.primary} />
@@ -679,7 +679,7 @@ export default function NewTransferScreen() {
               </Pressable>
             ) : (
               <TextInput
-                style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
+                style={[styles.textInput]}
                 placeholder="أدخل مدينة الاستلام"
                 placeholderTextColor="rgba(0,0,0,0.35)"
                 value={receivingCity}
@@ -729,7 +729,7 @@ export default function NewTransferScreen() {
             مبلغ العمولة
           </ThemedText>
           <TextInput
-            style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
+            style={[styles.textInput]}
             placeholder="0.00"
             placeholderTextColor="rgba(0,0,0,0.35)"
             value={commissionAmount}
@@ -745,7 +745,7 @@ export default function NewTransferScreen() {
           ملاحظات (اختياري)
         </ThemedText>
         <TextInput
-          style={[styles.textInput, styles.notesInput, { backgroundColor: "#FFFFFF" }]}
+          style={[styles.textInput, styles.notesInput]}
           placeholder="أضف ملاحظة..."
           placeholderTextColor="rgba(0,0,0,0.35)"
           value={notes}
@@ -810,12 +810,12 @@ const styles = StyleSheet.create({
   modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md, borderRadius: BorderRadius.lg },
   amountSection: { marginBottom: Spacing.xs },
   label: { marginBottom: 2 },
-  amountInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
+  amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, backgroundColor: "#F8FAFA" },
   amountText: { fontSize: 26, fontWeight: "700", color: "#1A1A1A" },
   inputSection: { marginBottom: Spacing.xs },
-  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A", backgroundColor: "#FFFFFF" },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A", backgroundColor: "#F8FAFA" },
   notesInput: { minHeight: 80, height: undefined },
-  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 0 },
+  accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3" },
   accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   commissionTypeRow: { flexDirection: "row", gap: Spacing.sm },
   commissionTypeButton: { flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center" },

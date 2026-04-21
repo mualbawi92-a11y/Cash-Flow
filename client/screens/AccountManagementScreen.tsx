@@ -127,7 +127,7 @@ export default function AccountManagementScreen({ navigation }: any) {
   return (
     <GradientBackground>
       <View style={[styles.searchRow, { paddingTop: headerHeight + Spacing.sm, paddingHorizontal: Spacing.lg }]}>
-        <View style={[styles.searchBox, { backgroundColor: "#FFFFFF" }]}>
+        <View style={[styles.searchBox]}>
           <Feather name="search" size={16} color="rgba(0,0,0,0.4)" />
           <TextInput
             style={styles.searchInput}
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   editContent: { padding: Spacing.lg, paddingBottom: 80 },
   inputGroup: { marginBottom: Spacing.md },
   inputLabel: { marginBottom: 4 },
-  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, fontSize: 16, color: "#1A1A1A", backgroundColor: "#FFFFFF" },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, fontSize: 16, color: "#1A1A1A", backgroundColor: "#F8FAFA" },
   currencyGrid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
   currencyChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: BorderRadius.md, borderWidth: 1 },
   typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
