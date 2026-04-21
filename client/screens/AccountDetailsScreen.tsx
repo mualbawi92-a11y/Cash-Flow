@@ -133,8 +133,14 @@ export default function AccountDetailsScreen() {
     const embeddedCommissionTxnIds = new Set(
       txns.filter(t => (t.type === "accounting_entry" || t.type === "journal_entry") && t.journalLines && t.journalLines.length > 0).map(t => t.id)
     );
+    // بناء خريطة المعاملات للبحث السريع عن تاريخ المعاملة الأم
+    const txnDateMap = new Map(txns.map(t => [t.id, new Date(t.createdAt)]));
     comms.filter((c) => c.status === "completed" && !embeddedCommissionTxnIds.has(c.transactionId || "")).forEach((c) => {
-      allEntries.push({ type: 'commission', data: c, date: new Date(c.createdAt) });
+      // استخدم تاريخ المعاملة الأم إذا متوفرة — العمولة تتبع تاريخ قيدها
+      const commDate = (c.transactionId && txnDateMap.has(c.transactionId))
+        ? txnDateMap.get(c.transactionId)!
+        : new Date(c.createdAt);
+      allEntries.push({ type: 'commission', data: c, date: commDate });
     });
     
     allEntries.sort((a, b) => a.date.getTime() - b.date.getTime());
@@ -485,7 +491,7 @@ export default function AccountDetailsScreen() {
 
         return [{
           id: c.id,
-          date: new Date(c.createdAt).toLocaleDateString("en-GB", {
+          date: entry.date.toLocaleDateString("en-GB", {
             year: "numeric",
             month: "2-digit",
             day: "2-digit",
