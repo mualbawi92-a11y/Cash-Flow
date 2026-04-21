@@ -568,17 +568,20 @@ export default function AccountDetailsScreen() {
     
     // Recalculate running balance for the selected currency only
     // Reverse to process oldest first, then reverse back
+    // Skip cancelled entries — consistent with recalculateAllBalances
     const chronological = [...filtered].reverse();
     let runningBal = 0;
     const recalculated = chronological.map(s => {
-      runningBal = runningBal - s.debit + s.credit;
+      if (!s.isCancelled) {
+        runningBal = runningBal - s.debit + s.credit;
+      }
       return { ...s, balance: runningBal };
     });
     
     return recalculated.reverse();
   }, [allStatements, selectedCurrency, startDate, endDate, selectedTypes]);
 
-  // Calculate balances per currency from all statements (not filtered)
+  // Calculate balances per currency from all statements (not filtered), skipping cancelled
   const calculatedBalances = useMemo(() => {
     const balances: Record<string, number> = {};
     
@@ -586,6 +589,7 @@ export default function AccountDetailsScreen() {
     const chronological = [...allStatements].reverse();
     
     chronological.forEach(s => {
+      if (s.isCancelled) return;
       const currency = s.transaction?.currency || s.commission?.currency || selectedCurrency;
       if (!balances[currency]) balances[currency] = 0;
       balances[currency] = balances[currency] - s.debit + s.credit;
