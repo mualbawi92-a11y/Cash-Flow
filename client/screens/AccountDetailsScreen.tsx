@@ -1104,9 +1104,12 @@ export default function AccountDetailsScreen() {
         onPress={() => handleStatementPress(item)}
         style={({ pressed }) => [
           styles.tableRow,
+          item.commission ? styles.commissionRow : null,
           {
             backgroundColor: isReconciled
               ? "#C8E6C9"
+              : item.commission
+              ? "rgba(16,185,129,0.06)"
               : pressed
                 ? theme.backgroundSecondary
                 : theme.backgroundDefault,
@@ -1364,10 +1367,11 @@ const styles = StyleSheet.create({
   tableHeader: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: 2, borderRadius: BorderRadius.sm, marginBottom: 1 },
   headerText: { color: "#FFFFFF", fontWeight: "600", textAlign: "center", fontSize: 10 },
   cellText: { fontSize: 11 },
-  tableRow: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: 2, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "center" },
-  colAmount: { flex: 2, textAlign: "center", paddingHorizontal: 1 },
-  colDesc: { flex: 3, paddingHorizontal: 2 },
-  colDate: { flex: 2, textAlign: "center", paddingHorizontal: 1 },
+  tableRow: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: 2, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "flex-start" },
+  commissionRow: { backgroundColor: "rgba(16,185,129,0.06)" },
+  colAmount: { flex: 2, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
+  colDesc: { flex: 4, paddingHorizontal: 2 },
+  colDate: { flex: 2, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
   modalContainer: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
   modalContent: { flex: 1, paddingHorizontal: Spacing.lg },
@@ -1383,7 +1387,7 @@ const styles = StyleSheet.create({
   clearButton: { flex: 1, alignItems: "center", justifyContent: "center", padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
   applyButton: { flex: 1 },
   cancelledEntry: { textDecorationLine: "line-through" as const },
-  reconcileBtn: { width: 24, alignItems: "center" as const, justifyContent: "center" as const },
+  reconcileBtn: { width: 24, alignItems: "center" as const, justifyContent: "flex-start" as const, paddingTop: 2 },
   reconcileCol: { width: 24, alignItems: "center" as const, justifyContent: "center" as const },
   reconcileOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: Spacing.xl },
   reconcileDialog: { width: "100%", maxWidth: 340, borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl, alignItems: "center" },
