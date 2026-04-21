@@ -618,11 +618,9 @@ export async function recalculateAllBalances(): Promise<void> {
         cashAcc.balances[currency] = (cashAcc.balances[currency] || 0) + t.amount;
       }
     } else if (t.type === "journal_entry") {
-      // journal_entry لا يُؤثر على حسابات العمولة — أرصدتها تأتي من حلقة العمولات فقط
-      const COMM_IDS = ["sys_commission_earned", "sys_commission_paid"];
+      // قيد مزدوج: يُعالج جميع الحسابات بما فيها حسابات العمولة (إدخال يدوي أو نظامي)
       if (t.journalLines && t.journalLines.length > 0) {
         for (const line of t.journalLines) {
-          if (COMM_IDS.includes(line.accountId)) continue;
           const acc = accounts.find(a => a.id === line.accountId);
           if (!acc) continue;
           if (!acc.balances) acc.balances = {};
@@ -630,19 +628,15 @@ export async function recalculateAllBalances(): Promise<void> {
         }
       } else {
         // قيد مزدوج بسيط: مدين من accountId، دائن لـ toAccountId
-        if (!COMM_IDS.includes(t.accountId || "")) {
-          const debitAcc = accounts.find(a => a.id === t.accountId);
-          if (debitAcc) {
-            if (!debitAcc.balances) debitAcc.balances = {};
-            debitAcc.balances[currency] = (debitAcc.balances[currency] || 0) - t.amount;
-          }
+        const debitAcc = t.accountId ? accounts.find(a => a.id === t.accountId) : null;
+        if (debitAcc) {
+          if (!debitAcc.balances) debitAcc.balances = {};
+          debitAcc.balances[currency] = (debitAcc.balances[currency] || 0) - t.amount;
         }
-        if (!COMM_IDS.includes(t.toAccountId || "")) {
-          const creditAcc = accounts.find(a => a.id === t.toAccountId);
-          if (creditAcc) {
-            if (!creditAcc.balances) creditAcc.balances = {};
-            creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
-          }
+        const creditAcc = t.toAccountId ? accounts.find(a => a.id === t.toAccountId) : null;
+        if (creditAcc) {
+          if (!creditAcc.balances) creditAcc.balances = {};
+          creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
         }
       }
     } else if (t.type === "accounting_entry" && t.journalLines) {
