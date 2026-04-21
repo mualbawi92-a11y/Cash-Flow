@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   editContent: { padding: Spacing.lg, paddingBottom: 80 },
   inputGroup: { marginBottom: Spacing.md },
   inputLabel: { marginBottom: 4 },
-  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, fontSize: 16 },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 0, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, fontSize: 16, color: "#1A1A1A" },
   currencyGrid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
   currencyChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: BorderRadius.md, borderWidth: 1 },
   typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },

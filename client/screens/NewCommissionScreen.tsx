@@ -407,6 +407,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     fontSize: 14,
     height: 40,
+    color: "#1A1A1A",
   },
   accountSelector: {
     flexDirection: "row",
