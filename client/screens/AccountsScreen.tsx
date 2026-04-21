@@ -270,27 +270,22 @@ export default function AccountsScreen() {
   };
 
   const loadData = useCallback(async () => {
-    // recalculateAllBalances مطلوب لشاشات الأرباح والخسائر وميزان المراجعة
     await recalculateAllBalances();
     const [accts, settings] = await Promise.all([getAccounts(), getSettings()]);
     setAccounts(accts);
     const currencies = settings.activeCurrencies || ["USD"];
     setActiveCurrencies(currencies);
-    if (!currencies.includes(selectedCurrency)) {
-      setSelectedCurrency(currencies[0] || "USD");
-    }
+    setSelectedCurrency(prev => currencies.includes(prev) ? prev : (currencies[0] || "USD"));
 
-    // الأرصدة المعروضة تُحسب من المعاملات مباشرة — نفس منطق كشف الحساب الداخلي
+    // الأرصدة من account.balances المحدّثة بـ recalculateAllBalances — مصدر موحد
     const allBalances: Record<string, Record<string, number>> = {};
-    await Promise.all(
-      accts.map(async (acc) => {
-        allBalances[acc.id] = await calculateAccountBalances(acc.id);
-      })
-    );
+    accts.forEach(acc => {
+      allBalances[acc.id] = acc.balances || {};
+    });
     setAccountBalances(allBalances);
 
     setLoading(false);
-  }, [selectedCurrency]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {

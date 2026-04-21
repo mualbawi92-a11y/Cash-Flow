@@ -594,17 +594,13 @@ export default function AccountDetailsScreen() {
     return balances;
   }, [allStatements, selectedCurrency]);
 
-  // Get the current balance for the selected currency
+  // Get the current balance for the selected currency — from recalculateAllBalances (same source as accounts list)
   const selectedCurrencyBalance = useMemo(() => {
-    if (filteredStatements.length > 0) {
-      return filteredStatements[0].balance; // First item is most recent due to reverse
-    }
-    // Fallback to calculated balances
-    if (calculatedBalances[selectedCurrency] !== undefined) {
-      return calculatedBalances[selectedCurrency];
-    }
+    const storedBal = account.balances?.[selectedCurrency];
+    if (storedBal !== undefined) return storedBal;
+    if (calculatedBalances[selectedCurrency] !== undefined) return calculatedBalances[selectedCurrency];
     return 0;
-  }, [filteredStatements, calculatedBalances, selectedCurrency]);
+  }, [account.balances, calculatedBalances, selectedCurrency]);
 
   const buildStatementHtml = async () => {
     const settings = await getSettings();
@@ -635,7 +631,7 @@ export default function AccountDetailsScreen() {
 
     const totalDebit = filteredStatements.reduce((sum, s) => sum + s.debit, 0);
     const totalCredit = filteredStatements.reduce((sum, s) => sum + s.credit, 0);
-    const finalBalance = filteredStatements.length > 0 ? filteredStatements[0].balance : 0;
+    const finalBalance = selectedCurrencyBalance;
     const finalBalanceColor = finalBalance < 0 ? '#dc2626' : finalBalance > 0 ? '#16a34a' : '#374151';
 
     return `
