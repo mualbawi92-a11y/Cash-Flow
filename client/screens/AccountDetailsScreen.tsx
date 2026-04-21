@@ -594,13 +594,12 @@ export default function AccountDetailsScreen() {
     return balances;
   }, [allStatements, selectedCurrency]);
 
-  // Get the current balance for the selected currency — from recalculateAllBalances (same source as accounts list)
+  // رصيد رأس الكشف يأتي من آخر رصيد جاري في الكشف — نفس مصدر القائمة
   const selectedCurrencyBalance = useMemo(() => {
-    const storedBal = account.balances?.[selectedCurrency];
-    if (storedBal !== undefined) return storedBal;
+    if (filteredStatements.length > 0) return filteredStatements[0].balance;
     if (calculatedBalances[selectedCurrency] !== undefined) return calculatedBalances[selectedCurrency];
     return 0;
-  }, [account.balances, calculatedBalances, selectedCurrency]);
+  }, [filteredStatements, calculatedBalances, selectedCurrency]);
 
   const buildStatementHtml = async () => {
     const settings = await getSettings();

@@ -130,7 +130,7 @@ export default function AccountsScreen() {
     
     const balances: Record<string, number> = {};
     
-    txns.filter(t => t.status !== "cancelled").forEach(t => {
+    txns.forEach(t => {
       if (t.type === "currency_exchange") {
         const isSell = t.notes?.includes("بيع");
         const isBuy = t.notes?.includes("شراء");
@@ -277,11 +277,13 @@ export default function AccountsScreen() {
     setActiveCurrencies(currencies);
     setSelectedCurrency(prev => currencies.includes(prev) ? prev : (currencies[0] || "USD"));
 
-    // الأرصدة من account.balances المحدّثة بـ recalculateAllBalances — مصدر موحد
+    // الأرصدة تُحسب من المعاملات مباشرة (تشمل الملغية) — نفس مصدر الكشف
     const allBalances: Record<string, Record<string, number>> = {};
-    accts.forEach(acc => {
-      allBalances[acc.id] = acc.balances || {};
-    });
+    await Promise.all(
+      accts.map(async (acc) => {
+        allBalances[acc.id] = await calculateAccountBalances(acc.id);
+      })
+    );
     setAccountBalances(allBalances);
 
     setLoading(false);
