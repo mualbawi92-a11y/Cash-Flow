@@ -408,14 +408,14 @@ export default function NewBankDepositScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           التاريخ
         </ThemedText>
         <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
       </View>
 
       <View style={styles.amountSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           المبلغ
         </ThemedText>
         <View style={[styles.amountInput, { backgroundColor: "#FFFFFF" }]}>
@@ -436,7 +436,7 @@ export default function NewBankDepositScreen() {
       {isCash ? (
         <>
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               اسم المرسل *
             </ThemedText>
             <TextInput
@@ -449,7 +449,7 @@ export default function NewBankDepositScreen() {
             />
           </View>
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               اسم المستفيد
             </ThemedText>
             <TextInput
@@ -465,7 +465,7 @@ export default function NewBankDepositScreen() {
       ) : (
         <>
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               من حساب (مدين) *
             </ThemedText>
             <Pressable
@@ -487,7 +487,7 @@ export default function NewBankDepositScreen() {
             </Pressable>
           </View>
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               اسم المستفيد
             </ThemedText>
             <TextInput
@@ -503,7 +503,7 @@ export default function NewBankDepositScreen() {
       )}
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           إلى بنك (دائن) *
         </ThemedText>
         <Pressable
@@ -526,7 +526,7 @@ export default function NewBankDepositScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           العمولة
         </ThemedText>
         <View style={styles.commissionTypeRow}>
@@ -559,7 +559,7 @@ export default function NewBankDepositScreen() {
 
       {commissionType !== "none" ? (
         <View style={styles.inputSection}>
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
             مبلغ العمولة
           </ThemedText>
           <TextInput
@@ -575,7 +575,7 @@ export default function NewBankDepositScreen() {
       ) : null}
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           ملاحظات (اختياري)
         </ThemedText>
         <TextInput
@@ -605,7 +605,7 @@ export default function NewBankDepositScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   headerCard: { flexDirection: "row", alignItems: "center", gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
   modeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
   modeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md, borderRadius: BorderRadius.lg },

@@ -170,7 +170,7 @@ export default function NewAccountScreen() {
       }}
     >
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           اسم الحساب
         </ThemedText>
         <TextInput
@@ -189,7 +189,7 @@ export default function NewAccountScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           نوع الحساب
         </ThemedText>
         <View style={styles.typeGrid}>
@@ -237,7 +237,7 @@ export default function NewAccountScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           العملات التي يتعامل بها الحساب
         </ThemedText>
         <View style={styles.currencyGrid}>
@@ -278,7 +278,7 @@ export default function NewAccountScreen() {
       />
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           الرصيد الافتتاحي
         </ThemedText>
         <TextInput
@@ -301,7 +301,7 @@ export default function NewAccountScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           العنوان (اختياري)
         </ThemedText>
         <TextInput
@@ -320,7 +320,7 @@ export default function NewAccountScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           رقم الهاتف (اختياري)
         </ThemedText>
         <View style={styles.phoneRow}>
@@ -423,6 +423,7 @@ export default function NewAccountScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: "#FFFFFF",
   },
   inputSection: {
     marginBottom: Spacing.lg,

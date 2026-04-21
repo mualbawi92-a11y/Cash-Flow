@@ -235,7 +235,7 @@ export default function NewAccountingEntryScreen() {
         </View>
 
         <View style={styles.inputSection}>
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
             التاريخ
           </ThemedText>
           <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
@@ -243,7 +243,7 @@ export default function NewAccountingEntryScreen() {
 
         <View style={styles.headerRow}>
           <View style={styles.headerField}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>رقم القيد</ThemedText>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>رقم القيد</ThemedText>
             <View style={[styles.smallInput, { backgroundColor: "#FFFFFF" }]}>
               <TextInput
                 style={[styles.inputText, { color: "#1A1A1A", textAlign: "center" }]}
@@ -260,7 +260,7 @@ export default function NewAccountingEntryScreen() {
         </View>
 
         <View style={styles.inputSection}>
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>البيان</ThemedText>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>البيان</ThemedText>
           <TextInput
             style={[styles.textInput, { backgroundColor: "#FFFFFF" }]}
             placeholder="وصف القيد المحاسبي..."
@@ -430,7 +430,7 @@ export default function NewAccountingEntryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   headerCard: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
   headerRow: { flexDirection: "row", gap: Spacing.md, marginBottom: Spacing.sm },
   headerField: {},

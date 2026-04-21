@@ -385,14 +385,14 @@ export default function NewJournalEntryScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           التاريخ
         </ThemedText>
         <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
       </View>
 
       <View style={styles.amountSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           المبلغ
         </ThemedText>
         <View style={[styles.amountInput, { backgroundColor: "#FFFFFF" }]}>
@@ -411,7 +411,7 @@ export default function NewJournalEntryScreen() {
       <CurrencyPicker value={currency} onChange={setCurrency} label="العملة" />
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           من حساب (مدين)
         </ThemedText>
         <Pressable
@@ -434,7 +434,7 @@ export default function NewJournalEntryScreen() {
       </View>
 
       <View style={styles.commissionSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           عمولة الحساب المدين
         </ThemedText>
         <View style={styles.commissionTypeRow}>
@@ -485,7 +485,7 @@ export default function NewJournalEntryScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           إلى حساب (دائن)
         </ThemedText>
         <Pressable
@@ -508,7 +508,7 @@ export default function NewJournalEntryScreen() {
       </View>
 
       <View style={styles.commissionSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           عمولة الحساب الدائن
         </ThemedText>
         <View style={styles.commissionTypeRow}>
@@ -555,7 +555,7 @@ export default function NewJournalEntryScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           ملاحظات (اختياري)
         </ThemedText>
         <TextInput
@@ -584,7 +584,7 @@ export default function NewJournalEntryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   headerCard: { flexDirection: "row", alignItems: "center", gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
   amountSection: { marginBottom: Spacing.xs },
   label: { marginBottom: 2 },

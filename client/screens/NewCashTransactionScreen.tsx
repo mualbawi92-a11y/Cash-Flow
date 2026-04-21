@@ -160,14 +160,14 @@ export default function NewCashTransactionScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           التاريخ
         </ThemedText>
         <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
       </View>
 
       <View style={styles.amountSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           المبلغ
         </ThemedText>
         <View
@@ -197,7 +197,7 @@ export default function NewCashTransactionScreen() {
       />
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           حساب الزبون
         </ThemedText>
         <Pressable
@@ -226,7 +226,7 @@ export default function NewCashTransactionScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           ملاحظات (اختياري)
         </ThemedText>
         <TextInput
@@ -345,6 +345,7 @@ export default function NewCashTransactionScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: "#FFFFFF",
   },
   typeSelector: {
     flexDirection: "row",

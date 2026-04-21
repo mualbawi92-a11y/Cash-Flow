@@ -487,14 +487,14 @@ export default function NewTransferScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           التاريخ
         </ThemedText>
         <DatePickerField value={transactionDate} onChange={setTransactionDate} label="التاريخ" />
       </View>
 
       <View style={styles.amountSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           المبلغ
         </ThemedText>
         <View style={[styles.amountInput, { backgroundColor: "#FFFFFF" }]}>
@@ -515,7 +515,7 @@ export default function NewTransferScreen() {
       {isCash ? (
         <>
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               اسم المرسل *
             </ThemedText>
             <TextInput
@@ -529,7 +529,7 @@ export default function NewTransferScreen() {
           </View>
 
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               اسم المستفيد *
             </ThemedText>
             <TextInput
@@ -543,7 +543,7 @@ export default function NewTransferScreen() {
           </View>
 
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               مدينة الاستلام *
             </ThemedText>
             {cities.length > 0 ? (
@@ -574,7 +574,7 @@ export default function NewTransferScreen() {
           </View>
 
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               الحساب الدائن *
             </ThemedText>
             <Pressable
@@ -599,7 +599,7 @@ export default function NewTransferScreen() {
       ) : (
         <>
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               الحساب المدين (المرسل) *
             </ThemedText>
             <Pressable
@@ -622,7 +622,7 @@ export default function NewTransferScreen() {
           </View>
 
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               اسم المستفيد *
             </ThemedText>
             <TextInput
@@ -636,7 +636,7 @@ export default function NewTransferScreen() {
           </View>
 
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               الحساب الدائن (مسؤول التسليم) *
             </ThemedText>
             <Pressable
@@ -659,7 +659,7 @@ export default function NewTransferScreen() {
           </View>
 
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
               مدينة الاستلام *
             </ThemedText>
             {cities.length > 0 ? (
@@ -692,7 +692,7 @@ export default function NewTransferScreen() {
       )}
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           العمولة
         </ThemedText>
         <View style={styles.commissionTypeRow}>
@@ -725,7 +725,7 @@ export default function NewTransferScreen() {
 
       {commissionType !== "none" ? (
         <View style={styles.inputSection}>
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
             مبلغ العمولة
           </ThemedText>
           <TextInput
@@ -741,7 +741,7 @@ export default function NewTransferScreen() {
       ) : null}
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           ملاحظات (اختياري)
         </ThemedText>
         <TextInput
@@ -803,7 +803,7 @@ export default function NewTransferScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   typeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
   typeButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
   modeSelector: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },

@@ -140,7 +140,7 @@ export default function NewCommissionScreen() {
       </View>
 
       <View style={styles.amountSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           المبلغ
         </ThemedText>
         <View
@@ -171,7 +171,7 @@ export default function NewCommissionScreen() {
       />
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           الوصف
         </ThemedText>
         <TextInput
@@ -192,7 +192,7 @@ export default function NewCommissionScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           الحساب (اختياري)
         </ThemedText>
         <Pressable
@@ -222,7 +222,7 @@ export default function NewCommissionScreen() {
       </View>
 
       <View style={styles.inputSection}>
-        <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
           الحالة
         </ThemedText>
         <View style={styles.statusRow}>
@@ -364,6 +364,7 @@ export default function NewCommissionScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: "#FFFFFF",
   },
   typeSelector: {
     flexDirection: "row",

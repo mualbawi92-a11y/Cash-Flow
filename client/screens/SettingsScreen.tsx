@@ -512,7 +512,7 @@ export default function SettingsScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+              <ThemedText type="small" style={[styles.inputLabel, { color: "#3D5A55" }]}>
                 اسم الشركة
               </ThemedText>
               <TextInput
@@ -530,7 +530,7 @@ export default function SettingsScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+              <ThemedText type="small" style={[styles.inputLabel, { color: "#3D5A55" }]}>
                 عنوان الشركة
               </ThemedText>
               <TextInput
@@ -548,7 +548,7 @@ export default function SettingsScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>
+              <ThemedText type="small" style={[styles.inputLabel, { color: "#3D5A55" }]}>
                 رقم هاتف الشركة
               </ThemedText>
               <TextInput
@@ -894,7 +894,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   sectionTitle: { marginBottom: Spacing.lg },
   subscriptionCard: {
     padding: Spacing.lg,
