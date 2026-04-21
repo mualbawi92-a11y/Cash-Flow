@@ -1109,11 +1109,11 @@ export default function AccountDetailsScreen() {
             backgroundColor: isReconciled
               ? "#C8E6C9"
               : item.commission
-              ? "rgba(16,185,129,0.06)"
+              ? "#F0FDF4"
               : pressed
-                ? theme.backgroundSecondary
-                : theme.backgroundDefault,
-            borderBottomColor: isReconciled ? "#81C784" : theme.border,
+              ? "#F3F4F6"
+              : "#FFFFFF",
+            borderBottomColor: isReconciled ? "#81C784" : "#E5E7EB",
             opacity: item.isCancelled ? 0.5 : 1,
           },
         ]}
@@ -1130,27 +1130,27 @@ export default function AccountDetailsScreen() {
           />
         </Pressable>
         <ThemedText 
-          style={[styles.colAmount, styles.cellText, { color: item.debit > 0 ? theme.error : theme.textSecondary }, item.isCancelled ? styles.cancelledEntry : null]}
+          style={[styles.colAmount, styles.cellText, { color: item.debit > 0 ? "#B91C1C" : "#9CA3AF" }, item.isCancelled ? styles.cancelledEntry : null]}
           numberOfLines={1}
         >
           {item.debit > 0 ? item.debit.toLocaleString("en-US") : "-"}
         </ThemedText>
         <ThemedText 
-          style={[styles.colAmount, styles.cellText, { color: item.credit > 0 ? theme.success : theme.textSecondary }, item.isCancelled ? styles.cancelledEntry : null]}
+          style={[styles.colAmount, styles.cellText, { color: item.credit > 0 ? "#15803D" : "#9CA3AF" }, item.isCancelled ? styles.cancelledEntry : null]}
           numberOfLines={1}
         >
           {item.credit > 0 ? item.credit.toLocaleString("en-US") : "-"}
         </ThemedText>
         <ThemedText 
-          style={[styles.colAmount, styles.cellText, { color: item.balance >= 0 ? theme.success : theme.error, fontWeight: "600" }]}
+          style={[styles.colAmount, styles.cellText, { color: item.balance >= 0 ? "#15803D" : "#B91C1C", fontWeight: "600" }]}
           numberOfLines={1}
         >
           {Math.abs(item.balance).toLocaleString("en-US")}
         </ThemedText>
-        <ThemedText style={[styles.colDesc, styles.cellText, item.isCancelled ? styles.cancelledEntry : null]} numberOfLines={2}>
+        <ThemedText style={[styles.colDesc, styles.cellText, { color: "#1F2937" }, item.isCancelled ? styles.cancelledEntry : null]} numberOfLines={2}>
           {item.description}
         </ThemedText>
-        <ThemedText style={[styles.colDate, styles.cellText, { color: theme.textSecondary }]} numberOfLines={1}>
+        <ThemedText style={[styles.colDate, styles.cellText, { color: "#6B7280" }]} numberOfLines={1}>
           {item.date}
         </ThemedText>
       </Pressable>
@@ -1160,12 +1160,13 @@ export default function AccountDetailsScreen() {
   return (
     <GradientBackground>
       <FlatList
-        style={styles.list}
+        style={[styles.list, { backgroundColor: "#FFFFFF" }]}
         contentContainerStyle={{
           paddingTop: Spacing.md,
           paddingBottom: insets.bottom + Spacing.xl,
           paddingHorizontal: Spacing.sm,
           flexGrow: 1,
+          backgroundColor: "#FFFFFF",
         }}
         scrollIndicatorInsets={{ bottom: insets.bottom }}
         data={filteredStatements}
@@ -1368,7 +1369,7 @@ const styles = StyleSheet.create({
   headerText: { color: "#FFFFFF", fontWeight: "600", textAlign: "center", fontSize: 10 },
   cellText: { fontSize: 11 },
   tableRow: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: 2, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "flex-start" },
-  commissionRow: { backgroundColor: "rgba(16,185,129,0.06)" },
+  commissionRow: { backgroundColor: "#F0FDF4" },
   colAmount: { flex: 2, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
   colDesc: { flex: 4, paddingHorizontal: 2 },
   colDate: { flex: 2, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
