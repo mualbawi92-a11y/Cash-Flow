@@ -656,32 +656,58 @@ export async function recalculateAllBalances(): Promise<void> {
       }
     } else {
       // أنواع أخرى: نمط عام مدين/دائن
-      if (t.accountId) {
-        const debitAcc = accounts.find(a => a.id === t.accountId);
-        if (debitAcc) {
-          if (!debitAcc.balances) debitAcc.balances = {};
-          debitAcc.balances[currency] = (debitAcc.balances[currency] || 0) - t.amount;
-        }
+      const debitAcc = t.accountId ? accounts.find(a => a.id === t.accountId) : null;
+      const creditAcc = t.toAccountId ? accounts.find(a => a.id === t.toAccountId) : null;
+
+      if (debitAcc) {
+        if (!debitAcc.balances) debitAcc.balances = {};
+        debitAcc.balances[currency] = (debitAcc.balances[currency] || 0) - t.amount;
       }
-      if (t.toAccountId) {
-        const creditAcc = accounts.find(a => a.id === t.toAccountId);
-        if (creditAcc) {
-          if (!creditAcc.balances) creditAcc.balances = {};
-          creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
+      if (creditAcc) {
+        if (!creditAcc.balances) creditAcc.balances = {};
+        creditAcc.balances[currency] = (creditAcc.balances[currency] || 0) + t.amount;
+      }
+
+      // إذا غاب أحد الطرفين: استخدم الصندوق كطرف بديل للحفاظ على توازن الميزان
+      if (debitAcc && !creditAcc && t.toAccountId) {
+        const cashBox = accounts.find(a => a.id === "sys_cash_box");
+        if (cashBox) {
+          if (!cashBox.balances) cashBox.balances = {};
+          cashBox.balances[currency] = (cashBox.balances[currency] || 0) + t.amount;
+        }
+      } else if (!debitAcc && creditAcc && t.accountId) {
+        const cashBox = accounts.find(a => a.id === "sys_cash_box");
+        if (cashBox) {
+          if (!cashBox.balances) cashBox.balances = {};
+          cashBox.balances[currency] = (cashBox.balances[currency] || 0) - t.amount;
         }
       }
     }
   }
+
+  // دالة مساعدة: ابحث عن الحساب بـ id مع fallback بـ systemType
+  const findCommissionAccount = (storedId: string | undefined, isEarned: boolean) => {
+    if (storedId) {
+      const byId = accounts.find(a => a.id === storedId);
+      if (byId) return byId;
+    }
+    // fallback: ابحث بالـ systemType أو الـ id الافتراضي
+    const sysId = isEarned ? "sys_commission_earned" : "sys_commission_paid";
+    const sysType = isEarned ? "commission_earned" : "commission_paid";
+    return accounts.find(a => a.id === sysId || (a as any).systemType === sysType) || null;
+  };
 
   // Process commissions
   for (const c of commissions) {
     if (c.status !== "completed") continue;
     const currency = c.currency || "USD";
 
-    if (c.type === "earned") {
-      // عمولة محصلة: العميل/الصندوق يدفع لنا → مدين (عليه)
-      const clientAcc = accounts.find(a => a.id === c.accountId);
-      const commAcc = accounts.find(a => a.id === c.commissionAccountId);
+    const isEarned = c.type === "earned";
+    const clientAcc = accounts.find(a => a.id === c.accountId);
+    const commAcc = findCommissionAccount(c.commissionAccountId, isEarned);
+
+    if (isEarned) {
+      // عمولة محصلة: العميل مدين (عليه)، حساب العمولة دائن (له)
       if (clientAcc) {
         if (!clientAcc.balances) clientAcc.balances = {};
         clientAcc.balances[currency] = (clientAcc.balances[currency] || 0) - c.amount;
@@ -691,9 +717,7 @@ export async function recalculateAllBalances(): Promise<void> {
         commAcc.balances[currency] = (commAcc.balances[currency] || 0) + c.amount;
       }
     } else if (c.type === "paid") {
-      // عمولة مدفوعة: ندفع للعميل → العميل دائن (له)، حساب العمولات مدين (عليه)
-      const clientAcc = accounts.find(a => a.id === c.accountId);
-      const commAcc = accounts.find(a => a.id === c.commissionAccountId);
+      // عمولة مدفوعة: العميل دائن (له)، حساب العمولة مدين (عليه)
       if (clientAcc) {
         if (!clientAcc.balances) clientAcc.balances = {};
         clientAcc.balances[currency] = (clientAcc.balances[currency] || 0) + c.amount;
