@@ -336,9 +336,23 @@ function buildStatementEntries(account: Account, transactions: Transaction[], co
   const embeddedIds = new Set(
     transactions.filter(t => (t.type === "accounting_entry" || t.type === "journal_entry") && t.journalLines?.length).map(t => t.id)
   );
+  // خريطة تواريخ المعاملات لربط العمولة بتاريخ قيدها الأصل
+  const txnDateMap = new Map(transactions.map(t => [t.id, new Date(t.createdAt)]));
   commissions.filter(c => c.status === "completed" && !embeddedIds.has(c.transactionId || ""))
-    .forEach(c => allItems.push({ date: new Date(c.createdAt), isComm: true, comm: c }));
-  allItems.sort((a, b) => a.date.getTime() - b.date.getTime());
+    .forEach(c => {
+      const commDate = (c.transactionId && txnDateMap.has(c.transactionId))
+        ? txnDateMap.get(c.transactionId)!
+        : new Date(c.createdAt);
+      allItems.push({ date: commDate, isComm: true, comm: c });
+    });
+  allItems.sort((a, b) => {
+    const diff = a.date.getTime() - b.date.getTime();
+    if (diff !== 0) return diff;
+    // نفس التاريخ: المعاملة قبل العمولة (الكشف من الأقدم للأحدث)
+    if (!a.isComm && b.isComm) return -1;
+    if (a.isComm && !b.isComm) return 1;
+    return 0;
+  });
 
   let runningBalance = 0;
   const results: StatementEntry[] = [];

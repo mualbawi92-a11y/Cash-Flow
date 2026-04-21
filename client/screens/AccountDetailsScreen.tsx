@@ -143,7 +143,17 @@ export default function AccountDetailsScreen() {
       allEntries.push({ type: 'commission', data: c, date: commDate });
     });
     
-    allEntries.sort((a, b) => a.date.getTime() - b.date.getTime());
+    allEntries.sort((a, b) => {
+      const timeDiff = a.date.getTime() - b.date.getTime();
+      if (timeDiff !== 0) return timeDiff;
+      // نفس التاريخ: العمولة قبل المعاملة (ترتيب عكسي) → بعد الـ reverse تظهر المعاملة فوق والعمولة تحتها مباشرة
+      if (a.type === 'commission' && b.type === 'transaction') return -1;
+      if (a.type === 'transaction' && b.type === 'commission') return 1;
+      // عمولات متعددة: نرتبها بـ transactionId لتبقى مع قيودها
+      const aId = a.type === 'commission' ? (a.data as Commission).transactionId || '' : (a.data as Transaction).id;
+      const bId = b.type === 'commission' ? (b.data as Commission).transactionId || '' : (b.data as Transaction).id;
+      return aId.localeCompare(bId);
+    });
 
     let runningBalance = 0;
     const entries: StatementEntry[] = allEntries.flatMap((entry) => {
