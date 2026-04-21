@@ -133,11 +133,24 @@ export default function AccountDetailsScreen() {
     const embeddedCommissionTxnIds = new Set(
       txns.filter(t => (t.type === "accounting_entry" || t.type === "journal_entry") && t.journalLines && t.journalLines.length > 0).map(t => t.id)
     );
+    // خريطة المعاملات: للحصول على تاريخ ورقم مرجع المعاملة الأم
+    const txnMap = new Map(txns.map(t => [t.id, t]));
     comms.filter((c) => c.status === "completed" && !embeddedCommissionTxnIds.has(c.transactionId || "")).forEach((c) => {
-      allEntries.push({ type: 'commission', data: c, date: new Date(c.createdAt) });
+      const parentTxn = c.transactionId ? txnMap.get(c.transactionId) : undefined;
+      // العمولة تأخذ نفس تاريخ المعاملة الأم لتظهر مجاورة لها في الكشف
+      const commDate = parentTxn ? new Date(parentTxn.createdAt) : new Date(c.createdAt);
+      allEntries.push({ type: 'commission', data: c, date: commDate });
     });
 
-    allEntries.sort((a, b) => a.date.getTime() - b.date.getTime());
+    // ترتيب: الأقدم أولاً — عند تساوي التاريخ المعاملة تأتي قبل العمولة
+    // (بعد الـ reverse: العمولة تظهر فوق المعاملة في الكشف)
+    allEntries.sort((a, b) => {
+      const diff = a.date.getTime() - b.date.getTime();
+      if (diff !== 0) return diff;
+      if (a.type === 'transaction' && b.type === 'commission') return -1;
+      if (a.type === 'commission' && b.type === 'transaction') return 1;
+      return 0;
+    });
 
     let runningBalance = 0;
     const entries: StatementEntry[] = allEntries.flatMap((entry) => {
@@ -462,14 +475,22 @@ export default function AccountDetailsScreen() {
         let debit = 0;
         let credit = 0;
         let description = "";
+
+        // رقم القيد المرجعي من المعاملة الأم
+        const parentTxnRef = c.transactionId ? txnMap.get(c.transactionId) : undefined;
+        const refSuffix = parentTxnRef?.entryNumber
+          ? ` #${parentTxnRef.entryNumber}`
+          : parentTxnRef
+          ? ` - ${getTransactionTypeName(parentTxnRef.type)}`
+          : "";
         
         if (c.accountId === initialAccount.id) {
           if (c.type === "earned") {
             debit = c.amount;
-            description = `عمولة محصلة - ${c.description}`;
+            description = `عمولة محصلة${refSuffix}`;
           } else {
             credit = c.amount;
-            description = `عمولة مدفوعة - ${c.description}`;
+            description = `عمولة مدفوعة${refSuffix}`;
           }
         } else if (c.commissionAccountId === initialAccount.id) {
           if (c.type === "earned") {
@@ -479,13 +500,14 @@ export default function AccountDetailsScreen() {
           }
           description = c.type === "earned" ? "عمولة محققة" : "عمولة مدفوعة";
           if (c.accountName) description += ` - ${c.accountName}`;
+          if (refSuffix) description += refSuffix;
         }
 
         runningBalance = runningBalance - debit + credit;
 
         return [{
           id: c.id,
-          date: new Date(c.createdAt).toLocaleDateString("en-GB", {
+          date: entry.date.toLocaleDateString("en-GB", {
             year: "numeric",
             month: "2-digit",
             day: "2-digit",

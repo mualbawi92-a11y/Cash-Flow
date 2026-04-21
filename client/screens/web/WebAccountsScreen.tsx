@@ -336,9 +336,22 @@ function buildStatementEntries(account: Account, transactions: Transaction[], co
   const embeddedIds = new Set(
     transactions.filter(t => (t.type === "accounting_entry" || t.type === "journal_entry") && t.journalLines?.length).map(t => t.id)
   );
+  // خريطة المعاملات لربط العمولة بتاريخ ووصف المعاملة الأم
+  const txnMap = new Map(transactions.map(t => [t.id, t]));
   commissions.filter(c => c.status === "completed" && !embeddedIds.has(c.transactionId || ""))
-    .forEach(c => allItems.push({ date: new Date(c.createdAt), isComm: true, comm: c }));
-  allItems.sort((a, b) => a.date.getTime() - b.date.getTime());
+    .forEach(c => {
+      const parentTxn = c.transactionId ? txnMap.get(c.transactionId) : undefined;
+      const commDate = parentTxn ? new Date(parentTxn.createdAt) : new Date(c.createdAt);
+      allItems.push({ date: commDate, isComm: true, comm: c });
+    });
+  // نفس التاريخ: المعاملة أولاً → بعد عرض الجدول (من الأقدم للأحدث) العمولة تأتي بعدها مباشرة
+  allItems.sort((a, b) => {
+    const diff = a.date.getTime() - b.date.getTime();
+    if (diff !== 0) return diff;
+    if (!a.isComm && b.isComm) return -1;
+    if (a.isComm && !b.isComm) return 1;
+    return 0;
+  });
 
   let runningBalance = 0;
   const results: StatementEntry[] = [];
@@ -348,12 +361,19 @@ function buildStatementEntries(account: Account, transactions: Transaction[], co
       const c = item.comm;
       let debit = 0; let credit = 0;
       let desc = "";
+      // رقم/نوع المعاملة الأم لربط العمولة بقيدها
+      const parentTxn = c.transactionId ? txnMap.get(c.transactionId) : undefined;
+      const refSuffix = parentTxn?.entryNumber
+        ? ` #${parentTxn.entryNumber}`
+        : parentTxn
+        ? ` - ${TX_TYPE_LABELS[parentTxn.type] || parentTxn.type}`
+        : "";
       if (c.accountId === account.id) {
-        if (c.type === "earned") { debit = c.amount; desc = `عمولة محصلة - ${c.description || ""}`; }
-        else { credit = c.amount; desc = `عمولة مدفوعة - ${c.description || ""}`; }
+        if (c.type === "earned") { debit = c.amount; desc = `عمولة محصلة${refSuffix}`; }
+        else { credit = c.amount; desc = `عمولة مدفوعة${refSuffix}`; }
       } else if (c.commissionAccountId === account.id) {
         if (c.type === "earned") { credit = c.amount; } else { debit = c.amount; }
-        desc = (c.type === "earned" ? "عمولة محققة" : "عمولة مدفوعة") + (c.accountName ? ` - ${c.accountName}` : "");
+        desc = (c.type === "earned" ? "عمولة محققة" : "عمولة مدفوعة") + (c.accountName ? ` - ${c.accountName}` : "") + refSuffix;
       }
       runningBalance = runningBalance - debit + credit;
       results.push({ id: c.id, date: item.date.toLocaleDateString("en-GB"), dateObj: item.date, txType: "commission", typeBadge: "عمولة", description: desc, debit, credit, balance: runningBalance, currency: c.currency || account.currency || "USD" });
