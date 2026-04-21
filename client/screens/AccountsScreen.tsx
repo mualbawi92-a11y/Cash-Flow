@@ -251,7 +251,11 @@ export default function AccountsScreen() {
       }
     });
     
-    comms.filter(c => c.status === "completed").forEach(c => {
+    // استثناء العمولات المدمجة في قيود محاسبية/مزدوجة — نفس منطق كشف الحساب
+    const embeddedTxnIds = new Set(
+      txns.filter(t => (t.type === "accounting_entry" || t.type === "journal_entry") && t.journalLines && t.journalLines.length > 0).map(t => t.id)
+    );
+    comms.filter(c => c.status === "completed" && !embeddedTxnIds.has(c.transactionId || "")).forEach(c => {
       const currency = c.currency || "USD";
       if (!balances[currency]) balances[currency] = 0;
       
