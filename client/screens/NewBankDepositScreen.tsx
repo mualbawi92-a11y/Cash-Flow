@@ -163,7 +163,8 @@ export default function NewBankDepositScreen() {
             currency,
             description,
             sysCashBox?.id || "sys_cash_box",
-            sysCashBox?.name || "الصندوق"
+            sysCashBox?.name || "الصندوق",
+            transactionDate.toISOString()
           );
         }
       } else {
@@ -196,7 +197,8 @@ export default function NewBankDepositScreen() {
             currency,
             description,
             fromAccount!.id,
-            fromAccount!.name
+            fromAccount!.name,
+            transactionDate.toISOString()
           );
         }
       }
@@ -242,7 +244,8 @@ export default function NewBankDepositScreen() {
             currency,
             description,
             sysCashBox?.id || "sys_cash_box",
-            sysCashBox?.name || "الصندوق"
+            sysCashBox?.name || "الصندوق",
+            transactionDate.toISOString()
           );
         }
       } else {
@@ -279,7 +282,8 @@ export default function NewBankDepositScreen() {
             currency,
             description,
             fromAccount!.id,
-            fromAccount!.name
+            fromAccount!.name,
+            transactionDate.toISOString()
           );
         }
       }

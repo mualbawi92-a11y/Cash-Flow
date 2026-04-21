@@ -22,11 +22,11 @@ const TYPE_LABELS: Record<string, string> = {
 };
 
 export default function WebTrialBalanceScreen({ onNavigate }: Props) {
+  const [allAccounts, setAllAccounts] = useState<Account[]>([]);
   const [rows, setRows] = useState<TrialRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [currencies, setCurrencies] = useState<string[]>(["IQD"]);
   const [selectedCurrency, setSelectedCurrency] = useState("IQD");
-  const [printing, setPrinting] = useState(false);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -34,28 +34,34 @@ export default function WebTrialBalanceScreen({ onNavigate }: Props) {
     const [accounts, settings] = await Promise.all([getAccounts(), getSettings()]);
     const activeCurrencies = settings.activeCurrencies || ["IQD"];
     setCurrencies(activeCurrencies);
-    if (!activeCurrencies.includes(selectedCurrency)) {
-      setSelectedCurrency(activeCurrencies[0] || "IQD");
-    }
-    buildRows(accounts, selectedCurrency);
+    setAllAccounts(accounts);
+    setSelectedCurrency(prev =>
+      activeCurrencies.includes(prev) ? prev : (activeCurrencies[0] || "IQD")
+    );
     setLoading(false);
-  }, [selectedCurrency]);
-
-  const buildRows = (accounts: Account[], currency: string) => {
-    const result: TrialRow[] = accounts.map((a) => {
-      const bal = a.balances?.[currency] ?? (a.currency === currency ? a.balance ?? 0 : 0);
-      return {
-        id: a.id,
-        name: a.name,
-        type: a.type,
-        debit: bal < 0 ? Math.abs(bal) : 0,
-        credit: bal > 0 ? bal : 0,
-      };
-    });
-    setRows(result);
-  };
+  }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
+
+  useEffect(() => {
+    if (allAccounts.length === 0) return;
+    const result: TrialRow[] = allAccounts
+      .filter(a => {
+        const bal = a.balances?.[selectedCurrency] ?? (a.currency === selectedCurrency ? a.balance ?? 0 : 0);
+        return bal !== 0;
+      })
+      .map((a) => {
+        const bal = a.balances?.[selectedCurrency] ?? (a.currency === selectedCurrency ? a.balance ?? 0 : 0);
+        return {
+          id: a.id,
+          name: a.name,
+          type: a.type,
+          debit: bal < 0 ? Math.abs(bal) : 0,
+          credit: bal > 0 ? bal : 0,
+        };
+      });
+    setRows(result);
+  }, [allAccounts, selectedCurrency]);
 
   const totalDebit = useMemo(() => rows.reduce((s, r) => s + r.debit, 0), [rows]);
   const totalCredit = useMemo(() => rows.reduce((s, r) => s + r.credit, 0), [rows]);

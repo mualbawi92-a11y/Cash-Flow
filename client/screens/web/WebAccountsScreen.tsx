@@ -4,7 +4,7 @@ import { Feather } from "@expo/vector-icons";
 import { GlassCard } from "../../components/web/GlassCard";
 import { WebColors, WebSpacing, WebTypography } from "../../constants/webTheme";
 import { WebFormModal, FormRow, SaveButton, CurrencySelect } from "../../components/web/WebFormModal";
-import { getAccounts, getSettings, AppSettings, getTransactionsForAccount, getCommissionsForAccount, saveAccount, updateAccount, generateId } from "../../lib/storage";
+import { getAccounts, getSettings, AppSettings, getTransactionsForAccount, getCommissionsForAccount, saveAccount, updateAccount, generateId, recalculateAllBalances } from "../../lib/storage";
 import { Account, Transaction, Commission, getCurrencySymbol } from "../../types/transaction";
 
 type Props = { onNavigate?: (screen: string) => void };
@@ -41,6 +41,7 @@ export default function WebAccountsScreen({ onNavigate }: Props) {
   const [formIsEssential, setFormIsEssential] = useState(false);
 
   const loadData = useCallback(async () => {
+    await recalculateAllBalances();
     const [accts, sett] = await Promise.all([getAccounts(), getSettings()]);
     setAccounts(accts);
     setSettings(sett);

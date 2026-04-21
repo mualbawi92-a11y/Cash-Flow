@@ -335,7 +335,8 @@ export async function createCommissionFromTransaction(
   currency: string,
   description: string,
   clientAccountId?: string,
-  clientAccountName?: string
+  clientAccountName?: string,
+  transactionCreatedAt?: string
 ): Promise<void> {
   const systemType = commissionType === "earned" ? "commission_earned" : "commission_paid";
   const commissionAccount = await getSystemAccount(systemType);
@@ -351,7 +352,7 @@ export async function createCommissionFromTransaction(
     commissionAccountId: commissionAccount?.id,
     transactionId,
     status: "completed",
-    createdAt: new Date().toISOString(),
+    createdAt: transactionCreatedAt || new Date().toISOString(),
   };
 
   await saveCommission(commission);

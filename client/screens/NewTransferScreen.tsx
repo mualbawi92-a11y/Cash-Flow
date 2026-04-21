@@ -193,7 +193,8 @@ export default function NewTransferScreen() {
             currency,
             description,
             creditAccount!.id,
-            creditAccount!.name
+            creditAccount!.name,
+            transactionDate.toISOString()
           );
         }
       } else {
@@ -230,7 +231,8 @@ export default function NewTransferScreen() {
             currency,
             description,
             debitAccount!.id,
-            debitAccount!.name
+            debitAccount!.name,
+            transactionDate.toISOString()
           );
         }
       }
@@ -282,7 +284,8 @@ export default function NewTransferScreen() {
             currency,
             description,
             creditAccount!.id,
-            creditAccount!.name
+            creditAccount!.name,
+            transactionDate.toISOString()
           );
         }
       } else {
@@ -321,7 +324,8 @@ export default function NewTransferScreen() {
             currency,
             description,
             debitAccount!.id,
-            debitAccount!.name
+            debitAccount!.name,
+            transactionDate.toISOString()
           );
         }
       }
