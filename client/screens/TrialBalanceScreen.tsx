@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect } from "react";
 import { View, StyleSheet, FlatList, RefreshControl, Pressable, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
@@ -26,6 +26,7 @@ export default function TrialBalanceScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
 
+  const [allAccounts, setAllAccounts] = useState<Account[]>([]);
   const [rows, setRows] = useState<TrialBalanceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -37,44 +38,34 @@ export default function TrialBalanceScreen() {
     const [accounts, settings] = await Promise.all([getAccounts(), getSettings()]);
     const currencies = settings.activeCurrencies || ["IQD"];
     setActiveCurrencies(currencies);
-    if (!currencies.includes(selectedCurrency)) {
-      setSelectedCurrency(currencies[0] || "IQD");
-    }
-
-    const allRows: TrialBalanceRow[] = [];
-
-    for (const account of accounts) {
-      const bal = account.balances?.[selectedCurrency] ?? (account.currency === selectedCurrency ? account.balance : 0);
-
-      allRows.push({
-        accountId: account.id,
-        accountName: account.name,
-        accountType: account.type,
-        debitBalance: bal < 0 ? Math.abs(bal) : 0,
-        creditBalance: bal > 0 ? bal : 0,
-      });
-    }
-
-    setRows(allRows);
+    setAllAccounts(accounts);
+    setSelectedCurrency(prev =>
+      currencies.includes(prev) ? prev : (currencies[0] || "IQD")
+    );
     setLoading(false);
     setRefreshing(false);
-  }, [selectedCurrency]);
+  }, []);
 
   useFocusEffect(useCallback(() => {
     loadData();
   }, [loadData]));
 
-  const filteredRows = useMemo(() => {
-    return rows.map(r => {
-      return r;
-    }).filter(r => {
-      return true;
+  useEffect(() => {
+    if (allAccounts.length === 0) return;
+    const built: TrialBalanceRow[] = allAccounts.map((account) => {
+      const bal = account.balances?.[selectedCurrency] ?? (account.currency === selectedCurrency ? account.balance : 0);
+      return {
+        accountId: account.id,
+        accountName: account.name,
+        accountType: account.type,
+        debitBalance: bal < 0 ? Math.abs(bal) : 0,
+        creditBalance: bal > 0 ? bal : 0,
+      };
     });
-  }, [rows, selectedCurrency]);
+    setRows(built);
+  }, [allAccounts, selectedCurrency]);
 
-  const currencyFilteredRows = useMemo(() => {
-    return filteredRows;
-  }, [filteredRows]);
+  const currencyFilteredRows = useMemo(() => rows, [rows]);
 
   const totalDebit = useMemo(() =>
     currencyFilteredRows.reduce((sum, r) => sum + r.debitBalance, 0),
@@ -85,30 +76,6 @@ export default function TrialBalanceScreen() {
     currencyFilteredRows.reduce((sum, r) => sum + r.creditBalance, 0),
     [currencyFilteredRows]
   );
-
-  const reloadWithCurrency = async (currency: string) => {
-    setSelectedCurrency(currency);
-    setLoading(true);
-
-    await recalculateAllBalances();
-    const accounts = await getAccounts();
-    const allRows: TrialBalanceRow[] = [];
-
-    for (const account of accounts) {
-      const bal = account.balances?.[currency] ?? (account.currency === currency ? account.balance : 0);
-
-      allRows.push({
-        accountId: account.id,
-        accountName: account.name,
-        accountType: account.type,
-        debitBalance: bal < 0 ? Math.abs(bal) : 0,
-        creditBalance: bal > 0 ? bal : 0,
-      });
-    }
-
-    setRows(allRows);
-    setLoading(false);
-  };
 
   const buildTrialBalanceHtml = async () => {
     const settings = await getSettings();
@@ -419,7 +386,7 @@ export default function TrialBalanceScreen() {
                 key={cur}
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  reloadWithCurrency(cur);
+                  setSelectedCurrency(cur);
                 }}
                 style={[
                   styles.currencyButton,
