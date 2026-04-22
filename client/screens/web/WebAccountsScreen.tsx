@@ -515,132 +515,161 @@ function StatementView({
   const buildStatementHtmlWeb = () => {
     const sym = getCurrencySymbol(dominantCurrency);
     const finalBal = account.balances?.[dominantCurrency] ?? account.balance ?? 0;
-    const finalBalColor = finalBal < 0 ? "#EF4444" : finalBal > 0 ? "#15803d" : "#374151";
-    const dateRangeText = (fromDate || toDate)
-      ? `الفترة: ${fromDate || "البداية"} — ${toDate || "الآن"}`
-      : "جميع الفترات";
+    const finalBalColor = finalBal < 0 ? "#EF4444" : finalBal > 0 ? "#0C7A66" : "#374151";
+    const finalBalLabel = finalBal < 0 ? "عليه" : finalBal > 0 ? "له" : "";
+    const finalBalBadgeBg = finalBal < 0 ? "#FEE2E2" : "#D1FAE5";
+    const finalBalBadgeColor = finalBal < 0 ? "#DC2626" : "#065F46";
+    const acctTypeLabelMap: Record<string, string> = {
+      customer: "عميل", supplier: "مورد", bank: "بنك", safe: "صندوق",
+    };
+    const acctTypeLabel = acctTypeLabelMap[account.type] || account.type || "";
     const filterTypeText = filterType !== "all"
       ? (ALL_TX_TYPES.find(t => t.key === filterType)?.label || "")
       : "";
+    const periodText = (fromDate || toDate)
+      ? `${fromDate || "البداية"} — ${toDate || new Date().toLocaleDateString("en-GB")}`
+      : `${filteredEntries.length > 0 ? (filteredEntries[filteredEntries.length - 1]?.date || "") + " — " + (filteredEntries[0]?.date || "") : "جميع الفترات"}`;
 
-    const rowsHtml = filteredEntries.map((e, i) => {
+    // ترتيب الأعمدة مطابق لشاشة الموبايل: التاريخ | التفاصيل | الرصيد | دائن | مدين
+    const rowsHtml = filteredEntries.map((e) => {
       const eSym = getCurrencySymbol(e.currency);
-      const balanceColor = e.balance < 0 ? "#EF4444" : e.balance > 0 ? "#15803d" : "#374151";
-      return `<tr${e.isCancelled ? ' class="cancelled"' : ""}>
-        <td class="c muted">${i + 1}</td>
-        <td style="white-space:nowrap">${e.date}</td>
-        <td><span class="badge">${e.typeBadge}</span></td>
-        <td class="c" style="color:#15803d;font-weight:600">${e.credit > 0 ? `${eSym} ${e.credit.toLocaleString("en-US")}` : '<span class="muted">-</span>'}</td>
-        <td class="c" style="color:#EF4444;font-weight:600">${e.debit > 0 ? `${eSym} ${e.debit.toLocaleString("en-US")}` : '<span class="muted">-</span>'}</td>
-        <td class="c" style="font-weight:700;color:${balanceColor}">${eSym} ${e.balance.toLocaleString("en-US")}</td>
-        <td style="color:#374151;font-size:12px">${e.description || "-"}</td>
+      const balColor = e.balance < 0 ? "#EF4444" : e.balance > 0 ? "#0C7A66" : "#64748b";
+      const isOpening = e.typeBadge === "رصيد سابق";
+      return `<tr${e.isCancelled ? ' class="cancelled"' : isOpening ? ' class="opening"' : ""}>
+        <td class="date-cell">${e.date}</td>
+        <td class="desc-cell">${e.description || e.typeBadge || "-"}${e.isCancelled ? ' <span class="cancelled-tag">ملغية</span>' : ""}</td>
+        <td class="num-cell bal-cell" style="color:${balColor}">${eSym} ${e.balance.toLocaleString("en-US")}</td>
+        <td class="num-cell" style="color:#16A34A;font-weight:600">${e.credit > 0 ? `${eSym} ${e.credit.toLocaleString("en-US")}` : '<span class="dash">-</span>'}</td>
+        <td class="num-cell" style="color:#EF4444;font-weight:600">${e.debit > 0 ? `${eSym} ${e.debit.toLocaleString("en-US")}` : '<span class="dash">-</span>'}</td>
       </tr>`;
     }).join("");
 
     return `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"/>
-      <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"/>
+      <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
       <style>
         *{box-sizing:border-box;margin:0;padding:0}
-        @page{margin:8mm 10mm;size:A4}
-        body{font-family:Tajawal,Arial,sans-serif;direction:rtl;background:#fff;color:#1e293b;font-size:13px}
+        @page{margin:6mm 8mm;size:A4}
+        body{font-family:Tajawal,Arial,sans-serif;direction:rtl;background:#fff;color:#1e293b;font-size:13px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
-        /* ── HEADER ── */
-        .top-header{display:flex;justify-content:space-between;align-items:center;padding:13px 20px;background:linear-gradient(135deg,#064e3b 0%,#065f46 55%,#047857 100%);color:#fff}
-        .company-name{font-size:20px;font-weight:800}
-        .company-sub{font-size:11px;opacity:.85;margin-top:3px}
-        .doc-title{background:#f0fdf4;border-bottom:2px solid #6ee7b7;padding:7px 20px;text-align:center;font-size:14px;font-weight:700;color:#065f46}
+        /* ── TOP BAR (like mobile status bar area) ── */
+        .top-bar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(135deg,#065f46 0%,#0a8a6a 100%);color:rgba(255,255,255,0.9);font-size:11px}
+        .top-bar-title{font-size:15px;font-weight:700;color:#fff;text-align:center;flex:1}
 
-        /* ── INFO BAR ── */
-        .info-bar{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 18px;border-bottom:1px solid #e2e8f0;gap:12px}
-        .client-name{font-size:15px;font-weight:700;color:#0f172a}
-        .client-detail{font-size:11px;color:#64748b;margin-top:2px}
-        .period-block{text-align:left;min-width:140px}
-        .period-label{font-size:10px;color:#94a3b8;font-weight:500}
-        .period-date{font-size:12px;font-weight:700;color:#0f172a;margin-top:1px}
-        .period-sep{font-size:10px;color:#94a3b8;margin:3px 0}
+        /* ── ACCOUNT CARD (مطابق لشاشة الموبايل) ── */
+        .acct-card{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid #e2e8f0;background:#fff}
+        .acct-right{}
+        .acct-type-badge{display:inline-block;background:#E6F4F1;color:#065f46;border-radius:20px;padding:2px 10px;font-size:11px;font-weight:600;margin-bottom:5px}
+        .acct-name{font-size:18px;font-weight:800;color:#0f172a}
+        .acct-phone{font-size:11px;color:#64748b;margin-top:3px}
+        .acct-left{text-align:left}
+        .acct-balance{font-size:18px;font-weight:800;color:${finalBalColor}}
+        .acct-badge{display:inline-block;background:${finalBalBadgeBg};color:${finalBalBadgeColor};border-radius:20px;padding:2px 10px;font-size:11px;font-weight:700;margin-top:4px}
+
+        /* ── PERIOD / FILTER BAR ── */
+        .filter-bar{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:#F8FAFB;border-bottom:1px solid #e2e8f0;font-size:11.5px;color:#64748b}
+        .currency-pill{display:inline-block;background:#0C7A66;color:#fff;border-radius:20px;padding:3px 12px;font-size:11px;font-weight:700;margin-left:6px}
+
+        /* ── SECTION HEADER ── */
+        .section-hdr{display:flex;justify-content:space-between;align-items:center;padding:9px 16px;border-bottom:1px solid #e2e8f0}
+        .section-title{font-size:14px;font-weight:700;color:#0f172a}
+        .section-count{font-size:12px;color:#64748b;font-weight:500}
 
         /* ── TABLE ── */
-        .tbl-wrap{margin:10px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden}
         table{width:100%;border-collapse:collapse;font-size:12.5px}
         thead tr{background:#39ABB3}
-        thead th{color:#fff;padding:9px 10px;font-weight:700;text-align:right}
+        thead th{color:#fff;padding:9px 12px;font-weight:700;text-align:right;font-size:12px}
         thead th.tc{text-align:center}
-        tbody tr{border-bottom:1px solid #f1f5f9}
-        tbody tr:nth-child(even){background:#f8fafc}
-        td{padding:7px 10px;vertical-align:middle}
-        .c{text-align:center}
-        .muted{color:#94a3b8}
-        .badge{display:inline-block;background:#ecfdf5;color:#065f46;border-radius:10px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap}
-        .cancelled{opacity:.4}
+        thead th.tl{text-align:left}
+        tbody tr{border-bottom:1px solid #F1F5F9}
+        tbody tr:nth-child(even){background:#FAFCFB}
+        tbody tr.opening{background:#EFF6FF}
+        tbody tr.cancelled{opacity:.4}
+        td{padding:8px 12px;vertical-align:middle}
+        .date-cell{white-space:nowrap;color:#374151;font-size:11.5px;width:75px}
+        .desc-cell{color:#1e293b;font-size:12px}
+        .num-cell{text-align:left;white-space:nowrap;width:95px;font-size:12.5px}
+        .bal-cell{font-weight:700}
+        .dash{color:#CBD5E1}
+        .cancelled-tag{background:#FEE2E2;color:#DC2626;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:600;margin-right:4px}
 
         /* ── TOTALS ── */
-        .totals-row td{background:#f0fdf4;font-weight:700;font-size:12.5px;border-top:2px solid #39ABB3;padding:8px 10px;text-align:center}
-        .balance-row td{background:#ecfdf5;font-size:12.5px;padding:7px 10px;border-top:1px solid #a7f3d0}
+        .totals-row{background:#F0FDF4;border-top:2px solid #39ABB3}
+        .totals-row td{padding:9px 12px;font-weight:700;font-size:12.5px}
+        .balance-final-row{background:#ECFDF5;border-top:1px solid #A7F3D0}
+        .balance-final-row td{padding:8px 12px;font-size:12.5px}
 
         /* ── PRINT BAR ── */
-        .print-bar{display:flex;justify-content:center;gap:12px;padding:14px;background:#f8fafc;border-top:1px solid #e2e8f0}
-        .btn{padding:8px 22px;border-radius:8px;border:none;font-family:Tajawal,sans-serif;font-size:13px;font-weight:700;cursor:pointer}
+        .print-bar{display:flex;justify-content:center;gap:12px;padding:16px;background:#f8fafc;border-top:1px solid #e2e8f0;margin-top:4px}
+        .btn{padding:9px 28px;border-radius:10px;border:none;font-family:Tajawal,sans-serif;font-size:13px;font-weight:700;cursor:pointer}
         .btn-print{background:#39ABB3;color:#fff}
         .btn-close{background:#e2e8f0;color:#374151}
-        @media print{.print-bar{display:none}}
-
-        /* ── FOOTER ── */
-        .page-footer{margin:6px 10px 0;padding:6px 0;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:10px;color:#94a3b8}
+        @media print{.print-bar{display:none}.top-bar{background:#065f46!important}}
       </style>
       </head><body>
-      <div class="top-header">
-        <div>
-          <div class="company-name">كشف حساب</div>
-        </div>
-        <div style="text-align:left;font-size:11px;opacity:.8">${new Date().toLocaleDateString("en-GB")}</div>
-      </div>
-      <div class="doc-title">كشف حساب</div>
-      <div class="info-bar">
-        <div>
-          <div class="client-name">${account.name}</div>
-          ${account.phone ? `<div class="client-detail">هاتف: ${account.phone}</div>` : ""}
-          ${account.address ? `<div class="client-detail">عنوان: ${account.address}</div>` : ""}
-        </div>
-        <div class="period-block">
-          <div class="period-label">من</div>
-          <div class="period-date">${fromDate || "البداية"}</div>
-          <div class="period-sep">────</div>
-          <div class="period-label">إلى</div>
-          <div class="period-date">${toDate || new Date().toLocaleDateString("en-GB")}</div>
-          ${filterTypeText ? `<div class="period-label" style="margin-top:6px">نوع: ${filterTypeText}</div>` : ""}
-        </div>
-      </div>
-      <div class="tbl-wrap">
-        <table>
-          <thead><tr>
-            <th class="tc" style="width:36px">#</th>
-            <th style="width:80px">التاريخ</th>
-            <th style="width:110px">نوع القيد</th>
-            <th class="tc" style="width:100px">دائن</th>
-            <th class="tc" style="width:100px">مدين</th>
-            <th class="tc" style="width:100px">الرصيد</th>
-            <th>التفاصيل</th>
-          </tr></thead>
-          <tbody>${rowsHtml}</tbody>
-          <tfoot>
-            <tr class="totals-row">
-              <td colspan="3" style="text-align:right;padding-right:12px">المجموع الكلي (${filteredEntries.length} حركة)</td>
-              <td style="color:#15803d">${sym} ${totalCredit.toLocaleString("en-US")}</td>
-              <td style="color:#EF4444">${sym} ${totalDebit.toLocaleString("en-US")}</td>
-              <td colspan="2"></td>
-            </tr>
-            <tr class="balance-row">
-              <td colspan="5" style="text-align:right;padding-right:12px;color:#64748b">الرصيد الختامي</td>
-              <td style="font-weight:700;text-align:center;color:${finalBalColor}">${sym} ${finalBal.toLocaleString("en-US")}</td>
-              <td></td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-      <div class="page-footer">
-        <span>${account.name}</span>
+
+      <!-- شريط العنوان (مثل الموبايل) -->
+      <div class="top-bar">
         <span>${new Date().toLocaleDateString("en-GB")}</span>
+        <span class="top-bar-title">تفاصيل الحساب</span>
+        <span></span>
       </div>
+
+      <!-- بطاقة الحساب -->
+      <div class="acct-card">
+        <div class="acct-right">
+          ${acctTypeLabel ? `<div class="acct-type-badge">${acctTypeLabel}</div>` : ""}
+          <div class="acct-name">${account.name}</div>
+          ${account.phone ? `<div class="acct-phone">${account.phone}</div>` : ""}
+          ${account.address ? `<div class="acct-phone">${account.address}</div>` : ""}
+        </div>
+        <div class="acct-left">
+          <div class="acct-balance">${sym} ${Math.abs(finalBal).toLocaleString("en-US")}</div>
+          ${finalBalLabel ? `<div><span class="acct-badge">${finalBalLabel}</span></div>` : ""}
+        </div>
+      </div>
+
+      <!-- شريط الفلتر -->
+      <div class="filter-bar">
+        <span>${periodText}</span>
+        <span>
+          <span class="currency-pill">${dominantCurrency}</span>
+          ${filterTypeText ? ` | ${filterTypeText}` : ""}
+        </span>
+      </div>
+
+      <!-- رأس القسم -->
+      <div class="section-hdr">
+        <span class="section-title">كشف العمليات</span>
+        <span class="section-count">${filteredEntries.length} عملية</span>
+      </div>
+
+      <!-- الجدول - نفس ترتيب أعمدة الموبايل -->
+      <table>
+        <thead>
+          <tr>
+            <th style="width:75px">التاريخ</th>
+            <th>التفاصيل</th>
+            <th class="tl" style="width:95px">الرصيد</th>
+            <th class="tl" style="width:95px">دائن</th>
+            <th class="tl" style="width:95px">مدين</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr class="totals-row">
+            <td colspan="2" style="text-align:right">المجموع الكلي</td>
+            <td></td>
+            <td style="color:#16A34A">${sym} ${totalCredit.toLocaleString("en-US")}</td>
+            <td style="color:#EF4444">${sym} ${totalDebit.toLocaleString("en-US")}</td>
+          </tr>
+          <tr class="balance-final-row">
+            <td colspan="2" style="text-align:right;color:#64748b">الرصيد الختامي</td>
+            <td style="font-weight:700;color:${finalBalColor}">${sym} ${finalBal.toLocaleString("en-US")}</td>
+            <td colspan="2"></td>
+          </tr>
+        </tfoot>
+      </table>
+
       <div class="print-bar">
         <button class="btn btn-print" onclick="window.print()">طباعة</button>
         <button class="btn btn-close" onclick="window.close()">إغلاق</button>
