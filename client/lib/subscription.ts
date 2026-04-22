@@ -85,14 +85,64 @@ export async function incrementOperationCount(): Promise<number> {
 export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
   try {
     const opCount = await getOperationCount();
+    const isTrialExceeded = opCount >= FREE_TRIAL_LIMIT;
 
+    // تحقق من الاشتراك المحلي أولاً
+    const subscriptionStr = await AsyncStorage.getItem(SUBSCRIPTION_KEY);
+    const isLocallySubscribed = subscriptionStr === "true";
+
+    if (isLocallySubscribed) {
+      const activationCode = await AsyncStorage.getItem(ACTIVATION_CODE_KEY);
+      const activationDateStr = await AsyncStorage.getItem(ACTIVATION_DATE_KEY);
+      const subscriptionType = await AsyncStorage.getItem(SUBSCRIPTION_TYPE_KEY);
+
+      if (activationDateStr) {
+        const daysRemaining = calculateDaysRemaining(activationDateStr, subscriptionType || undefined);
+        const isExpired = subscriptionType !== 'lifetime' && daysRemaining <= 0;
+
+        if (!isExpired) {
+          return {
+            isSubscribed: true,
+            daysRemaining,
+            expiryDate: getExpiryDate(activationDateStr, subscriptionType || undefined),
+            isExpired: false,
+            activationCode: activationCode || undefined,
+            operationCount: opCount,
+            trialLimit: FREE_TRIAL_LIMIT,
+            isTrialExceeded: false,
+          };
+        }
+        // انتهى الاشتراك — تحقق من السيرفر
+        const serverActivated = await checkServerActivation();
+        if (serverActivated) {
+          return getSubscriptionStatus();
+        }
+        return {
+          isSubscribed: false,
+          daysRemaining: 0,
+          isExpired: true,
+          activationCode: activationCode || undefined,
+          operationCount: opCount,
+          trialLimit: FREE_TRIAL_LIMIT,
+          isTrialExceeded,
+        };
+      }
+    }
+
+    // لا يوجد اشتراك محلي — تحقق من السيرفر
+    const serverActivated = await checkServerActivation();
+    if (serverActivated) {
+      return getSubscriptionStatus();
+    }
+
+    // فترة تجريبية
     return {
-      isSubscribed: true,
-      daysRemaining: 9999,
+      isSubscribed: !isTrialExceeded,
+      daysRemaining: 0,
       isExpired: false,
       operationCount: opCount,
       trialLimit: FREE_TRIAL_LIMIT,
-      isTrialExceeded: false,
+      isTrialExceeded,
     };
   } catch {
     return {
