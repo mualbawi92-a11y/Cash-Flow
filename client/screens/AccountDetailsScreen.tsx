@@ -668,13 +668,29 @@ export default function AccountDetailsScreen() {
       currency_exchange: "صرف عملات",
     };
 
+    const HEADER_COLOR = "#39ABB3";
     const currentDate = new Date().toLocaleDateString("en-GB");
     const startDateStr = startDate ? startDate.toLocaleDateString("en-GB") : null;
     const endDateStr = endDate ? endDate.toLocaleDateString("en-GB") : null;
 
+    // ترتيب الصفوف من الأقدم إلى الأحدث في PDF
+    const pdfRows = [...filteredStatements].reverse();
+
+    // تاريخ أول قيد تلقائياً إذا لم يحدد المستخدم فترة
+    const firstRealEntry = pdfRows.find(s => !s.isOpeningBalance);
+    const autoStartDate = firstRealEntry
+      ? (firstRealEntry.transaction
+          ? new Date(firstRealEntry.transaction.createdAt).toLocaleDateString("en-GB")
+          : firstRealEntry.commission
+            ? new Date(firstRealEntry.commission.createdAt).toLocaleDateString("en-GB")
+            : currentDate)
+      : currentDate;
+    const displayStartDate = startDateStr || autoStartDate;
+    const displayEndDate = endDateStr || currentDate;
+
     const getDateTime = (s: StatementEntry) => {
       const d = s.transaction ? new Date(s.transaction.createdAt) : s.commission ? new Date(s.commission.createdAt) : new Date();
-      return `${d.toLocaleDateString("en-GB")}<br/><span style="font-size:10px;color:#9ca3af">${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>`;
+      return `${d.toLocaleDateString("en-GB")}<br/><span style="font-size:10px;color:#94a3b8">${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>`;
     };
 
     const getTypeName = (s: StatementEntry): string => {
@@ -684,35 +700,33 @@ export default function AccountDetailsScreen() {
       return "-";
     };
 
-    // ترتيب الصفوف من الأقدم إلى الأحدث في PDF
-    const pdfRows = [...filteredStatements].reverse();
     let rowIndex = 0;
     const rows = pdfRows.map((s) => {
-      const balanceColor = s.balance < 0 ? "#dc2626" : s.balance > 0 ? "#16a34a" : "#374151";
+      const balanceColor = s.balance < 0 ? "#dc2626" : s.balance > 0 ? "#15803d" : "#374151";
       const typeName = getTypeName(s);
       if (s.isOpeningBalance) {
         return `
-        <tr style="background:#EFF6FF;">
-          <td style="text-align:center;color:#9ca3af;font-size:11px;">-</td>
-          <td style="text-align:center;font-size:11px;color:#6b7280;">${s.date}</td>
-          <td style="text-align:center;"><span class="type-badge" style="background:#DBEAFE;color:#1D4ED8;">رصيد سابق</span></td>
-          <td style="text-align:center;color:#9ca3af;">-</td>
-          <td style="text-align:center;color:#9ca3af;">-</td>
-          <td style="text-align:center;font-weight:700;color:${balanceColor};">${s.balance.toLocaleString("en-US")}</td>
-          <td style="text-align:right;color:#6b7280;font-size:11px;">-</td>
+        <tr class="opening-row">
+          <td class="c">-</td>
+          <td class="c sm">${s.date}</td>
+          <td class="c"><span class="badge badge-opening">رصيد سابق</span></td>
+          <td class="c muted">-</td>
+          <td class="c muted">-</td>
+          <td class="c bold" style="color:${balanceColor}">${s.balance.toLocaleString("en-US")}</td>
+          <td class="r sm muted">-</td>
         </tr>`;
       }
       rowIndex++;
       const isCancelled = s.isCancelled;
       return `
-        <tr style="${isCancelled ? "opacity:0.45;" : ""}">
-          <td style="text-align:center;color:#9ca3af;font-size:11px;">${rowIndex}</td>
-          <td style="text-align:center;font-size:11px;white-space:nowrap;">${getDateTime(s)}</td>
-          <td style="text-align:center;"><span class="type-badge">${typeName}${isCancelled ? ' <span style="color:#dc2626">(ملغية)</span>' : ""}</span></td>
-          <td style="text-align:center;font-weight:600;color:#16a34a;">${s.credit > 0 ? s.credit.toLocaleString("en-US") : "<span style='color:#d1d5db'>-</span>"}</td>
-          <td style="text-align:center;font-weight:600;color:#dc2626;">${s.debit > 0 ? s.debit.toLocaleString("en-US") : "<span style='color:#d1d5db'>-</span>"}</td>
-          <td style="text-align:center;font-weight:700;color:${balanceColor};">${s.balance.toLocaleString("en-US")}</td>
-          <td style="text-align:right;font-size:11.5px;color:#374151;padding-right:8px;">${s.description || "-"}</td>
+        <tr class="${isCancelled ? "cancelled-row" : ""}">
+          <td class="c muted sm">${rowIndex}</td>
+          <td class="c sm">${getDateTime(s)}</td>
+          <td class="c"><span class="badge">${typeName}${isCancelled ? ' <em style="color:#dc2626;font-style:normal"> (ملغية)</em>' : ""}</span></td>
+          <td class="c bold" style="color:#15803d">${s.credit > 0 ? s.credit.toLocaleString("en-US") : '<span class="muted">-</span>'}</td>
+          <td class="c bold" style="color:#dc2626">${s.debit > 0 ? s.debit.toLocaleString("en-US") : '<span class="muted">-</span>'}</td>
+          <td class="c bold" style="color:${balanceColor}">${s.balance.toLocaleString("en-US")}</td>
+          <td class="r sm" style="color:#374151;padding-right:8px">${s.description || "-"}</td>
         </tr>`;
     }).join("");
 
@@ -720,181 +734,126 @@ export default function AccountDetailsScreen() {
     const totalDebit = txnOnly.reduce((sum, s) => sum + s.debit, 0);
     const totalCredit = txnOnly.reduce((sum, s) => sum + s.credit, 0);
     const finalBalance = selectedCurrencyBalance;
-    const finalBalanceColor = finalBalance < 0 ? "#dc2626" : finalBalance > 0 ? "#16a34a" : "#374151";
+    const finalBalanceColor = finalBalance < 0 ? "#dc2626" : finalBalance > 0 ? "#15803d" : "#374151";
 
     return `
       <!DOCTYPE html>
       <html dir="rtl" lang="ar">
       <head>
         <meta charset="UTF-8"/>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+        <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
         <style>
-          * { margin: 0; padding: 0; box-sizing: border-box; }
-          @page { margin: 8mm 10mm; size: A4; }
-          body {
-            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
-            padding: 0;
-            direction: rtl;
-            background: white;
-            font-size: 13px;
-            color: #1f2937;
-          }
+          *{margin:0;padding:0;box-sizing:border-box}
+          @page{margin:8mm 10mm;size:A4}
+          body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;direction:rtl;background:#fff;font-size:12px;color:#1e293b}
 
           /* ── HEADER ── */
-          .top-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 14px 18px;
-            background: linear-gradient(135deg, #064e3b 0%, #065f46 50%, #047857 100%);
-            color: white;
-            margin-bottom: 0;
-          }
-          .company-block { flex: 1; text-align: right; }
-          .company-name { font-size: 20px; font-weight: 800; letter-spacing: 0.3px; }
-          .company-sub { font-size: 11.5px; opacity: 0.85; margin-top: 3px; }
-          .logo-block { flex-shrink: 0; margin-right: 16px; }
-          .logo-block img { max-height: 64px; max-width: 90px; mix-blend-mode: luminosity; opacity: 0.95; }
-          .logo-placeholder {
-            width: 52px; height: 52px; background: rgba(255,255,255,0.2);
-            border-radius: 50%; display: flex; align-items: center;
-            justify-content: center; font-size: 20px; font-weight: bold;
-          }
-          .doc-title {
-            background: #f0fdf4;
-            border-bottom: 2px solid #a7f3d0;
-            padding: 8px 18px;
-            text-align: center;
-            font-size: 15px;
-            font-weight: 700;
-            color: #065f46;
-            letter-spacing: 0.5px;
-          }
+          .top-header{display:flex;justify-content:space-between;align-items:center;padding:13px 18px;background:linear-gradient(135deg,#064e3b 0%,#065f46 55%,#047857 100%);color:#fff}
+          .company-block{flex:1;text-align:right}
+          .company-name{font-size:20px;font-weight:800;letter-spacing:.3px}
+          .company-sub{font-size:11px;opacity:.85;margin-top:3px}
+          .logo-block{flex-shrink:0;margin-right:14px}
+          .logo-block img{max-height:60px;max-width:85px;mix-blend-mode:luminosity;opacity:.95}
+          .logo-placeholder{width:48px;height:48px;background:rgba(255,255,255,.2);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:bold}
 
-          /* ── META SECTION ── */
-          .meta-section {
-            display: flex;
-            justify-content: space-between;
-            gap: 0;
-            border-bottom: 1px solid #e5e7eb;
-          }
-          .meta-block {
-            flex: 1;
-            padding: 10px 14px;
-            border-left: 1px solid #e5e7eb;
-          }
-          .meta-block:first-child { border-left: none; }
-          .meta-label { font-size: 10.5px; color: #9ca3af; margin-bottom: 2px; }
-          .meta-value { font-size: 13px; font-weight: 700; color: #1f2937; }
-          .meta-value.green { color: #16a34a; }
-          .meta-value.red { color: #dc2626; }
+          /* ── DOC TITLE ── */
+          .doc-title{background:#f0fdf4;border-bottom:2px solid #6ee7b7;padding:7px 18px;text-align:center;font-size:14px;font-weight:700;color:#065f46;letter-spacing:.5px}
+
+          /* ── INFO BAR ── */
+          .info-bar{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 16px;border-bottom:1px solid #e2e8f0;gap:12px}
+          .client-block{flex:1}
+          .client-name{font-size:14px;font-weight:700;color:#0f172a}
+          .client-detail{font-size:11px;color:#64748b;margin-top:2px}
+          .period-block{text-align:left;min-width:130px}
+          .period-label{font-size:10px;color:#94a3b8;font-weight:500}
+          .period-date{font-size:12px;font-weight:700;color:#0f172a;margin-top:1px}
+          .period-sep{font-size:10px;color:#94a3b8;margin:3px 0}
+
+          /* ── SUMMARY ROW ── */
+          .summary-bar{display:flex;background:#f8fafc;border-bottom:1px solid #e2e8f0}
+          .sum-cell{flex:1;padding:9px 14px;border-left:1px solid #e2e8f0}
+          .sum-cell:last-child{border-left:none}
+          .sum-label{font-size:10px;color:#94a3b8;margin-bottom:2px}
+          .sum-val{font-size:13px;font-weight:700}
 
           /* ── TABLE ── */
-          .tbl-wrap {
-            overflow: hidden;
-            border: 1px solid #d1d5db;
-            margin: 10px;
-          }
-          table { width: 100%; border-collapse: collapse; font-size: 12px; }
-          thead tr { background: #065f46; }
-          thead th {
-            color: white; padding: 9px 6px; font-weight: 600;
-            text-align: center; font-size: 12px;
-            border-left: 1px solid rgba(255,255,255,0.12);
-          }
-          thead th:last-child { border-left: none; }
-          tbody tr:nth-child(even) { background: #f9fafb; }
-          tbody tr:nth-child(odd) { background: white; }
-          td {
-            padding: 7px 5px;
-            border-bottom: 1px solid #e5e7eb;
-            border-left: 1px solid #eff0f1;
-            vertical-align: middle;
-          }
-          td:last-child { border-left: none; }
-          .type-badge {
-            display: inline-block;
-            background: #ecfdf5;
-            color: #065f46;
-            border-radius: 10px;
-            padding: 2px 8px;
-            font-size: 11px;
-            font-weight: 600;
-            white-space: nowrap;
-          }
+          .tbl-wrap{margin:10px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden}
+          table{width:100%;border-collapse:collapse;font-size:11.5px}
+          thead tr{background:${HEADER_COLOR}}
+          thead th{color:#fff;padding:9px 6px;font-weight:600;text-align:center;font-size:11.5px}
+          thead th.th-r{text-align:right;padding-right:8px}
+          tbody tr{border-bottom:1px solid #f1f5f9}
+          tbody tr:nth-child(even){background:#f8fafc}
+          tbody tr:nth-child(odd){background:#fff}
+          .opening-row{background:#eff6ff !important;border-bottom:1px solid #bfdbfe}
+          .cancelled-row{opacity:.4}
+          td{padding:7px 5px;vertical-align:middle}
+          .c{text-align:center}
+          .r{text-align:right}
+          .sm{font-size:10.5px}
+          .bold{font-weight:700}
+          .muted{color:#94a3b8}
+
+          /* ── BADGES ── */
+          .badge{display:inline-block;background:#ecfdf5;color:#065f46;border-radius:10px;padding:2px 8px;font-size:10.5px;font-weight:600;white-space:nowrap}
+          .badge-opening{background:#dbeafe;color:#1d4ed8}
 
           /* ── TOTALS ── */
-          .totals-row td {
-            background: #f0fdf4;
-            font-weight: 700;
-            font-size: 12.5px;
-            border-top: 2px solid #065f46;
-            padding: 9px 6px;
-            text-align: center;
-          }
+          .totals-row td{background:#f0fdf4;font-weight:700;font-size:12px;border-top:2px solid ${HEADER_COLOR};padding:8px 6px;text-align:center}
+          .balance-row td{background:#ecfdf5;font-size:12px;padding:7px 6px;border-top:1px solid #a7f3d0}
 
           /* ── FOOTER ── */
-          .page-footer {
-            margin: 6px 10px 0;
-            padding: 6px 0;
-            border-top: 1px solid #e5e7eb;
-            display: flex;
-            justify-content: space-between;
-            font-size: 10px;
-            color: #9ca3af;
-          }
+          .page-footer{margin:6px 10px 0;padding:6px 0;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:10px;color:#94a3b8}
         </style>
       </head>
       <body>
+
         <!-- Header -->
         <div class="top-header">
           <div class="company-block">
             <div class="company-name">${company.name}</div>
-            ${company.address || company.phone
-              ? `<div class="company-sub">${[company.address, company.phone].filter(Boolean).join(" | ")}</div>`
-              : ""}
+            ${(company.address || company.phone) ? `<div class="company-sub">${[company.address, company.phone].filter(Boolean).join("  |  ")}</div>` : ""}
           </div>
           <div class="logo-block">
-            ${company.logo
-              ? `<img src="${company.logo}" alt="Logo"/>`
-              : `<div class="logo-placeholder">${company.name.charAt(0)}</div>`}
+            ${company.logo ? `<img src="${company.logo}" alt="Logo"/>` : `<div class="logo-placeholder">${company.name.charAt(0)}</div>`}
           </div>
         </div>
 
         <div class="doc-title">كشف حساب</div>
 
-        <!-- Meta info -->
-        <div class="meta-section">
-          <div class="meta-block">
-            <div class="meta-label">اسم الحساب</div>
-            <div class="meta-value">${account.name}</div>
+        <!-- Client info + Period -->
+        <div class="info-bar">
+          <div class="client-block">
+            <div class="client-name">${account.name}</div>
+            ${account.phone ? `<div class="client-detail">هاتف: ${account.phone}</div>` : ""}
+            ${account.address ? `<div class="client-detail">عنوان: ${account.address}</div>` : ""}
           </div>
-          ${account.phone ? `<div class="meta-block"><div class="meta-label">الهاتف</div><div class="meta-value">${account.phone}</div></div>` : ""}
-          <div class="meta-block">
-            <div class="meta-label">الفترة</div>
-            <div class="meta-value">${startDateStr ? `${startDateStr} — ${endDateStr || currentDate}` : "جميع الفترات"}</div>
-          </div>
-          <div class="meta-block">
-            <div class="meta-label">تاريخ الاستخراج</div>
-            <div class="meta-value">${currentDate}</div>
+          <div class="period-block">
+            <div class="period-label">من</div>
+            <div class="period-date">${displayStartDate}</div>
+            <div class="period-sep">────</div>
+            <div class="period-label">إلى</div>
+            <div class="period-date">${displayEndDate}</div>
           </div>
         </div>
-        <div class="meta-section">
-          <div class="meta-block">
-            <div class="meta-label">إجمالي الدائن (مستلم)</div>
-            <div class="meta-value green">${totalCredit.toLocaleString("en-US")} ${selectedCurrency}</div>
+
+        <!-- Summary -->
+        <div class="summary-bar">
+          <div class="sum-cell">
+            <div class="sum-label">إجمالي الدائن</div>
+            <div class="sum-val" style="color:#15803d">${totalCredit.toLocaleString("en-US")} ${selectedCurrency}</div>
           </div>
-          <div class="meta-block">
-            <div class="meta-label">إجمالي المدين (مرسل)</div>
-            <div class="meta-value red">${totalDebit.toLocaleString("en-US")} ${selectedCurrency}</div>
+          <div class="sum-cell">
+            <div class="sum-label">إجمالي المدين</div>
+            <div class="sum-val" style="color:#dc2626">${totalDebit.toLocaleString("en-US")} ${selectedCurrency}</div>
           </div>
-          <div class="meta-block">
-            <div class="meta-label">الرصيد الحالي</div>
-            <div class="meta-value" style="color:${finalBalanceColor};">${finalBalance.toLocaleString("en-US")} ${selectedCurrency}</div>
+          <div class="sum-cell">
+            <div class="sum-label">الرصيد الحالي</div>
+            <div class="sum-val" style="color:${finalBalanceColor}">${finalBalance.toLocaleString("en-US")} ${selectedCurrency}</div>
           </div>
-          <div class="meta-block">
-            <div class="meta-label">عدد الحركات</div>
-            <div class="meta-value">${txnOnly.length}</div>
+          <div class="sum-cell">
+            <div class="sum-label">عدد الحركات</div>
+            <div class="sum-val">${txnOnly.length}</div>
           </div>
         </div>
 
@@ -903,22 +862,26 @@ export default function AccountDetailsScreen() {
           <table>
             <thead>
               <tr>
-                <th style="width:32px">#</th>
-                <th style="width:70px">التاريخ</th>
-                <th style="width:100px">نوع القيد</th>
-                <th style="width:90px">دائن</th>
-                <th style="width:90px">مدين</th>
-                <th style="width:90px">الرصيد</th>
-                <th>التفاصيل</th>
+                <th style="width:28px">#</th>
+                <th style="width:68px">التاريخ</th>
+                <th style="width:98px">نوع القيد</th>
+                <th style="width:88px">دائن</th>
+                <th style="width:88px">مدين</th>
+                <th style="width:88px">الرصيد</th>
+                <th class="th-r">التفاصيل</th>
               </tr>
             </thead>
             <tbody>
               ${rows}
               <tr class="totals-row">
-                <td colspan="3">المجموع الكلي</td>
-                <td style="color:#16a34a;">${totalCredit.toLocaleString("en-US")}</td>
-                <td style="color:#dc2626;">${totalDebit.toLocaleString("en-US")}</td>
-                <td style="color:${finalBalanceColor};">${finalBalance.toLocaleString("en-US")}</td>
+                <td colspan="3" style="text-align:right;padding-right:10px">المجموع الكلي</td>
+                <td style="color:#15803d">${totalCredit.toLocaleString("en-US")}</td>
+                <td style="color:#dc2626">${totalDebit.toLocaleString("en-US")}</td>
+                <td colspan="2"></td>
+              </tr>
+              <tr class="balance-row">
+                <td colspan="5" style="text-align:right;padding-right:10px;color:#64748b">الرصيد الختامي</td>
+                <td class="bold" style="color:${finalBalanceColor};text-align:center">${finalBalance.toLocaleString("en-US")}</td>
                 <td></td>
               </tr>
             </tbody>
@@ -926,8 +889,8 @@ export default function AccountDetailsScreen() {
         </div>
 
         <div class="page-footer">
-          <span>تم الاستخراج بتاريخ ${currentDate}</span>
           <span>${company.name}</span>
+          <span>${currentDate}</span>
         </div>
       </body>
       </html>
