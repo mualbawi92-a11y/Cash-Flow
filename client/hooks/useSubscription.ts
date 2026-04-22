@@ -9,6 +9,7 @@ import {
 export function useSubscription() {
   const [status, setStatus] = useState<SubscriptionStatus>({
     isSubscribed: false,
+    isTrial: true,
     daysRemaining: 0,
     isExpired: false,
     operationCount: 0,

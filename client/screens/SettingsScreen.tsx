@@ -325,48 +325,73 @@ export default function SettingsScreen() {
       >
         <ThemedText type="h4" style={styles.sectionTitle}>الاشتراك</ThemedText>
 
-        <Pressable
-          onPress={openSubModal}
-          style={[styles.subscriptionCard, {
-            backgroundColor: subStatus.isSubscribed ? theme.success + "15" : theme.warning + "15",
-            borderColor: subStatus.isSubscribed ? theme.success : theme.warning,
-          }]}
-        >
+        {/* كارت الاشتراك */}
+        <View style={[styles.subscriptionCard, {
+          backgroundColor: (!subStatus.isTrial && subStatus.isSubscribed) ? theme.success + "12"
+            : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error + "12"
+            : theme.primary + "10",
+          borderColor: (!subStatus.isTrial && subStatus.isSubscribed) ? theme.success
+            : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error
+            : theme.primary,
+        }]}>
           <View style={styles.subscriptionRow}>
             <Feather
-              name={subStatus.isSubscribed ? "check-circle" : "alert-circle"}
+              name={(!subStatus.isTrial && subStatus.isSubscribed) ? "check-circle" : subStatus.isExpired || subStatus.isTrialExceeded ? "alert-circle" : "clock"}
               size={24}
-              color={subStatus.isSubscribed ? theme.success : theme.warning}
+              color={(!subStatus.isTrial && subStatus.isSubscribed) ? theme.success : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error : theme.primary}
             />
             <View style={{ flex: 1, marginRight: Spacing.md }}>
-              <ThemedText type="h4" style={{ color: subStatus.isSubscribed ? theme.success : theme.warning }}>
-                {subStatus.isSubscribed ? "الاشتراك فعال" : subStatus.isExpired ? "انتهى الاشتراك" : subStatus.isTrialExceeded ? "انتهت الفترة التجريبية" : "نسخة تجريبية"}
+              <ThemedText type="h4" style={{
+                color: (!subStatus.isTrial && subStatus.isSubscribed) ? theme.success
+                  : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error
+                  : theme.primary
+              }}>
+                {(!subStatus.isTrial && subStatus.isSubscribed)
+                  ? "الاشتراك فعال"
+                  : subStatus.isExpired
+                  ? "انتهى الاشتراك"
+                  : subStatus.isTrialExceeded
+                  ? "انتهت الفترة التجريبية"
+                  : "نسخة تجريبية"}
               </ThemedText>
-              {subStatus.isSubscribed ? (
+
+              {(!subStatus.isTrial && subStatus.isSubscribed) ? (
                 <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
-                  متبقي {subStatus.daysRemaining} يوم | ينتهي {subStatus.expiryDate ? new Date(subStatus.expiryDate).toLocaleDateString("ar-IQ") : ""}
-                </ThemedText>
-              ) : subStatus.isExpired ? (
-                <ThemedText type="small" style={{ color: theme.warning, marginTop: 2 }}>
-                  اضغط هنا لتجديد الاشتراك
+                  {subStatus.activationCode ? `كود: ${subStatus.activationCode}  |  ` : ""}
+                  متبقي {subStatus.daysRemaining} يوم
+                  {subStatus.expiryDate ? `  |  ينتهي ${new Date(subStatus.expiryDate).toLocaleDateString("ar-IQ")}` : ""}
                 </ThemedText>
               ) : subStatus.isTrialExceeded ? (
-                <ThemedText type="small" style={{ color: theme.warning, marginTop: 2 }}>
-                  استخدمت {subStatus.operationCount} / {subStatus.trialLimit} قيد - اضغط للاشتراك
+                <ThemedText type="small" style={{ color: theme.error, marginTop: 2 }}>
+                  استخدمت {subStatus.operationCount} / {subStatus.trialLimit} قيد — يجب التفعيل للمتابعة
+                </ThemedText>
+              ) : subStatus.isExpired ? (
+                <ThemedText type="small" style={{ color: theme.error, marginTop: 2 }}>
+                  انتهت صلاحية الكود — يرجى تجديد الاشتراك
                 </ThemedText>
               ) : (
                 <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
-                  {subStatus.operationCount} / {subStatus.trialLimit} قيد مستخدم
+                  {subStatus.operationCount} / {subStatus.trialLimit} قيد مستخدم — يمكنك التفعيل الآن
                 </ThemedText>
               )}
             </View>
-            {subStatus.activationCode ? (
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                {subStatus.activationCode}
-              </ThemedText>
-            ) : null}
           </View>
-        </Pressable>
+
+          {/* زر تفعيل الاشتراك - يظهر دائماً ما لم يكن الاشتراك فعال */}
+          {(subStatus.isTrial || subStatus.isExpired || subStatus.isTrialExceeded) ? (
+            <Pressable
+              onPress={openSubModal}
+              style={[styles.activateBtn, {
+                backgroundColor: subStatus.isTrialExceeded || subStatus.isExpired ? theme.error : theme.primary,
+              }]}
+            >
+              <Feather name="key" size={15} color="#fff" />
+              <ThemedText style={[styles.activateBtnText]}>
+                {subStatus.isTrialExceeded || subStatus.isExpired ? "تفعيل الاشتراك الآن" : "أدخل كود التفعيل"}
+              </ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
 
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>الإعدادات العامة</ThemedText>
 
@@ -906,6 +931,20 @@ const styles = StyleSheet.create({
     flexDirection: "row-reverse",
     alignItems: "center",
     gap: Spacing.sm,
+  },
+  activateBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+  },
+  activateBtnText: {
+    color: "#fff",
+    fontWeight: "700",
+    fontSize: 14,
   },
   settingsItem: {
     flexDirection: "row",

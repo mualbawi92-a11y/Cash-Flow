@@ -19,6 +19,7 @@ export const CONTACT_INFO = {
 
 export interface SubscriptionStatus {
   isSubscribed: boolean;
+  isTrial: boolean;
   daysRemaining: number;
   expiryDate?: string;
   isExpired: boolean;
@@ -103,6 +104,7 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
         if (!isExpired) {
           return {
             isSubscribed: true,
+            isTrial: false,
             daysRemaining,
             expiryDate: getExpiryDate(activationDateStr, subscriptionType || undefined),
             isExpired: false,
@@ -119,6 +121,7 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
         }
         return {
           isSubscribed: false,
+          isTrial: false,
           daysRemaining: 0,
           isExpired: true,
           activationCode: activationCode || undefined,
@@ -135,9 +138,10 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
       return getSubscriptionStatus();
     }
 
-    // فترة تجريبية
+    // فترة تجريبية (بدون كود تفعيل)
     return {
       isSubscribed: !isTrialExceeded,
+      isTrial: true,
       daysRemaining: 0,
       isExpired: false,
       operationCount: opCount,
@@ -147,6 +151,7 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
   } catch {
     return {
       isSubscribed: true,
+      isTrial: false,
       daysRemaining: 9999,
       isExpired: false,
       operationCount: 0,
