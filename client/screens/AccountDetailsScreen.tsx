@@ -769,12 +769,6 @@ export default function AccountDetailsScreen() {
           .period-date{font-size:12px;font-weight:700;color:#0f172a;margin-top:1px}
           .period-sep{font-size:10px;color:#94a3b8;margin:3px 0}
 
-          /* ── SUMMARY ROW ── */
-          .summary-bar{display:flex;background:#f8fafc;border-bottom:1px solid #e2e8f0}
-          .sum-cell{flex:1;padding:9px 14px;border-left:1px solid #e2e8f0}
-          .sum-cell:last-child{border-left:none}
-          .sum-label{font-size:10px;color:#94a3b8;margin-bottom:2px}
-          .sum-val{font-size:13px;font-weight:700}
 
           /* ── TABLE ── */
           .tbl-wrap{margin:10px;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden}
@@ -834,26 +828,6 @@ export default function AccountDetailsScreen() {
             <div class="period-sep">────</div>
             <div class="period-label">إلى</div>
             <div class="period-date">${displayEndDate}</div>
-          </div>
-        </div>
-
-        <!-- Summary -->
-        <div class="summary-bar">
-          <div class="sum-cell">
-            <div class="sum-label">إجمالي الدائن</div>
-            <div class="sum-val" style="color:#15803d">${totalCredit.toLocaleString("en-US")} ${selectedCurrency}</div>
-          </div>
-          <div class="sum-cell">
-            <div class="sum-label">إجمالي المدين</div>
-            <div class="sum-val" style="color:#dc2626">${totalDebit.toLocaleString("en-US")} ${selectedCurrency}</div>
-          </div>
-          <div class="sum-cell">
-            <div class="sum-label">الرصيد الحالي</div>
-            <div class="sum-val" style="color:${finalBalanceColor}">${finalBalance.toLocaleString("en-US")} ${selectedCurrency}</div>
-          </div>
-          <div class="sum-cell">
-            <div class="sum-label">عدد الحركات</div>
-            <div class="sum-val">${txnOnly.length}</div>
           </div>
         </div>
 
