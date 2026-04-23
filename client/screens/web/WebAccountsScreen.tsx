@@ -530,14 +530,52 @@ function StatementView({
       ? `${fromDate || "البداية"} — ${toDate || new Date().toLocaleDateString("en-GB")}`
       : `${filteredEntries.length > 0 ? (filteredEntries[filteredEntries.length - 1]?.date || "") + " — " + (filteredEntries[0]?.date || "") : "جميع الفترات"}`;
 
-    // ترتيب الأعمدة مطابق لشاشة الموبايل: التاريخ | التفاصيل | الرصيد | دائن | مدين
+    // ترتيب الأعمدة: التاريخ | نوع الحركة | التفاصيل | الرصيد | دائن | مدين
+    const TYPE_BADGE_COLORS: Record<string, { bg: string; color: string }> = {
+      "حوالة واردة": { bg: "#EEF2FF", color: "#4338CA" },
+      "حوالة صادرة": { bg: "#FFF1F2", color: "#BE123C" },
+      "إيداع بنكي":  { bg: "#F0FDFA", color: "#0F766E" },
+      "قيد مزدوج":  { bg: "#F5F3FF", color: "#6D28D9" },
+      "قيد محاسبي": { bg: "#F5F3FF", color: "#6D28D9" },
+      "قبض":        { bg: "#EFF6FF", color: "#1D4ED8" },
+      "صرف":        { bg: "#FFF7ED", color: "#C2410C" },
+      "صرف عملات":  { bg: "#FEF9C3", color: "#92400E" },
+      "عمولة":      { bg: "#D1FAE5", color: "#065F46" },
+      "رصيد سابق":  { bg: "#DBEAFE", color: "#1D4ED8" },
+    };
+    const getTypeBadgeHtml = (badge: string): string => {
+      const c = TYPE_BADGE_COLORS[badge] || { bg: "#E6F4F1", color: "#065f46" };
+      return `<span style="display:inline-block;background:${c.bg};color:${c.color};border-radius:10px;padding:2px 8px;font-size:11px;font-weight:700;white-space:nowrap">${badge}</span>`;
+    };
+    const getCleanDescHtml = (desc: string, badge: string): string => {
+      const prefixes = [
+        "حوالة واردة نقدي - ", "حوالة صادرة نقدي - ", "إيداع بنكي نقدي - ",
+        "صرف عملات نقدي - ", "حوالة واردة نقدي", "حوالة صادرة نقدي",
+        "إيداع بنكي نقدي", "حوالة واردة", "حوالة صادرة", "إيداع بنكي",
+        "قيد مزدوج", "قبض", "صرف", "صرف عملات نقدي", "صرف عملات",
+        "بيع/شراء عملات",
+      ];
+      if (!desc) return badge || "-";
+      let d = desc;
+      if (badge === "عمولة") d = d.replace(/^عمولة\s+/, "").trim();
+      else {
+        for (const p of prefixes) {
+          if (d.startsWith(p)) { d = d.slice(p.length).replace(/^[\s→←\-]+/, "").trim(); break; }
+        }
+        const m = d.match(/^قيد محاسبي\s*#?\d*\s*/);
+        if (m) d = d.slice(m[0].length).trim();
+      }
+      return d || desc;
+    };
     const rowsHtml = filteredEntries.map((e) => {
       const eSym = getCurrencySymbol(e.currency);
       const balColor = e.balance < 0 ? "#EF4444" : e.balance > 0 ? "#0C7A66" : "#64748b";
       const isOpening = e.typeBadge === "رصيد سابق";
+      const cleanDesc = getCleanDescHtml(e.description, e.typeBadge);
       return `<tr${e.isCancelled ? ' class="cancelled"' : isOpening ? ' class="opening"' : ""}>
         <td class="date-cell">${e.date}</td>
-        <td class="desc-cell">${e.description || e.typeBadge || "-"}${e.isCancelled ? ' <span class="cancelled-tag">ملغية</span>' : ""}</td>
+        <td class="type-cell">${getTypeBadgeHtml(e.typeBadge)}${e.isCancelled ? ' <span class="cancelled-tag">ملغية</span>' : ""}</td>
+        <td class="desc-cell">${cleanDesc}</td>
         <td class="num-cell bal-cell" style="color:${balColor}">${eSym} ${e.balance.toLocaleString("en-US")}</td>
         <td class="num-cell" style="color:#16A34A;font-weight:600">${e.credit > 0 ? `${eSym} ${e.credit.toLocaleString("en-US")}` : '<span class="dash">-</span>'}</td>
         <td class="num-cell" style="color:#EF4444;font-weight:600">${e.debit > 0 ? `${eSym} ${e.debit.toLocaleString("en-US")}` : '<span class="dash">-</span>'}</td>
@@ -586,6 +624,7 @@ function StatementView({
         tbody tr.cancelled{opacity:.4}
         td{padding:8px 12px;vertical-align:middle}
         .date-cell{white-space:nowrap;color:#374151;font-size:11.5px;width:75px}
+        .type-cell{white-space:nowrap;width:105px;text-align:center}
         .desc-cell{color:#1e293b;font-size:12px}
         .num-cell{text-align:left;white-space:nowrap;width:95px;font-size:12.5px}
         .bal-cell{font-weight:700}
@@ -643,11 +682,12 @@ function StatementView({
         <span class="section-count">${filteredEntries.length} عملية</span>
       </div>
 
-      <!-- الجدول - نفس ترتيب أعمدة الموبايل -->
+      <!-- الجدول - التاريخ | نوع الحركة | التفاصيل | الرصيد | دائن | مدين -->
       <table>
         <thead>
           <tr>
             <th style="width:75px">التاريخ</th>
+            <th class="tc" style="width:105px">نوع الحركة</th>
             <th>التفاصيل</th>
             <th class="tl" style="width:95px">الرصيد</th>
             <th class="tl" style="width:95px">دائن</th>
@@ -657,13 +697,13 @@ function StatementView({
         <tbody>${rowsHtml}</tbody>
         <tfoot>
           <tr class="totals-row">
-            <td colspan="2" style="text-align:right">المجموع الكلي</td>
+            <td colspan="3" style="text-align:right">المجموع الكلي</td>
             <td></td>
             <td style="color:#16A34A">${sym} ${totalCredit.toLocaleString("en-US")}</td>
             <td style="color:#EF4444">${sym} ${totalDebit.toLocaleString("en-US")}</td>
           </tr>
           <tr class="balance-final-row">
-            <td colspan="2" style="text-align:right;color:#64748b">الرصيد الختامي</td>
+            <td colspan="3" style="text-align:right;color:#64748b">الرصيد الختامي</td>
             <td style="font-weight:700;color:${finalBalColor}">${sym} ${finalBal.toLocaleString("en-US")}</td>
             <td colspan="2"></td>
           </tr>

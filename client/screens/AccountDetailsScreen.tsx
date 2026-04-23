@@ -33,7 +33,74 @@ interface StatementEntry {
   transaction?: Transaction;
   commission?: Commission;
   isCancelled?: boolean;
-  isOpeningBalance?: boolean; // سطر الرصيد السابق
+  isOpeningBalance?: boolean;
+}
+
+// ── أسماء الأنواع للشارة ──
+const TX_TYPE_LABELS_MAP: Record<string, string> = {
+  transfer: "حوالة واردة",
+  outgoing_transfer: "حوالة صادرة",
+  bank_deposit: "إيداع بنكي",
+  journal_entry: "قيد مزدوج",
+  accounting_entry: "قيد محاسبي",
+  receipt: "قبض",
+  payment: "صرف",
+  currency_exchange: "صرف عملات",
+  exchange: "صرف عملات",
+};
+
+// بادئات الأنواع للاقتطاع من التفاصيل (الأطول أولاً)
+const TYPE_PREFIXES_TO_STRIP = [
+  "حوالة واردة نقدي - ",
+  "حوالة صادرة نقدي - ",
+  "إيداع بنكي نقدي - ",
+  "صرف عملات نقدي - ",
+  "حوالة واردة نقدي",
+  "حوالة صادرة نقدي",
+  "إيداع بنكي نقدي",
+  "حوالة واردة",
+  "حوالة صادرة",
+  "إيداع بنكي",
+  "قيد مزدوج",
+  "قبض",
+  "صرف",
+  "صرف عملات نقدي",
+  "صرف عملات",
+  "بيع/شراء عملات",
+];
+
+function getEntryTypeBadge(item: StatementEntry): string {
+  if (item.isOpeningBalance) return "رصيد سابق";
+  if (item.commission) return "عمولة";
+  if (!item.transaction) return "-";
+  const t = item.transaction;
+  if (t.type === "accounting_entry") {
+    return t.entryNumber ? `قيد #${t.entryNumber}` : "قيد محاسبي";
+  }
+  return TX_TYPE_LABELS_MAP[t.type] || t.type;
+}
+
+function getEntryCleanDesc(item: StatementEntry): string {
+  const raw = item.description;
+  if (item.isOpeningBalance) return "";
+  if (item.commission) {
+    // احتفظ بـ "محصلة" أو "مدفوعة" مع بقية التفاصيل
+    return raw.replace(/^عمولة\s+/, "").trim();
+  }
+  // اقتطاع بادئة النوع
+  for (const prefix of TYPE_PREFIXES_TO_STRIP) {
+    if (raw.startsWith(prefix)) {
+      const rest = raw.slice(prefix.length).replace(/^[\s→←\-]+/, "").trim();
+      return rest || raw;
+    }
+  }
+  // لقيود محاسبية بأرقام: "قيد محاسبي #5 قيد افتتاحي" → "#5 قيد افتتاحي"
+  const acctMatch = raw.match(/^قيد محاسبي\s*#?\d*\s*/);
+  if (acctMatch) {
+    const rest = raw.slice(acctMatch[0].length).trim();
+    return rest || raw;
+  }
+  return raw;
 }
 
 export default function AccountDetailsScreen() {
@@ -726,7 +793,7 @@ export default function AccountDetailsScreen() {
           <td class="c bold" style="color:#15803d">${s.credit > 0 ? s.credit.toLocaleString("en-US") : '<span class="muted">-</span>'}</td>
           <td class="c bold" style="color:#dc2626">${s.debit > 0 ? s.debit.toLocaleString("en-US") : '<span class="muted">-</span>'}</td>
           <td class="c bold" style="color:${balanceColor}">${s.balance.toLocaleString("en-US")}</td>
-          <td class="r sm" style="color:#374151;padding-right:8px">${s.description || "-"}</td>
+          <td class="r sm" style="color:#374151;padding-right:8px">${getEntryCleanDesc(s) || "-"}</td>
         </tr>`;
     }).join("");
 
@@ -1100,6 +1167,7 @@ export default function AccountDetailsScreen() {
             <ThemedText style={[styles.colAmount, styles.headerText]}>دائن</ThemedText>
             <ThemedText style={[styles.colAmount, styles.headerText]}>الرصيد</ThemedText>
             <ThemedText style={[styles.colDesc, styles.headerText]}>التفاصيل</ThemedText>
+            <ThemedText style={[styles.colType, styles.headerText]}>النوع</ThemedText>
             <ThemedText style={[styles.colDate, styles.headerText]}>التاريخ</ThemedText>
           </View>
         </>
@@ -1137,6 +1205,11 @@ export default function AccountDetailsScreen() {
           <ThemedText style={[styles.colDesc, styles.cellText, { color: "#1D4ED8", fontWeight: "700" }]} numberOfLines={1}>
             {item.description}
           </ThemedText>
+          <View style={[styles.colType, { justifyContent: "center", alignItems: "center" }]}>
+            <View style={[styles.txTypePill, { backgroundColor: "#DBEAFE" }]}>
+              <ThemedText style={[styles.txTypePillText, { color: "#1D4ED8" }]} numberOfLines={1}>رصيد سابق</ThemedText>
+            </View>
+          </View>
           <ThemedText style={[styles.colDate, styles.cellText, { color: "#6B7280" }]} numberOfLines={1}>
             {item.date}
           </ThemedText>
@@ -1145,6 +1218,28 @@ export default function AccountDetailsScreen() {
     }
 
     const isReconciled = reconciledIds.has(item.id);
+    const typeBadgeLabel = getEntryTypeBadge(item);
+    const cleanDesc = getEntryCleanDesc(item);
+    const txType = item.transaction?.type;
+    const badgeBg = item.commission ? "#D1FAE5"
+      : txType === "receipt" ? "#EFF6FF"
+      : txType === "payment" ? "#FFF7ED"
+      : txType === "bank_deposit" ? "#F0FDFA"
+      : txType === "transfer" ? "#EEF2FF"
+      : txType === "outgoing_transfer" ? "#FFF1F2"
+      : (txType === "exchange" || txType === "currency_exchange") ? "#FEF9C3"
+      : (txType === "journal_entry" || txType === "accounting_entry") ? "#F5F3FF"
+      : theme.primary + "15";
+    const badgeColor = item.commission ? "#065F46"
+      : txType === "receipt" ? "#1D4ED8"
+      : txType === "payment" ? "#C2410C"
+      : txType === "bank_deposit" ? "#0F766E"
+      : txType === "transfer" ? "#4338CA"
+      : txType === "outgoing_transfer" ? "#BE123C"
+      : (txType === "exchange" || txType === "currency_exchange") ? "#92400E"
+      : (txType === "journal_entry" || txType === "accounting_entry") ? "#6D28D9"
+      : theme.primary;
+
     return (
       <Pressable
         onPress={() => handleStatementPress(item)}
@@ -1193,9 +1288,18 @@ export default function AccountDetailsScreen() {
         >
           {Math.abs(item.balance).toLocaleString("en-US")}
         </ThemedText>
-        <ThemedText style={[styles.colDesc, styles.cellText, { color: "#1F2937" }, item.isCancelled ? styles.cancelledEntry : null]} numberOfLines={2}>
-          {item.description}
-        </ThemedText>
+        <View style={styles.colDesc}>
+          <ThemedText style={[styles.cellText, { color: item.isCancelled ? "#9CA3AF" : "#1F2937" }, item.isCancelled ? styles.cancelledEntry : null]} numberOfLines={2}>
+            {cleanDesc || item.description}
+          </ThemedText>
+        </View>
+        <View style={[styles.colType, { justifyContent: "center", alignItems: "center" }]}>
+          <View style={[styles.txTypePill, { backgroundColor: badgeBg }]}>
+            <ThemedText style={[styles.txTypePillText, { color: badgeColor }]} numberOfLines={2}>
+              {typeBadgeLabel}
+            </ThemedText>
+          </View>
+        </View>
         <ThemedText style={[styles.colDate, styles.cellText, { color: "#6B7280" }]} numberOfLines={1}>
           {item.date}
         </ThemedText>
@@ -1416,9 +1520,18 @@ const styles = StyleSheet.create({
   cellText: { fontSize: 11 },
   tableRow: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: 2, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "flex-start" },
   commissionRow: { backgroundColor: "#F0FDF4" },
-  colAmount: { flex: 2, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
-  colDesc: { flex: 4, paddingHorizontal: 2 },
-  colDate: { flex: 2, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
+  colAmount: { flex: 1.8, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
+  colDesc: { flex: 3, paddingHorizontal: 2, paddingTop: 1 },
+  colType: { flex: 2, paddingHorizontal: 1, paddingTop: 1 },
+  colDate: { flex: 1.5, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
+  txTypePill: {
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    borderRadius: 5,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
+  txTypePillText: { fontSize: 9, fontWeight: "600" as const, textAlign: "center" as const },
   modalContainer: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
   modalContent: { flex: 1, paddingHorizontal: Spacing.lg },
