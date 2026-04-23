@@ -1187,7 +1187,6 @@ export default function AccountDetailsScreen() {
             <ThemedText style={[styles.colAmount, styles.headerText]}>دائن</ThemedText>
             <ThemedText style={[styles.colAmount, styles.headerText]}>الرصيد</ThemedText>
             <ThemedText style={[styles.colDesc, styles.headerText]}>التفاصيل</ThemedText>
-            <ThemedText style={[styles.colType, styles.headerText]}>النوع</ThemedText>
             <ThemedText style={[styles.colDate, styles.headerText]}>التاريخ</ThemedText>
           </View>
         </>
@@ -1225,11 +1224,6 @@ export default function AccountDetailsScreen() {
           <ThemedText style={[styles.colDesc, styles.cellText, { color: "#1D4ED8", fontWeight: "700" }]} numberOfLines={1}>
             {item.description}
           </ThemedText>
-          <View style={[styles.colType, { justifyContent: "center", alignItems: "center" }]}>
-            <View style={[styles.txTypePill, { backgroundColor: "#DBEAFE" }]}>
-              <ThemedText style={[styles.txTypePillText, { color: "#1D4ED8" }]} numberOfLines={1}>رصيد سابق</ThemedText>
-            </View>
-          </View>
           <ThemedText style={[styles.colDate, styles.cellText, { color: "#6B7280" }]} numberOfLines={1}>
             {item.date}
           </ThemedText>
@@ -1308,18 +1302,9 @@ export default function AccountDetailsScreen() {
         >
           {Math.abs(item.balance).toLocaleString("en-US")}
         </ThemedText>
-        <View style={styles.colDesc}>
-          <ThemedText style={[styles.cellText, { color: item.isCancelled ? "#9CA3AF" : "#1F2937" }, item.isCancelled ? styles.cancelledEntry : null]} numberOfLines={2}>
-            {cleanDesc || item.description}
-          </ThemedText>
-        </View>
-        <View style={[styles.colType, { justifyContent: "center", alignItems: "center" }]}>
-          <View style={[styles.txTypePill, { backgroundColor: badgeBg }]}>
-            <ThemedText style={[styles.txTypePillText, { color: badgeColor }]} numberOfLines={2}>
-              {typeBadgeLabel}
-            </ThemedText>
-          </View>
-        </View>
+        <ThemedText style={[styles.colDesc, styles.cellText, { color: item.isCancelled ? "#9CA3AF" : "#1F2937" }, item.isCancelled ? styles.cancelledEntry : null]} numberOfLines={2}>
+          {cleanDesc || item.description}
+        </ThemedText>
         <ThemedText style={[styles.colDate, styles.cellText, { color: "#6B7280" }]} numberOfLines={1}>
           {item.date}
         </ThemedText>
@@ -1540,18 +1525,9 @@ const styles = StyleSheet.create({
   cellText: { fontSize: 11 },
   tableRow: { flexDirection: "row", paddingVertical: Spacing.xs, paddingHorizontal: 2, borderBottomWidth: StyleSheet.hairlineWidth, alignItems: "flex-start" },
   commissionRow: { backgroundColor: "#F0FDF4" },
-  colAmount: { flex: 1.8, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
-  colDesc: { flex: 3, paddingHorizontal: 2, paddingTop: 1 },
-  colType: { flex: 2, paddingHorizontal: 1, paddingTop: 1 },
-  colDate: { flex: 1.5, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
-  txTypePill: {
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: 5,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-  },
-  txTypePillText: { fontSize: 9, fontWeight: "600" as const, textAlign: "center" as const },
+  colAmount: { flex: 2, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
+  colDesc: { flex: 4, paddingHorizontal: 2, paddingTop: 1 },
+  colDate: { flex: 2, textAlign: "center", paddingHorizontal: 1, paddingTop: 1 },
   modalContainer: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: Spacing.lg, paddingBottom: Spacing.lg },
   modalContent: { flex: 1, paddingHorizontal: Spacing.lg },
