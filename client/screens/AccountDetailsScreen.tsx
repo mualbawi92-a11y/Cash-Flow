@@ -760,23 +760,43 @@ export default function AccountDetailsScreen() {
       return `${d.toLocaleDateString("en-GB")}<br/><span style="font-size:10px;color:#94a3b8">${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>`;
     };
 
-    const getTypeName = (s: StatementEntry): string => {
+    // ألوان شارات أنواع الحركات في الـ PDF
+    const PDF_BADGE_COLORS: Record<string, { bg: string; color: string }> = {
+      "حوالة واردة":  { bg: "#EEF2FF", color: "#4338CA" },
+      "حوالة صادرة": { bg: "#FFF1F2", color: "#BE123C" },
+      "إيداع بنكي":  { bg: "#F0FDFA", color: "#0F766E" },
+      "قيد مزدوج":  { bg: "#F5F3FF", color: "#6D28D9" },
+      "قيد محاسبي": { bg: "#F5F3FF", color: "#6D28D9" },
+      "قبض":         { bg: "#EFF6FF", color: "#1D4ED8" },
+      "صرف":         { bg: "#FFF7ED", color: "#C2410C" },
+      "صرف عملات":  { bg: "#FEF9C3", color: "#92400E" },
+      "عمولة":       { bg: "#D1FAE5", color: "#065F46" },
+      "رصيد سابق":  { bg: "#DBEAFE", color: "#1D4ED8" },
+    };
+    const getPdfBadgeHtml = (label: string, isCancelled: boolean = false): string => {
+      const c = PDF_BADGE_COLORS[label] || { bg: "#ecfdf5", color: "#065f46" };
+      const cancelledTag = isCancelled ? ` <em style="color:#dc2626;font-style:normal;font-size:9.5px">(ملغية)</em>` : "";
+      return `<span style="display:inline-block;background:${c.bg};color:${c.color};border-radius:10px;padding:2px 7px;font-size:10px;font-weight:700;white-space:nowrap">${label}</span>${cancelledTag}`;
+    };
+    const getPdfTypeLabel = (s: StatementEntry): string => {
       if (s.isOpeningBalance) return "رصيد سابق";
       if (s.commission) return "عمولة";
-      if (s.transaction) return TX_TYPE_LABELS[s.transaction.type] || s.transaction.type;
-      return "-";
+      if (!s.transaction) return "-";
+      const t = s.transaction;
+      if (t.type === "accounting_entry") return t.entryNumber ? `قيد #${t.entryNumber}` : "قيد محاسبي";
+      return TX_TYPE_LABELS[t.type] || t.type;
     };
 
     let rowIndex = 0;
     const rows = pdfRows.map((s) => {
       const balanceColor = s.balance < 0 ? "#dc2626" : s.balance > 0 ? "#15803d" : "#374151";
-      const typeName = getTypeName(s);
+      const typeLabel = getPdfTypeLabel(s);
       if (s.isOpeningBalance) {
         return `
         <tr class="opening-row">
           <td class="c">-</td>
           <td class="c sm">${s.date}</td>
-          <td class="c"><span class="badge badge-opening">رصيد سابق</span></td>
+          <td class="c">${getPdfBadgeHtml("رصيد سابق")}</td>
           <td class="c muted">-</td>
           <td class="c muted">-</td>
           <td class="c bold" style="color:${balanceColor}">${s.balance.toLocaleString("en-US")}</td>
@@ -789,7 +809,7 @@ export default function AccountDetailsScreen() {
         <tr class="${isCancelled ? "cancelled-row" : ""}">
           <td class="c muted sm">${rowIndex}</td>
           <td class="c sm">${getDateTime(s)}</td>
-          <td class="c"><span class="badge">${typeName}${isCancelled ? ' <em style="color:#dc2626;font-style:normal"> (ملغية)</em>' : ""}</span></td>
+          <td class="c">${getPdfBadgeHtml(typeLabel, isCancelled)}</td>
           <td class="c bold" style="color:#15803d">${s.credit > 0 ? s.credit.toLocaleString("en-US") : '<span class="muted">-</span>'}</td>
           <td class="c bold" style="color:#dc2626">${s.debit > 0 ? s.debit.toLocaleString("en-US") : '<span class="muted">-</span>'}</td>
           <td class="c bold" style="color:${balanceColor}">${s.balance.toLocaleString("en-US")}</td>
@@ -812,7 +832,7 @@ export default function AccountDetailsScreen() {
         <style>
           *{margin:0;padding:0;box-sizing:border-box}
           @page{margin:8mm 10mm;size:A4}
-          body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;direction:rtl;background:#fff;font-size:12px;color:#1e293b}
+          body{font-family:'Segoe UI',Tahoma,Arial,sans-serif;direction:rtl;background:#fff;font-size:12px;color:#1e293b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
           /* ── HEADER ── */
           .top-header{display:flex;justify-content:space-between;align-items:center;padding:13px 18px;background:linear-gradient(135deg,#064e3b 0%,#065f46 55%,#047857 100%);color:#fff}
