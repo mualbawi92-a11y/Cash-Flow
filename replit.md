@@ -99,7 +99,8 @@
 
 
 ## Subscription System (نظام الاشتراك)
-- **الحالة الحالية**: مُفعّل — 100 عملية مجانية ثم يطلب التفعيل (لتعطيله مؤقتاً: اجعل getSubscriptionStatus ترجع isSubscribed:true دائماً)
+- **الحالة الحالية**: **وضع مراجعة أبل مُفعّل** — `APPLE_REVIEW_MODE = true` في `client/lib/subscription.ts` يُخفي الاشتراك كلياً
+- **لإعادة تفعيل الاشتراك بعد قبول أبل**: غيّر `APPLE_REVIEW_MODE` من `true` إلى `false` في `client/lib/subscription.ts` سطر 96
 - **النسخة التجريبية**: 100 عملية مجانية، بعدها تظهر نافذة التفعيل
 - **بعد انتهاء الحد**: يظهر نافذة التفعيل ولا يمكن إضافة عمليات جديدة
 - **لإعادة تفعيل النظام**: أرجع الكود الأصلي لـ `getSubscriptionStatus()` في `client/lib/subscription.ts`

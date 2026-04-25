@@ -86,7 +86,25 @@ export async function incrementOperationCount(): Promise<number> {
 
 export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
   try {
-    // وضع المراجعة: إذا فعّله الأدمن من لوحة التحكم، الكل يُعامَل كمشترك
+    // ============================================================
+    // وضع مراجعة أبل: اجعل هذا true عند رفع التطبيق لمراجعة أبل
+    // لإعادة تفعيل نظام الاشتراك: غيّر القيمة إلى false
+    // ============================================================
+    const APPLE_REVIEW_MODE = true;
+    if (APPLE_REVIEW_MODE) {
+      return {
+        isSubscribed: true,
+        isTrial: false,
+        daysRemaining: 9999,
+        isExpired: false,
+        operationCount: 0,
+        trialLimit: FREE_TRIAL_LIMIT,
+        isTrialExceeded: false,
+        isReviewMode: true,
+      };
+    }
+
+    // وضع المراجعة من السيرفر (احتياطي)
     try {
       const configRes = await fetch(new URL("/api/app-config", getApiUrl()).toString());
       const config = await configRes.json();
