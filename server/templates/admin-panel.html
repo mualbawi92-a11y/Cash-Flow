@@ -394,6 +394,27 @@
       </div>
     </div>
 
+    <!-- قسم طلبات التفعيل الجديد -->
+    <div class="card" style="border: 2px solid rgba(245,158,11,0.4);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+        <h2 style="margin:0;color:#f59e0b;">طلبات التفعيل من الأجهزة</h2>
+        <button class="secondary" onclick="loadDevices()" style="width:auto;padding:8px 20px;margin:0;font-size:13px;">تحديث</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;">
+        <div class="stat-card" style="background:rgba(245,158,11,0.1);">
+          <div class="stat-number" id="pending-count" style="color:#f59e0b;">0</div>
+          <div class="stat-label">معلق</div>
+        </div>
+        <div class="stat-card" style="background:rgba(78,205,196,0.1);">
+          <div class="stat-number" id="activated-count" style="color:#4ecdc4;">0</div>
+          <div class="stat-label">مفعل</div>
+        </div>
+      </div>
+      <ul class="code-list" id="device-list">
+        <li class="loading">جاري التحميل...</li>
+      </ul>
+    </div>
+
     <div class="card">
       <h2>قائمة الأكواد</h2>
       <ul class="code-list" id="code-list">
@@ -418,6 +439,7 @@
   <script>
     let adminPassword = '';
     let codes = [];
+    let devices = [];
     const SUBSCRIPTION_DAYS = 360;
 
     function login() {
@@ -441,9 +463,145 @@
           codes = data;
           renderCodes();
           loadSettings();
+          loadDevices();
           highlightType();
         }
       });
+    }
+
+    function loadDevices() {
+      fetch('/api/admin/devices', {
+        headers: { 'x-admin-password': adminPassword }
+      })
+      .then(res => res.json())
+      .then(data => {
+        devices = data;
+        renderDevices();
+      })
+      .catch(() => {
+        document.getElementById('device-list').innerHTML = '<li class="empty">تعذر تحميل الأجهزة</li>';
+      });
+    }
+
+    function renderDevices() {
+      const list = document.getElementById('device-list');
+      const pending = devices.filter(d => d.status === 'pending').length;
+      const activated = devices.filter(d => d.status === 'activated').length;
+      document.getElementById('pending-count').textContent = pending;
+      document.getElementById('activated-count').textContent = activated;
+
+      if (devices.length === 0) {
+        list.innerHTML = '<li class="empty">لا توجد طلبات تفعيل بعد. سيظهر هنا معرف الجهاز عند فتح التطبيق.</li>';
+        return;
+      }
+
+      list.innerHTML = devices.map(dev => {
+        const isPending = dev.status === 'pending';
+        const statusColor = isPending ? '#f59e0b' : '#4ecdc4';
+        const statusLabel = isPending ? 'معلق' : 'مفعل';
+        const subLabel = dev.subscription_type === 'lifetime' ? 'مدى الحياة' : 'سنوي';
+        const regDate = new Date(dev.registered_at).toLocaleString('ar');
+        const actDate = dev.activated_at ? new Date(dev.activated_at).toLocaleString('ar') : null;
+
+        return `
+          <li class="code-item" style="border-right: 4px solid ${statusColor};">
+            <div class="code-item-header">
+              <div class="code-info">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span style="background:${statusColor}22;color:${statusColor};padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${statusLabel}</span>
+                  ${!isPending ? `<span style="background:#4ecdc422;color:#4ecdc4;padding:3px 8px;border-radius:20px;font-size:11px;">${subLabel}</span>` : ''}
+                </div>
+                <div style="font-family:monospace;font-size:12px;color:rgba(255,255,255,0.8);word-break:break-all;margin-bottom:4px;">
+                  📱 ${dev.device_id}
+                </div>
+                <div class="code-meta">
+                  ${dev.customer_name ? `👤 ${dev.customer_name}` : '<span style="opacity:0.5">بدون اسم عميل</span>'}
+                  ${dev.notes ? ` | ${dev.notes}` : ''}
+                  <br>تسجيل: ${regDate}
+                  ${actDate ? `<br>تفعيل: ${actDate}` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="code-actions" style="margin-top:10px;">
+              ${isPending
+                ? `<button onclick="activateDevice(${dev.id})" style="width:auto;padding:8px 20px;margin:0;background:linear-gradient(135deg,#f59e0b,#d97706);">تفعيل الآن</button>`
+                : `<button class="secondary" onclick="deactivateDevice(${dev.id})" style="width:auto;padding:8px 18px;margin:0;">إلغاء التفعيل</button>`
+              }
+              <button class="info" onclick="editDevice(${dev.id})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">تعديل</button>
+              <button class="secondary" onclick="copyDeviceId('${dev.device_id}')" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">نسخ المعرف</button>
+              <button class="danger" onclick="deleteDevice(${dev.id})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">حذف</button>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function activateDevice(id) {
+      const dev = devices.find(d => d.id === id);
+      const customerName = prompt('اسم العميل (اختياري):', dev?.customer_name || '') ?? '';
+      const subType = confirm('مدى الحياة؟\nاضغط موافق للتفعيل مدى الحياة، إلغاء للسنوي') ? 'lifetime' : 'annual';
+
+      fetch(`/api/admin/devices/${id}/activate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        body: JSON.stringify({ customer_name: customerName || undefined, subscription_type: subType })
+      })
+      .then(res => res.json())
+      .then(updated => {
+        const idx = devices.findIndex(d => d.id === id);
+        if (idx !== -1) { devices[idx] = updated; renderDevices(); }
+        showToast('تم تفعيل الجهاز بنجاح');
+      });
+    }
+
+    function deactivateDevice(id) {
+      if (!confirm('هل تريد إلغاء تفعيل هذا الجهاز؟')) return;
+      fetch(`/api/admin/devices/${id}/deactivate`, {
+        method: 'POST',
+        headers: { 'x-admin-password': adminPassword }
+      })
+      .then(res => res.json())
+      .then(updated => {
+        const idx = devices.findIndex(d => d.id === id);
+        if (idx !== -1) { devices[idx] = updated; renderDevices(); }
+        showToast('تم إلغاء تفعيل الجهاز');
+      });
+    }
+
+    function editDevice(id) {
+      const dev = devices.find(d => d.id === id);
+      if (!dev) return;
+      const customerName = prompt('اسم العميل:', dev.customer_name || '') ?? dev.customer_name;
+      const notes = prompt('ملاحظات:', dev.notes || '') ?? dev.notes;
+      fetch(`/api/admin/devices/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        body: JSON.stringify({ customer_name: customerName, notes })
+      })
+      .then(res => res.json())
+      .then(updated => {
+        const idx = devices.findIndex(d => d.id === id);
+        if (idx !== -1) { devices[idx] = updated; renderDevices(); }
+        showToast('تم تحديث البيانات');
+      });
+    }
+
+    function deleteDevice(id) {
+      if (!confirm('هل تريد حذف هذا السجل نهائياً؟')) return;
+      fetch(`/api/admin/devices/${id}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-password': adminPassword }
+      })
+      .then(() => {
+        devices = devices.filter(d => d.id !== id);
+        renderDevices();
+        showToast('تم حذف السجل');
+      });
+    }
+
+    function copyDeviceId(deviceId) {
+      navigator.clipboard.writeText(deviceId);
+      showToast('تم نسخ معرف الجهاز');
     }
 
     function logout() {

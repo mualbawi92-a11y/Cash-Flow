@@ -230,7 +230,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Check activation status (from app)
+  // Register device (from app - called on first launch)
+  app.post("/api/register-device", async (req, res) => {
+    try {
+      const { device_id } = req.body;
+      if (!device_id) return res.json({ success: false });
+      await pool.query(
+        "INSERT INTO device_activations (device_id) VALUES ($1) ON CONFLICT (device_id) DO NOTHING",
+        [device_id]
+      );
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error registering device:", error);
+      res.json({ success: false });
+    }
+  });
+
+  // Check activation status (from app) - checks both tables
   app.post("/api/check-activation", async (req, res) => {
     try {
       const { device_id } = req.body;
@@ -239,6 +255,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json({ activated: false });
       }
 
+      // Check activation_codes table (old code-based system)
       const result = await pool.query(
         "SELECT code, activated_at, subscription_type FROM activation_codes WHERE device_id = $1 AND is_used = TRUE",
         [device_id]
@@ -249,7 +266,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
           activated: true, 
           code: result.rows[0].code, 
           activated_at: result.rows[0].activated_at,
-          subscription_type: result.rows[0].subscription_type || 'annual'
+          subscription_type: result.rows[0].subscription_type || 'lifetime'
+        });
+      }
+
+      // Check device_activations table (new direct activation system)
+      const devResult = await pool.query(
+        "SELECT activated_at, subscription_type FROM device_activations WHERE device_id = $1 AND status = 'activated'",
+        [device_id]
+      );
+
+      if (devResult.rows.length > 0) {
+        return res.json({ 
+          activated: true, 
+          activated_at: devResult.rows[0].activated_at,
+          subscription_type: devResult.rows[0].subscription_type || 'lifetime'
         });
       }
 
@@ -257,6 +288,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error checking activation:", error);
       res.json({ activated: false });
+    }
+  });
+
+  // Get all pending/activated devices (admin only)
+  app.get("/api/admin/devices", verifyAdmin, async (req, res) => {
+    try {
+      const result = await pool.query(
+        "SELECT * FROM device_activations ORDER BY registered_at DESC"
+      );
+      res.json(result.rows);
+    } catch (error) {
+      console.error("Error fetching devices:", error);
+      res.status(500).json({ error: "Failed to fetch devices" });
+    }
+  });
+
+  // Activate a device (admin only)
+  app.post("/api/admin/devices/:id/activate", verifyAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { customer_name, notes, subscription_type } = req.body;
+      const subType = subscription_type === 'annual' ? 'annual' : 'lifetime';
+      const result = await pool.query(
+        "UPDATE device_activations SET status = 'activated', activated_at = CURRENT_TIMESTAMP, customer_name = COALESCE($2, customer_name), notes = COALESCE($3, notes), subscription_type = $4 WHERE id = $1 RETURNING *",
+        [id, customer_name || null, notes || null, subType]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: "Device not found" });
+      res.json(result.rows[0]);
+    } catch (error) {
+      console.error("Error activating device:", error);
+      res.status(500).json({ error: "Failed to activate device" });
+    }
+  });
+
+  // Deactivate a device (admin only)
+  app.post("/api/admin/devices/:id/deactivate", verifyAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const result = await pool.query(
+        "UPDATE device_activations SET status = 'pending', activated_at = NULL WHERE id = $1 RETURNING *",
+        [id]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: "Device not found" });
+      res.json(result.rows[0]);
+    } catch (error) {
+      console.error("Error deactivating device:", error);
+      res.status(500).json({ error: "Failed to deactivate device" });
+    }
+  });
+
+  // Update device info (admin only)
+  app.put("/api/admin/devices/:id", verifyAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { customer_name, notes } = req.body;
+      const result = await pool.query(
+        "UPDATE device_activations SET customer_name = $2, notes = $3 WHERE id = $1 RETURNING *",
+        [id, customer_name || null, notes || null]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: "Device not found" });
+      res.json(result.rows[0]);
+    } catch (error) {
+      console.error("Error updating device:", error);
+      res.status(500).json({ error: "Failed to update device" });
+    }
+  });
+
+  // Delete device (admin only)
+  app.delete("/api/admin/devices/:id", verifyAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      await pool.query("DELETE FROM device_activations WHERE id = $1", [id]);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting device:", error);
+      res.status(500).json({ error: "Failed to delete device" });
     }
   });
 

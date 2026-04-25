@@ -1,8 +1,8 @@
 import { useState, useCallback, useEffect } from "react";
 import { 
   getSubscriptionStatus, 
-  activateWithCode,
   incrementOperationCount,
+  registerDevice,
   SubscriptionStatus 
 } from "@/lib/subscription";
 
@@ -26,6 +26,7 @@ export function useSubscription() {
   }, []);
 
   useEffect(() => {
+    registerDevice();
     loadStatus();
   }, [loadStatus]);
 
@@ -52,15 +53,6 @@ export function useSubscription() {
     return true;
   }, []);
 
-  const activateCode = useCallback(async (code: string): Promise<boolean> => {
-    const success = await activateWithCode(code);
-    if (success) {
-      await loadStatus();
-      setShowModal(false);
-    }
-    return success;
-  }, [loadStatus]);
-
   const closeModal = useCallback(() => {
     setShowModal(false);
   }, []);
@@ -69,14 +61,19 @@ export function useSubscription() {
     setShowModal(true);
   }, []);
 
+  const refreshAfterActivation = useCallback(async () => {
+    await loadStatus();
+    setShowModal(false);
+  }, [loadStatus]);
+
   return {
     status,
     loading,
     showModal,
     checkAndIncrement,
-    activateCode,
     closeModal,
     openModal,
     refresh: loadStatus,
+    refreshAfterActivation,
   };
 }

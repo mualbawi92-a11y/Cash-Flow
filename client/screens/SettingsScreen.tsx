@@ -357,8 +357,7 @@ export default function SettingsScreen() {
 
               {(!subStatus.isTrial && subStatus.isSubscribed) ? (
                 <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
-                  {subStatus.activationCode ? `كود: ${subStatus.activationCode}  |  ` : ""}
-                  متبقي {subStatus.daysRemaining} يوم
+                      متبقي {subStatus.daysRemaining} يوم
                   {subStatus.expiryDate ? `  |  ينتهي ${new Date(subStatus.expiryDate).toLocaleDateString("ar-IQ")}` : ""}
                 </ThemedText>
               ) : subStatus.isTrialExceeded ? (
@@ -385,9 +384,9 @@ export default function SettingsScreen() {
                 backgroundColor: subStatus.isTrialExceeded || subStatus.isExpired ? theme.error : theme.primary,
               }]}
             >
-              <Feather name="key" size={15} color="#fff" />
+              <Feather name="unlock" size={15} color="#fff" />
               <ThemedText style={[styles.activateBtnText]}>
-                {subStatus.isTrialExceeded || subStatus.isExpired ? "تفعيل الاشتراك الآن" : "أدخل كود التفعيل"}
+                {subStatus.isTrialExceeded || subStatus.isExpired ? "تفعيل البرنامج الآن" : "تواصل لتفعيل البرنامج"}
               </ThemedText>
             </Pressable>
           ) : null}

@@ -99,41 +99,44 @@
 
 
 ## Subscription System (نظام الاشتراك)
-- **الحالة الحالية**: مُفعّل — 100 عملية مجانية ثم يطلب الاشتراك (لتعطيله مؤقتاً: اجعل getSubscriptionStatus ترجع isSubscribed:true دائماً)
-- **النسخة التجريبية**: 100 عملية مجانية، بعدها يظهر نافذة الاشتراك
-- **بعد انتهاء الحد**: يظهر نافذة الاشتراك ولا يمكن إضافة عمليات جديدة
-- **تفعيل الاشتراك**: من الإعدادات → قسم "الاشتراك" → إدخال كود التفعيل
+- **الحالة الحالية**: مُفعّل — 100 عملية مجانية ثم يطلب التفعيل (لتعطيله مؤقتاً: اجعل getSubscriptionStatus ترجع isSubscribed:true دائماً)
+- **النسخة التجريبية**: 100 عملية مجانية، بعدها تظهر نافذة التفعيل
+- **بعد انتهاء الحد**: يظهر نافذة التفعيل ولا يمكن إضافة عمليات جديدة
 - **لإعادة تفعيل النظام**: أرجع الكود الأصلي لـ `getSubscriptionStatus()` في `client/lib/subscription.ts`
 
-### لوحة تحكم الأكواد (Admin Panel)
+### آلية التفعيل الجديدة (بدون أكواد - Apple-friendly):
+1. **تلقائي**: عند فتح التطبيق يُسجَّل معرف الجهاز (Device ID) في السيرفر تلقائياً
+2. **المستخدم**: عند انتهاء التجريبي، يشوف نافذة بمعرف جهازه + زر واتساب يرسل المعرف تلقائياً
+3. **الأدمن**: من لوحة التحكم → "طلبات التفعيل" → يشوف المعرف ويضغط "تفعيل الآن"
+4. **التحقق**: المستخدم يضغط "التحقق من التفعيل" في النافذة → يُفتح البرنامج مباشرة
+5. **الحماية**: التفعيل مرتبط بمعرف الجهاز (iOS vendorId / Android ID)
+
+### لوحة التحكم (Admin Panel)
 - **الرابط**: `/admin` (مثال: https://your-domain.replit.app/admin)
 - **كلمة المرور الافتراضية**: `admin123`
 - **تغيير كلمة المرور**: أضف متغير البيئة `ADMIN_PASSWORD` بالقيمة المطلوبة
-
-### آلية التفعيل:
-1. **توليد كود**: من لوحة التحكم → "توليد كود" → يمكن إضافة اسم العميل وملاحظات
-2. **إرسال الكود**: أرسل الكود للمستخدم عبر واتساب أو اتصال
-3. **التفعيل**: المستخدم يدخل الكود في التطبيق → يتم ربط الكود بمعرف الجهاز
-4. **الحماية**: الكود لا يمكن استخدامه على جهاز آخر بعد التفعيل
-5. **إعادة التعيين**: يمكن إلغاء ربط الكود بالجهاز من لوحة التحكم (لنقله لجهاز جديد)
+- **قسم "طلبات التفعيل"**: يعرض الأجهزة التي فتحت التطبيق مع حالتها (معلق/مفعل)
 
 ### الملفات:
-- `client/lib/subscription.ts`: منطق الاشتراك وتتبع العمليات والتواصل مع السيرفر
-- `client/hooks/useSubscription.ts`: Hook للاستخدام في الشاشات
-- `client/components/SubscriptionModal.tsx`: نافذة طلب الاشتراك
-- `server/routes.ts`: API endpoints للأكواد
+- `client/lib/subscription.ts`: منطق الاشتراك (registerDevice, checkServerActivation, getDeviceIdPublic)
+- `client/hooks/useSubscription.ts`: Hook للاستخدام في الشاشات (يستدعي registerDevice عند التحميل)
+- `client/components/SubscriptionModal.tsx`: نافذة التفعيل (Device ID + واتساب + تحقق)
+- `server/routes.ts`: API endpoints (register-device, check-activation, admin/devices)
 - `server/templates/admin-panel.html`: لوحة التحكم
 
 ### قاعدة البيانات:
-جدول `activation_codes`:
+جدول `activation_codes` (النظام القديم - لا يزال يعمل للتوافق):
+- `code`, `device_id`, `customer_name`, `is_used`, `activated_at`, `subscription_type`
+
+جدول `device_activations` (النظام الجديد):
 - `id`: معرف فريد
-- `code`: كود التفعيل (يبدأ بـ MHA)
-- `device_id`: معرف الجهاز المربوط
-- `customer_name`: اسم العميل
-- `is_used`: هل الكود مستخدم
-- `created_at`: تاريخ الإنشاء
-- `activated_at`: تاريخ التفعيل
+- `device_id`: معرف الجهاز (فريد)
+- `status`: pending | activated
+- `customer_name`: اسم العميل (اختياري)
 - `notes`: ملاحظات
+- `subscription_type`: lifetime | annual
+- `registered_at`: تاريخ التسجيل (تلقائي)
+- `activated_at`: تاريخ التفعيل
 
 ## Tech Stack
 - **Frontend**: React Native with Expo

@@ -235,6 +235,23 @@ export async function deactivateSubscription(): Promise<void> {
   await AsyncStorage.removeItem(ACTIVATION_DATE_KEY);
 }
 
+export async function registerDevice(): Promise<void> {
+  try {
+    const deviceId = await getDeviceId();
+    await fetch(new URL("/api/register-device", getApiUrl()).toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ device_id: deviceId }),
+    });
+  } catch {
+    // silent - registration is best-effort
+  }
+}
+
+export async function getDeviceIdPublic(): Promise<string> {
+  return getDeviceId();
+}
+
 export function getSubscriptionDays(): number {
   return SUBSCRIPTION_DAYS;
 }

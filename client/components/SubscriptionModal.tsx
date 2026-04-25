@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { View, StyleSheet, Modal, Pressable, Linking, TextInput, ScrollView, ActivityIndicator } from "react-native";
+import { View, StyleSheet, Modal, Pressable, Linking, ScrollView, ActivityIndicator, Clipboard } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { activateWithCode } from "@/lib/subscription";
+import { getDeviceIdPublic } from "@/lib/subscription";
 import { getApiUrl } from "@/lib/query-client";
 
 interface SubscriptionModalProps {
@@ -18,81 +18,79 @@ interface SubscriptionModalProps {
   trialLimit?: number;
 }
 
-interface Pricing {
-  annual_price: string;
-  lifetime_price: string;
+interface ContactInfo {
   whatsapp: string;
   phone: string;
 }
 
 export function SubscriptionModal({ visible, onClose, onActivated, isExpired, isTrialExceeded, operationCount, trialLimit }: SubscriptionModalProps) {
   const { theme } = useTheme();
-  const [activationCode, setActivationCode] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<"annual" | "lifetime">("annual");
-  const [pricing, setPricing] = useState<Pricing>({ annual_price: "", lifetime_price: "", whatsapp: "", phone: "" });
-  const [pricingLoaded, setPricingLoaded] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
-  const [successMsg, setSuccessMsg] = useState("");
+  const [contactInfo, setContactInfo] = useState<ContactInfo>({ whatsapp: "", phone: "" });
+  const [deviceId, setDeviceId] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [checkingActivation, setCheckingActivation] = useState(false);
 
   useEffect(() => {
     if (visible) {
-      setErrorMsg("");
-      setSuccessMsg("");
-      fetchPricing();
+      fetchContactInfo();
+      loadDeviceId();
     }
   }, [visible]);
 
-  const fetchPricing = async () => {
+  const fetchContactInfo = async () => {
     try {
       const res = await fetch(new URL("/api/contact-info", getApiUrl()).toString());
       const data = await res.json();
-      setPricing(data);
-    } catch {
-    } finally {
-      setPricingLoaded(true);
+      setContactInfo({ whatsapp: data.whatsapp || "", phone: data.phone || "" });
+    } catch {}
+  };
+
+  const loadDeviceId = async () => {
+    const id = await getDeviceIdPublic();
+    setDeviceId(id);
+  };
+
+  const handleCopyDeviceId = () => {
+    if (deviceId) {
+      Clipboard.setString(deviceId);
+      setCopied(true);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setTimeout(() => setCopied(false), 2000);
     }
   };
 
-  const handleActivate = async () => {
-    if (!activationCode.trim()) {
-      setErrorMsg("الرجاء إدخال كود التفعيل");
-      return;
-    }
-    setErrorMsg("");
-    setLoading(true);
-    const success = await activateWithCode(activationCode);
-    setLoading(false);
-
-    if (success) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setSuccessMsg("تم تفعيل الاشتراك بنجاح!");
-      setActivationCode("");
-      setTimeout(() => {
+  const handleCheckActivation = async () => {
+    setCheckingActivation(true);
+    try {
+      const { checkServerActivation } = await import("@/lib/subscription");
+      const activated = await checkServerActivation();
+      if (activated) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         if (onActivated) onActivated();
         onClose();
-      }, 1200);
-    } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      setErrorMsg("كود التفعيل غير صحيح أو مستخدم على جهاز آخر.");
-    }
+      } else {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      }
+    } catch {}
+    setCheckingActivation(false);
   };
 
   const handleCall = () => {
-    if (pricing.phone) Linking.openURL(`tel:${pricing.phone}`);
+    if (contactInfo.phone) Linking.openURL(`tel:${contactInfo.phone}`);
   };
 
   const handleWhatsApp = () => {
-    if (pricing.whatsapp) {
-      const num = pricing.whatsapp.replace(/^0/, "964");
-      const plan = selectedPlan === "annual" ? "السنوي" : "مدى الحياة";
-      const msg = encodeURIComponent(`مرحبا، أريد الاشتراك ${plan} في تطبيق محاسب`);
-      Linking.openURL(`https://wa.me/${num}?text=${msg}`);
-    }
+    const num = contactInfo.whatsapp
+      ? contactInfo.whatsapp.replace(/^0/, "964")
+      : "9647700000000";
+    const shortId = deviceId ? deviceId.slice(0, 16) : "";
+    const msg = encodeURIComponent(
+      `مرحبا، أريد تفعيل تطبيق محاسب\nمعرف جهازي: ${shortId}`
+    );
+    Linking.openURL(`https://wa.me/${num}?text=${msg}`);
   };
 
   const TEAL = "#0d9488";
-  const GOLD = "#d97706";
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -101,146 +99,84 @@ export function SubscriptionModal({ visible, onClose, onActivated, isExpired, is
           <View style={[styles.handle, { backgroundColor: theme.border }]} />
 
           <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+            {/* Header */}
             <View style={styles.header}>
               <View style={[styles.iconWrap, { backgroundColor: TEAL + "18" }]}>
-                <Feather name="star" size={32} color={TEAL} />
+                <Feather name="lock" size={32} color={TEAL} />
               </View>
               <ThemedText type="h2" style={styles.title}>
-                {isExpired ? "انتهى اشتراكك" : isTrialExceeded ? "انتهت الفترة التجريبية" : "اشترك في التطبيق"}
+                {isExpired ? "انتهى اشتراكك" : isTrialExceeded ? "انتهت الفترة التجريبية" : "تفعيل البرنامج"}
               </ThemedText>
               <ThemedText style={[styles.subtitle, { color: theme.textSecondary }]}>
                 {isExpired
-                  ? "اشتراكك منتهي. جدد للاستمرار."
+                  ? "اشتراكك منتهي. تواصل معنا لتجديده."
                   : isTrialExceeded
-                  ? `استخدمت ${operationCount} قيد من أصل ${trialLimit} قيد مجاني.`
-                  : "اختر الخطة المناسبة لك"}
+                  ? `استخدمت ${operationCount} قيد من أصل ${trialLimit} قيد مجاني. تواصل معنا للتفعيل.`
+                  : "تواصل معنا لتفعيل البرنامج"}
               </ThemedText>
             </View>
 
-            {/* خيارات الخطط */}
-            <View style={styles.plansRow}>
-              {/* سنوي */}
-              <Pressable
-                style={[
-                  styles.planCard,
-                  { borderColor: selectedPlan === "annual" ? TEAL : theme.border, backgroundColor: selectedPlan === "annual" ? TEAL + "0f" : theme.backgroundSecondary }
-                ]}
-                onPress={() => setSelectedPlan("annual")}
-              >
-                <View style={[styles.planIconWrap, { backgroundColor: TEAL + "20" }]}>
-                  <Feather name="calendar" size={22} color={TEAL} />
-                </View>
-                <ThemedText style={[styles.planName, { color: selectedPlan === "annual" ? TEAL : theme.text }]}>
-                  سنوي
+            {/* Device ID */}
+            <View style={[styles.deviceIdCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+              <ThemedText style={[styles.deviceIdLabel, { color: theme.textSecondary }]}>
+                معرف جهازك (أرسله لنا للتفعيل)
+              </ThemedText>
+              <Pressable style={styles.deviceIdRow} onPress={handleCopyDeviceId}>
+                <ThemedText style={[styles.deviceIdText, { color: TEAL }]} numberOfLines={1}>
+                  {deviceId ? deviceId.slice(0, 24) + (deviceId.length > 24 ? "..." : "") : "جاري التحميل..."}
                 </ThemedText>
-                <ThemedText style={[styles.planDuration, { color: theme.textSecondary }]}>
-                  360 يوم
-                </ThemedText>
-                {pricingLoaded ? (
-                  <ThemedText style={[styles.planPrice, { color: selectedPlan === "annual" ? TEAL : theme.text }]}>
-                    {pricing.annual_price || "تواصل معنا"}
+                <View style={[styles.copyBtn, { backgroundColor: copied ? "#22c55e18" : TEAL + "18", borderColor: copied ? "#22c55e" : TEAL }]}>
+                  <Feather name={copied ? "check" : "copy"} size={14} color={copied ? "#22c55e" : TEAL} />
+                  <ThemedText style={[styles.copyBtnText, { color: copied ? "#22c55e" : TEAL }]}>
+                    {copied ? "تم النسخ" : "نسخ"}
                   </ThemedText>
-                ) : (
-                  <ActivityIndicator size="small" color={TEAL} />
-                )}
-                {selectedPlan === "annual" ? (
-                  <View style={[styles.selectedDot, { backgroundColor: TEAL }]}>
-                    <Feather name="check" size={10} color="#fff" />
-                  </View>
-                ) : null}
-              </Pressable>
-
-              {/* مدى الحياة */}
-              <Pressable
-                style={[
-                  styles.planCard,
-                  { borderColor: selectedPlan === "lifetime" ? GOLD : theme.border, backgroundColor: selectedPlan === "lifetime" ? GOLD + "0f" : theme.backgroundSecondary }
-                ]}
-                onPress={() => setSelectedPlan("lifetime")}
-              >
-                <View style={[styles.planIconWrap, { backgroundColor: GOLD + "20" }]}>
-                  <Feather name="zap" size={22} color={GOLD} />
                 </View>
-                <ThemedText style={[styles.planName, { color: selectedPlan === "lifetime" ? GOLD : theme.text }]}>
-                  مدى الحياة
-                </ThemedText>
-                <ThemedText style={[styles.planDuration, { color: theme.textSecondary }]}>
-                  بدون انتهاء
-                </ThemedText>
-                {pricingLoaded ? (
-                  <ThemedText style={[styles.planPrice, { color: selectedPlan === "lifetime" ? GOLD : theme.text }]}>
-                    {pricing.lifetime_price || "تواصل معنا"}
-                  </ThemedText>
-                ) : (
-                  <ActivityIndicator size="small" color={GOLD} />
-                )}
-                {selectedPlan === "lifetime" ? (
-                  <View style={[styles.selectedDot, { backgroundColor: GOLD }]}>
-                    <Feather name="check" size={10} color="#fff" />
-                  </View>
-                ) : null}
               </Pressable>
             </View>
 
-            {/* أزرار التواصل */}
-            <ThemedText style={[styles.contactLabel, { color: theme.textSecondary }]}>
-              تواصل معنا للحصول على الكود:
-            </ThemedText>
+            {/* Steps */}
+            <View style={[styles.stepsCard, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+              <ThemedText style={[styles.stepsTitle, { color: theme.text }]}>خطوات التفعيل:</ThemedText>
+              {[
+                "انسخ معرف جهازك أعلاه",
+                "تواصل معنا عبر واتساب أو اتصال",
+                "أرسل معرف جهازك وانتظر التفعيل",
+                "اضغط على زر التحقق من التفعيل",
+              ].map((step, i) => (
+                <View key={i} style={styles.stepRow}>
+                  <View style={[styles.stepNum, { backgroundColor: TEAL }]}>
+                    <ThemedText style={styles.stepNumText}>{i + 1}</ThemedText>
+                  </View>
+                  <ThemedText style={[styles.stepText, { color: theme.textSecondary }]}>{step}</ThemedText>
+                </View>
+              ))}
+            </View>
+
+            {/* Contact Buttons */}
             <View style={styles.contactRow}>
-              <Pressable
-                onPress={handleCall}
-                style={[styles.contactBtn, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
-              >
+              <Pressable onPress={handleCall} style={[styles.contactBtn, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
                 <Feather name="phone" size={18} color={theme.primary} />
                 <ThemedText style={[styles.contactBtnText, { color: theme.primary }]}>اتصال</ThemedText>
               </Pressable>
-              <Pressable
-                onPress={handleWhatsApp}
-                style={[styles.contactBtn, { backgroundColor: "#25D36618", borderColor: "#25D366" }]}
-              >
+              <Pressable onPress={handleWhatsApp} style={[styles.contactBtn, { backgroundColor: "#25D36618", borderColor: "#25D366" }]}>
                 <Feather name="message-circle" size={18} color="#25D366" />
                 <ThemedText style={[styles.contactBtnText, { color: "#25D366" }]}>واتساب</ThemedText>
               </Pressable>
             </View>
 
-            {/* إدخال الكود */}
-            <View style={[styles.divider, { backgroundColor: theme.border }]} />
-            <ThemedText style={[styles.codeLabel, { color: theme.text }]}>
-              عندك كود؟ أدخله هنا:
-            </ThemedText>
-            <TextInput
-              value={activationCode}
-              onChangeText={(t) => { setActivationCode(t); setErrorMsg(""); }}
-              placeholder="MHAXXXXX"
-              placeholderTextColor={theme.textSecondary}
-              style={[styles.codeInput, {
-                backgroundColor: theme.backgroundSecondary,
-                borderColor: errorMsg ? "#ef4444" : successMsg ? "#22c55e" : theme.border,
-                color: theme.text
-              }]}
-              autoCapitalize="characters"
-              autoCorrect={false}
-            />
-
-            {errorMsg.length > 0 ? (
-              <ThemedText style={styles.errorText}>{errorMsg}</ThemedText>
-            ) : null}
-            {successMsg.length > 0 ? (
-              <ThemedText style={styles.successText}>{successMsg}</ThemedText>
-            ) : null}
-
+            {/* Check Activation Button */}
             <Pressable
-              onPress={handleActivate}
-              disabled={loading}
-              style={[styles.activateBtn, { backgroundColor: selectedPlan === "lifetime" ? GOLD : TEAL, opacity: loading ? 0.7 : 1 }]}
+              onPress={handleCheckActivation}
+              disabled={checkingActivation}
+              style={[styles.checkBtn, { backgroundColor: TEAL, opacity: checkingActivation ? 0.7 : 1 }]}
             >
-              {loading ? (
+              {checkingActivation ? (
                 <ActivityIndicator color="#fff" size="small" />
               ) : (
-                <Feather name="check-circle" size={18} color="#fff" />
+                <Feather name="refresh-cw" size={18} color="#fff" />
               )}
-              <ThemedText style={styles.activateBtnText}>
-                {loading ? "جاري التحقق..." : "تفعيل الاشتراك"}
+              <ThemedText style={styles.checkBtnText}>
+                {checkingActivation ? "جاري التحقق..." : "التحقق من التفعيل"}
               </ThemedText>
             </Pressable>
 
@@ -294,64 +230,84 @@ const styles = StyleSheet.create({
   subtitle: {
     textAlign: "center",
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 22,
   },
-  plansRow: {
-    flexDirection: "row",
-    gap: Spacing.md,
-    marginBottom: Spacing.lg,
-  },
-  planCard: {
-    flex: 1,
-    borderWidth: 2,
-    borderRadius: BorderRadius.xl,
+  deviceIdCard: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1.5,
     padding: Spacing.md,
-    alignItems: "center",
-    position: "relative",
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
-  planIconWrap: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: Spacing.sm,
-  },
-  planName: {
-    fontSize: 16,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  planDuration: {
+  deviceIdLabel: {
     fontSize: 12,
     marginBottom: Spacing.sm,
+    textAlign: "right",
   },
-  planPrice: {
-    fontSize: 14,
+  deviceIdRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+  },
+  deviceIdText: {
+    fontSize: 13,
+    fontWeight: "700",
+    flex: 1,
+    textAlign: "right",
+    letterSpacing: 0.5,
+  },
+  copyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  copyBtnText: {
+    fontSize: 12,
     fontWeight: "600",
-    textAlign: "center",
   },
-  selectedDot: {
-    position: "absolute",
-    top: 10,
-    left: 10,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+  stepsCard: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    padding: Spacing.md,
+    marginBottom: Spacing.lg,
+    gap: Spacing.sm,
+  },
+  stepsTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    marginBottom: 4,
+    textAlign: "right",
+  },
+  stepRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  stepNum: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     justifyContent: "center",
     alignItems: "center",
   },
-  contactLabel: {
-    fontSize: 14,
-    textAlign: "center",
-    marginBottom: Spacing.md,
+  stepNumText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  stepText: {
+    fontSize: 13,
+    flex: 1,
+    textAlign: "right",
   },
   contactRow: {
     flexDirection: "row",
     gap: Spacing.md,
-    marginBottom: Spacing.lg,
+    marginBottom: Spacing.md,
   },
   contactBtn: {
     flex: 1,
@@ -367,39 +323,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontSize: 14,
   },
-  divider: {
-    height: 1,
-    marginBottom: Spacing.lg,
-  },
-  codeLabel: {
-    fontSize: 14,
-    fontWeight: "600",
-    marginBottom: Spacing.sm,
-    textAlign: "right",
-  },
-  codeInput: {
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1.5,
-    padding: Spacing.md,
-    fontSize: 18,
-    fontWeight: "700",
-    textAlign: "center",
-    letterSpacing: 3,
-    marginBottom: Spacing.sm,
-  },
-  errorText: {
-    color: "#ef4444",
-    fontSize: 13,
-    textAlign: "center",
-    marginBottom: Spacing.sm,
-  },
-  successText: {
-    color: "#22c55e",
-    fontSize: 13,
-    textAlign: "center",
-    marginBottom: Spacing.sm,
-  },
-  activateBtn: {
+  checkBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -408,7 +332,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     marginBottom: Spacing.md,
   },
-  activateBtnText: {
+  checkBtnText: {
     color: "#fff",
     fontWeight: "700",
     fontSize: 16,
