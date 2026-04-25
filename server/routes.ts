@@ -146,6 +146,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get app config - public endpoint (used by app to check review mode)
+  app.get("/api/app-config", async (req, res) => {
+    try {
+      const result = await pool.query("SELECT value FROM admin_settings WHERE key = 'review_mode'");
+      const reviewMode = result.rows.length > 0 && result.rows[0].value === 'true';
+      res.json({ reviewMode });
+    } catch {
+      res.json({ reviewMode: false });
+    }
+  });
+
+  // Toggle review mode (admin only)
+  app.post("/api/admin/review-mode", verifyAdmin, async (req, res) => {
+    try {
+      const { enabled } = req.body;
+      const value = enabled ? 'true' : 'false';
+      await pool.query(
+        "INSERT INTO admin_settings (key, value) VALUES ('review_mode', $1) ON CONFLICT (key) DO UPDATE SET value = $1",
+        [value]
+      );
+      res.json({ success: true, reviewMode: enabled });
+    } catch (error) {
+      console.error("Error toggling review mode:", error);
+      res.status(500).json({ error: "Failed to toggle review mode" });
+    }
+  });
+
   // Get contact info (public - for app to show)
   app.get("/api/contact-info", async (req, res) => {
     try {

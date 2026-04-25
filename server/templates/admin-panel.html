@@ -334,6 +334,23 @@
       <button class="secondary" onclick="logout()">تسجيل الخروج</button>
     </div>
 
+    <!-- بطاقة وضع المراجعة (Apple Review Mode) -->
+    <div id="review-mode-card" class="card" style="border:2px solid #6366f1;background:rgba(99,102,241,0.08);margin-bottom:20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h2 style="margin:0 0 6px;color:#818cf8;">وضع مراجعة Apple Store</h2>
+          <p style="margin:0;font-size:13px;color:rgba(255,255,255,0.6);">
+            عند تفعيله: جميع المستخدمين يُعامَلون كمشتركين — لا تظهر نافذة التفعيل أبداً.
+            <br>فعّله قبل إرسال التطبيق لـ Apple، وأطفئه بعد الموافقة.
+          </p>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;">
+          <span id="review-mode-badge" style="font-size:13px;font-weight:700;padding:5px 14px;border-radius:20px;background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.5);">جاري التحميل...</span>
+          <button id="review-mode-btn" onclick="toggleReviewMode()" style="width:auto;padding:10px 24px;margin:0;font-size:14px;font-weight:700;">...</button>
+        </div>
+      </div>
+    </div>
+
     <div class="stats" id="stats">
       <div class="stat-card">
         <div class="stat-number" id="total-codes">0</div>
@@ -436,11 +453,43 @@
     </div>
   </div>
 
+  <!-- نافذة التفعيل المحسّنة -->
+  <div id="activate-modal" class="edit-modal-overlay hidden" onclick="if(event.target===this)closeActivateModal()">
+    <div class="edit-modal">
+      <h3 style="color:#f59e0b;">تفعيل الجهاز</h3>
+      <input type="hidden" id="activate-device-id">
+      <input type="text" id="activate-customer-name" placeholder="اسم العميل (اختياري)" style="margin-bottom:10px;">
+      <p style="color:rgba(255,255,255,0.6);font-size:13px;margin-bottom:8px;">نوع الاشتراك:</p>
+      <div style="display:flex;gap:10px;margin-bottom:15px;">
+        <label style="flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;cursor:pointer;border:2px solid transparent;transition:border 0.2s;" id="act-label-annual">
+          <input type="radio" name="act-sub-type" value="annual" checked onchange="highlightActivateType()" style="width:18px;height:18px;margin:0;flex-shrink:0;">
+          <div>
+            <div style="font-weight:600;font-size:14px;">سنوي</div>
+            <div style="font-size:11px;opacity:0.6;">360 يوم</div>
+          </div>
+        </label>
+        <label style="flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;cursor:pointer;border:2px solid transparent;transition:border 0.2s;" id="act-label-lifetime">
+          <input type="radio" name="act-sub-type" value="lifetime" onchange="highlightActivateType()" style="width:18px;height:18px;margin:0;flex-shrink:0;">
+          <div>
+            <div style="font-weight:600;font-size:14px;">مدى الحياة</div>
+            <div style="font-size:11px;opacity:0.6;">بدون انتهاء</div>
+          </div>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button onclick="confirmActivate()" style="background:linear-gradient(135deg,#f59e0b,#d97706);">تفعيل الآن</button>
+        <button class="secondary" onclick="closeActivateModal()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let adminPassword = '';
     let codes = [];
     let devices = [];
     const SUBSCRIPTION_DAYS = 360;
+
+    let reviewModeActive = false;
 
     function login() {
       const password = document.getElementById('password-input').value;
@@ -464,8 +513,59 @@
           renderCodes();
           loadSettings();
           loadDevices();
+          loadReviewMode();
           highlightType();
         }
+      });
+    }
+
+    function loadReviewMode() {
+      fetch('/api/app-config')
+        .then(res => res.json())
+        .then(config => {
+          reviewModeActive = !!config.reviewMode;
+          updateReviewModeUI();
+        })
+        .catch(() => {
+          reviewModeActive = false;
+          updateReviewModeUI();
+        });
+    }
+
+    function updateReviewModeUI() {
+      const badge = document.getElementById('review-mode-badge');
+      const btn = document.getElementById('review-mode-btn');
+      if (reviewModeActive) {
+        badge.textContent = 'مفعّل';
+        badge.style.background = 'rgba(34,197,94,0.2)';
+        badge.style.color = '#4ade80';
+        btn.textContent = 'إيقاف وضع المراجعة';
+        btn.style.background = 'linear-gradient(135deg,#dc2626,#b91c1c)';
+      } else {
+        badge.textContent = 'متوقف';
+        badge.style.background = 'rgba(255,255,255,0.08)';
+        badge.style.color = 'rgba(255,255,255,0.4)';
+        btn.textContent = 'تفعيل وضع المراجعة';
+        btn.style.background = 'linear-gradient(135deg,#6366f1,#4f46e5)';
+      }
+    }
+
+    function toggleReviewMode() {
+      const newState = !reviewModeActive;
+      const msg = newState
+        ? 'تأكيد: سيُعامَل جميع المستخدمين كمشتركين. هل تريد تفعيل وضع المراجعة؟'
+        : 'تأكيد: سيعود النظام لوضعه الطبيعي. هل تريد إيقاف وضع المراجعة؟';
+      if (!confirm(msg)) return;
+      fetch('/api/admin/review-mode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        body: JSON.stringify({ enabled: newState })
+      })
+      .then(res => res.json())
+      .then(() => {
+        reviewModeActive = newState;
+        updateReviewModeUI();
+        showToast(newState ? 'تم تفعيل وضع المراجعة' : 'تم إيقاف وضع المراجعة');
       });
     }
 
@@ -538,8 +638,21 @@
 
     function activateDevice(id) {
       const dev = devices.find(d => d.id === id);
-      const customerName = prompt('اسم العميل (اختياري):', dev?.customer_name || '') ?? '';
-      const subType = confirm('مدى الحياة؟\nاضغط موافق للتفعيل مدى الحياة، إلغاء للسنوي') ? 'lifetime' : 'annual';
+      document.getElementById('activate-device-id').value = id;
+      document.getElementById('activate-customer-name').value = dev?.customer_name || '';
+      document.querySelector('input[name="act-sub-type"][value="annual"]').checked = true;
+      highlightActivateType();
+      document.getElementById('activate-modal').classList.remove('hidden');
+    }
+
+    function closeActivateModal() {
+      document.getElementById('activate-modal').classList.add('hidden');
+    }
+
+    function confirmActivate() {
+      const id = parseInt(document.getElementById('activate-device-id').value);
+      const customerName = document.getElementById('activate-customer-name').value;
+      const subType = document.querySelector('input[name="act-sub-type"]:checked')?.value || 'annual';
 
       fetch(`/api/admin/devices/${id}/activate`, {
         method: 'POST',
@@ -550,8 +663,15 @@
       .then(updated => {
         const idx = devices.findIndex(d => d.id === id);
         if (idx !== -1) { devices[idx] = updated; renderDevices(); }
-        showToast('تم تفعيل الجهاز بنجاح');
+        closeActivateModal();
+        showToast(`تم تفعيل الجهاز - ${subType === 'lifetime' ? 'مدى الحياة' : 'سنوي'}`);
       });
+    }
+
+    function highlightActivateType() {
+      const val = document.querySelector('input[name="act-sub-type"]:checked')?.value;
+      document.getElementById('act-label-annual').style.borderColor = val === 'annual' ? '#4ecdc4' : 'transparent';
+      document.getElementById('act-label-lifetime').style.borderColor = val === 'lifetime' ? '#f59e0b' : 'transparent';
     }
 
     function deactivateDevice(id) {

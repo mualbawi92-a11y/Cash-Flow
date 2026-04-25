@@ -85,6 +85,23 @@ export async function incrementOperationCount(): Promise<number> {
 
 export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
   try {
+    // وضع المراجعة: إذا فعّله الأدمن من لوحة التحكم، الكل يُعامَل كمشترك
+    try {
+      const configRes = await fetch(new URL("/api/app-config", getApiUrl()).toString());
+      const config = await configRes.json();
+      if (config.reviewMode) {
+        return {
+          isSubscribed: true,
+          isTrial: false,
+          daysRemaining: 9999,
+          isExpired: false,
+          operationCount: 0,
+          trialLimit: FREE_TRIAL_LIMIT,
+          isTrialExceeded: false,
+        };
+      }
+    } catch { /* silent */ }
+
     const opCount = await getOperationCount();
     const isTrialExceeded = opCount >= FREE_TRIAL_LIMIT;
 
