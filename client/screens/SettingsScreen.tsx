@@ -25,6 +25,7 @@ import { Spacing, BorderRadius, ThemesList, ThemeName } from "@/constants/theme"
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { useSubscription } from "@/hooks/useSubscription";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
+import { useFontSettings, FontFamily, FontSizeLevel, FontWeightLevel, FONT_SIZE_LABELS, FONT_WEIGHT_LABELS, FONT_FAMILY_LABELS } from "@/contexts/FontSettingsContext";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -51,7 +52,9 @@ export default function SettingsScreen() {
   const [showRecalculateDialog, setShowRecalculateDialog] = useState(false);
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
+  const [showFontModal, setShowFontModal] = useState(false);
   const { status: subStatus, showModal: showSubModal, closeModal: closeSubModal, openModal: openSubModal, refresh: refreshSub } = useSubscription();
+  const { fontFamily, fontSizeLevel, fontWeightLevel, setFontFamily, setFontSizeLevel, setFontWeightLevel } = useFontSettings();
 
 
   const loadSettings = useCallback(async () => {
@@ -323,74 +326,76 @@ export default function SettingsScreen() {
           paddingHorizontal: Spacing.lg,
         }}
       >
-        <ThemedText type="h4" style={styles.sectionTitle}>الاشتراك</ThemedText>
+        {!subStatus.isReviewMode ? (
+          <>
+            <ThemedText type="h4" style={styles.sectionTitle}>الاشتراك</ThemedText>
 
-        {/* كارت الاشتراك */}
-        <View style={[styles.subscriptionCard, {
-          backgroundColor: (!subStatus.isTrial && subStatus.isSubscribed) ? theme.success + "12"
-            : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error + "12"
-            : theme.primary + "10",
-          borderColor: (!subStatus.isTrial && subStatus.isSubscribed) ? theme.success
-            : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error
-            : theme.primary,
-        }]}>
-          <View style={styles.subscriptionRow}>
-            <Feather
-              name={(!subStatus.isTrial && subStatus.isSubscribed) ? "check-circle" : subStatus.isExpired || subStatus.isTrialExceeded ? "alert-circle" : "clock"}
-              size={24}
-              color={(!subStatus.isTrial && subStatus.isSubscribed) ? theme.success : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error : theme.primary}
-            />
-            <View style={{ flex: 1, marginRight: Spacing.md }}>
-              <ThemedText type="h4" style={{
-                color: (!subStatus.isTrial && subStatus.isSubscribed) ? theme.success
-                  : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error
-                  : theme.primary
-              }}>
-                {(!subStatus.isTrial && subStatus.isSubscribed)
-                  ? "الاشتراك فعال"
-                  : subStatus.isExpired
-                  ? "انتهى الاشتراك"
-                  : subStatus.isTrialExceeded
-                  ? "انتهت الفترة التجريبية"
-                  : "نسخة تجريبية"}
-              </ThemedText>
+            <View style={[styles.subscriptionCard, {
+              backgroundColor: (!subStatus.isTrial && subStatus.isSubscribed) ? theme.success + "12"
+                : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error + "12"
+                : theme.primary + "10",
+              borderColor: (!subStatus.isTrial && subStatus.isSubscribed) ? theme.success
+                : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error
+                : theme.primary,
+            }]}>
+              <View style={styles.subscriptionRow}>
+                <Feather
+                  name={(!subStatus.isTrial && subStatus.isSubscribed) ? "check-circle" : subStatus.isExpired || subStatus.isTrialExceeded ? "alert-circle" : "clock"}
+                  size={24}
+                  color={(!subStatus.isTrial && subStatus.isSubscribed) ? theme.success : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error : theme.primary}
+                />
+                <View style={{ flex: 1, marginRight: Spacing.md }}>
+                  <ThemedText type="h4" style={{
+                    color: (!subStatus.isTrial && subStatus.isSubscribed) ? theme.success
+                      : subStatus.isExpired || subStatus.isTrialExceeded ? theme.error
+                      : theme.primary
+                  }}>
+                    {(!subStatus.isTrial && subStatus.isSubscribed)
+                      ? "الاشتراك فعال"
+                      : subStatus.isExpired
+                      ? "انتهى الاشتراك"
+                      : subStatus.isTrialExceeded
+                      ? "انتهت الفترة التجريبية"
+                      : "نسخة تجريبية"}
+                  </ThemedText>
 
-              {(!subStatus.isTrial && subStatus.isSubscribed) ? (
-                <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
+                  {(!subStatus.isTrial && subStatus.isSubscribed) ? (
+                    <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
                       متبقي {subStatus.daysRemaining} يوم
-                  {subStatus.expiryDate ? `  |  ينتهي ${new Date(subStatus.expiryDate).toLocaleDateString("ar-IQ")}` : ""}
-                </ThemedText>
-              ) : subStatus.isTrialExceeded ? (
-                <ThemedText type="small" style={{ color: theme.error, marginTop: 2 }}>
-                  استخدمت {subStatus.operationCount} / {subStatus.trialLimit} قيد — يجب التفعيل للمتابعة
-                </ThemedText>
-              ) : subStatus.isExpired ? (
-                <ThemedText type="small" style={{ color: theme.error, marginTop: 2 }}>
-                  انتهت صلاحية الكود — يرجى تجديد الاشتراك
-                </ThemedText>
-              ) : (
-                <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
-                  {subStatus.operationCount} / {subStatus.trialLimit} قيد مستخدم — يمكنك التفعيل الآن
-                </ThemedText>
-              )}
-            </View>
-          </View>
+                      {subStatus.expiryDate ? `  |  ينتهي ${new Date(subStatus.expiryDate).toLocaleDateString("ar-IQ")}` : ""}
+                    </ThemedText>
+                  ) : subStatus.isTrialExceeded ? (
+                    <ThemedText type="small" style={{ color: theme.error, marginTop: 2 }}>
+                      استخدمت {subStatus.operationCount} / {subStatus.trialLimit} قيد — يجب التفعيل للمتابعة
+                    </ThemedText>
+                  ) : subStatus.isExpired ? (
+                    <ThemedText type="small" style={{ color: theme.error, marginTop: 2 }}>
+                      انتهت صلاحية الكود — يرجى تجديد الاشتراك
+                    </ThemedText>
+                  ) : (
+                    <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
+                      {subStatus.operationCount} / {subStatus.trialLimit} قيد مستخدم — يمكنك التفعيل الآن
+                    </ThemedText>
+                  )}
+                </View>
+              </View>
 
-          {/* زر تفعيل الاشتراك - يظهر دائماً ما لم يكن الاشتراك فعال */}
-          {(subStatus.isTrial || subStatus.isExpired || subStatus.isTrialExceeded) ? (
-            <Pressable
-              onPress={openSubModal}
-              style={[styles.activateBtn, {
-                backgroundColor: subStatus.isTrialExceeded || subStatus.isExpired ? theme.error : theme.primary,
-              }]}
-            >
-              <Feather name="unlock" size={15} color="#fff" />
-              <ThemedText style={[styles.activateBtnText]}>
-                {subStatus.isTrialExceeded || subStatus.isExpired ? "تفعيل البرنامج الآن" : "تواصل لتفعيل البرنامج"}
-              </ThemedText>
-            </Pressable>
-          ) : null}
-        </View>
+              {(subStatus.isTrial || subStatus.isExpired || subStatus.isTrialExceeded) ? (
+                <Pressable
+                  onPress={openSubModal}
+                  style={[styles.activateBtn, {
+                    backgroundColor: subStatus.isTrialExceeded || subStatus.isExpired ? theme.error : theme.primary,
+                  }]}
+                >
+                  <Feather name="unlock" size={15} color="#fff" />
+                  <ThemedText style={[styles.activateBtnText]}>
+                    {subStatus.isTrialExceeded || subStatus.isExpired ? "تفعيل البرنامج الآن" : "تواصل لتفعيل البرنامج"}
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+            </View>
+          </>
+        ) : null}
 
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>الإعدادات العامة</ThemedText>
 
@@ -440,64 +445,11 @@ export default function SettingsScreen() {
           }}
         />
 
-        <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>إدارة الحسابات</ThemedText>
-
         <SettingsItem
-          icon="download"
-          label="استيراد معاملات"
-          value={importLoading ? "جاري الاستيراد..." : "اختر ملف إكسل"}
-          onPress={async () => {
-            if (importLoading) return;
-            try {
-              const result = await DocumentPicker.getDocumentAsync({
-                type: "*/*",
-                copyToCacheDirectory: true,
-              });
-              if (result.canceled || !result.assets?.length) return;
-              const file = result.assets[0];
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              setImportLoading(true);
-              const stats = await importExcelData(file.uri, file.name, file.mimeType || undefined);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              Alert.alert("تم الاستيراد", `تم إنشاء ${stats.accountsCreated} حساب واستيراد ${stats.transactionsImported} قيد بنجاح`);
-              loadAccounts();
-            } catch (error: any) {
-              console.log("Import error:", error);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              Alert.alert("خطأ في الاستيراد", error?.message || "فشل استيراد البيانات");
-            } finally {
-              setImportLoading(false);
-            }
-          }}
-        />
-
-        <SettingsItem
-          icon="file-text"
-          label="استيراد أرصدة"
-          value={importLoading ? "جاري الاستيراد..." : "اختر ملف إكسل"}
-          onPress={async () => {
-            if (importLoading) return;
-            try {
-              const result = await DocumentPicker.getDocumentAsync({
-                type: "*/*",
-                copyToCacheDirectory: true,
-              });
-              if (result.canceled || !result.assets?.length) return;
-              const file = result.assets[0];
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              setImportLoading(true);
-              const stats = await importBalanceSheet(file.uri, file.name, file.mimeType || undefined);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              Alert.alert("تم الاستيراد", `تم إنشاء ${stats.accountsCreated} حساب وتعيين ${stats.balancesSet} رصيد بنجاح`);
-              loadAccounts();
-            } catch (error: any) {
-              console.log("Balance import error:", error);
-              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-              Alert.alert("خطأ في الاستيراد", error?.message || "فشل استيراد الأرصدة");
-            } finally {
-              setImportLoading(false);
-            }
-          }}
+          icon="type"
+          label="إعدادات الخط"
+          value={`${FONT_FAMILY_LABELS[fontFamily]} — ${FONT_SIZE_LABELS[fontSizeLevel]} — ${FONT_WEIGHT_LABELS[fontWeightLevel]}`}
+          onPress={() => setShowFontModal(true)}
         />
 
       </ScrollView>
@@ -860,6 +812,97 @@ export default function SettingsScreen() {
               <Feather name="chevron-left" size={20} color={theme.error} />
             </Pressable>
 
+          </View>
+        </View>
+      </Modal>
+
+      {/* نافذة إعدادات الخط */}
+      <Modal visible={showFontModal} animationType="slide" transparent>
+        <View style={[styles.fontModalOverlay]}>
+          <View style={[styles.fontModalContainer, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
+            <View style={[styles.modalHeader, { paddingTop: Spacing.lg, borderBottomColor: theme.cardBorder, borderBottomWidth: 1, marginBottom: Spacing.lg }]}>
+              <ThemedText type="h3">إعدادات الخط</ThemedText>
+              <Pressable onPress={() => setShowFontModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="x" size={22} color={theme.text} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl }}>
+
+              {/* نوع الخط */}
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm, fontWeight: "600" }}>نوع الخط</ThemedText>
+              <View style={styles.fontOptionsRow}>
+                {(["Tajawal", "Cairo"] as FontFamily[]).map(f => (
+                  <Pressable
+                    key={f}
+                    onPress={() => { setFontFamily(f); Haptics.selectionAsync(); }}
+                    style={[styles.fontOption, {
+                      backgroundColor: fontFamily === f ? theme.primary + "20" : theme.backgroundSecondary,
+                      borderColor: fontFamily === f ? theme.primary : theme.cardBorder,
+                    }]}
+                  >
+                    <ThemedText type="small" style={{ color: fontFamily === f ? theme.primary : theme.text, fontWeight: fontFamily === f ? "700" : "400" }}>
+                      {FONT_FAMILY_LABELS[f]}
+                    </ThemedText>
+                    <ThemedText style={{ fontSize: 11, color: theme.textSecondary, textAlign: "center" }}>
+                      {f === "Tajawal" ? "تجوال" : "كايرو"}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+
+              {/* حجم الخط */}
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm, marginTop: Spacing.lg, fontWeight: "600" }}>حجم الخط</ThemedText>
+              <View style={styles.fontOptionsRow}>
+                {(["sm", "md", "lg", "xl"] as FontSizeLevel[]).map(s => (
+                  <Pressable
+                    key={s}
+                    onPress={() => { setFontSizeLevel(s); Haptics.selectionAsync(); }}
+                    style={[styles.fontOption, {
+                      backgroundColor: fontSizeLevel === s ? theme.primary + "20" : theme.backgroundSecondary,
+                      borderColor: fontSizeLevel === s ? theme.primary : theme.cardBorder,
+                    }]}
+                  >
+                    <ThemedText type="small" style={{ color: fontSizeLevel === s ? theme.primary : theme.text, fontWeight: fontSizeLevel === s ? "700" : "400" }}>
+                      {FONT_SIZE_LABELS[s]}
+                    </ThemedText>
+                    <ThemedText style={{ fontSize: 10, color: theme.textSecondary }}>
+                      {s === "sm" ? "أ" : s === "md" ? "أأ" : s === "lg" ? "أأأ" : "أأأأ"}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+
+              {/* سمك الخط */}
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm, marginTop: Spacing.lg, fontWeight: "600" }}>سمك الخط</ThemedText>
+              <View style={styles.fontOptionsRow}>
+                {(["normal", "medium", "bold"] as FontWeightLevel[]).map(w => (
+                  <Pressable
+                    key={w}
+                    onPress={() => { setFontWeightLevel(w); Haptics.selectionAsync(); }}
+                    style={[styles.fontOption, {
+                      backgroundColor: fontWeightLevel === w ? theme.primary + "20" : theme.backgroundSecondary,
+                      borderColor: fontWeightLevel === w ? theme.primary : theme.cardBorder,
+                    }]}
+                  >
+                    <ThemedText type="small" style={{
+                      color: fontWeightLevel === w ? theme.primary : theme.text,
+                      fontWeight: w === "normal" ? "400" : w === "medium" ? "600" : "700",
+                    }}>
+                      {FONT_WEIGHT_LABELS[w]}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+
+              {/* معاينة */}
+              <View style={[styles.fontPreview, { backgroundColor: theme.backgroundSecondary, borderColor: theme.cardBorder, marginTop: Spacing.xl }]}>
+                <ThemedText type="h4">معاينة النص</ThemedText>
+                <ThemedText type="body" style={{ marginTop: 4 }}>هذا مثال على نص عادي في التطبيق</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>حساب العميل — الرصيد: ١٠٠٠ دولار</ThemedText>
+              </View>
+
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -1237,5 +1280,38 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
     alignItems: "center",
     justifyContent: "center",
+  },
+  fontModalOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(0,0,0,0.5)",
+  },
+  fontModalContainer: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    maxHeight: "85%",
+    paddingBottom: 20,
+  },
+  fontOptionsRow: {
+    flexDirection: "row-reverse",
+    gap: Spacing.sm,
+    flexWrap: "wrap",
+  },
+  fontOption: {
+    flex: 1,
+    minWidth: 70,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1.5,
+    gap: 4,
+  },
+  fontPreview: {
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
   },
 });

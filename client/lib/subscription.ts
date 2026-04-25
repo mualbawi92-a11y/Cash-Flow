@@ -27,6 +27,7 @@ export interface SubscriptionStatus {
   operationCount: number;
   trialLimit: number;
   isTrialExceeded: boolean;
+  isReviewMode?: boolean;
 }
 
 async function getDeviceId(): Promise<string> {
@@ -98,6 +99,7 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
           operationCount: 0,
           trialLimit: FREE_TRIAL_LIMIT,
           isTrialExceeded: false,
+          isReviewMode: true,
         };
       }
     } catch { /* silent */ }
