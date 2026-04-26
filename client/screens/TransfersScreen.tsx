@@ -33,7 +33,12 @@ export default function TransfersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<"all" | "incoming" | "outgoing">("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [dateFrom, setDateFrom] = useState<Date>(new Date());
+  const [dateFrom, setDateFrom] = useState<Date>(() => {
+    const d = new Date();
+    d.setDate(1);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
   const [dateTo, setDateTo] = useState<Date>(new Date());
   const [currencyFilter, setCurrencyFilter] = useState<string>("all");
 

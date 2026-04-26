@@ -77,7 +77,8 @@ export function DatePickerField({ value, onChange, label }: DatePickerFieldProps
                   if (Platform.OS === "android") setShowPicker(false);
                   if (selectedDate) onChange(selectedDate);
                 }}
-                themeVariant="dark"
+                themeVariant="light"
+                textColor="#000000"
               />
               {Platform.OS === "ios" ? (
                 <Pressable onPress={() => setShowPicker(false)} style={[styles.doneButton, { backgroundColor: theme.primary }]}>

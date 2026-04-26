@@ -32,7 +32,12 @@ export default function BankDepositsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [dateFrom, setDateFrom] = useState<Date>(new Date());
+  const [dateFrom, setDateFrom] = useState<Date>(() => {
+    const d = new Date();
+    d.setDate(1);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  });
   const [dateTo, setDateTo] = useState<Date>(new Date());
   const [currencyFilter, setCurrencyFilter] = useState<string>("all");
 

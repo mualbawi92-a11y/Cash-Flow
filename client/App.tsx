@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { StyleSheet, Platform, useWindowDimensions } from "react-native";
+import { StyleSheet, Platform, useWindowDimensions, View } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -46,9 +46,7 @@ export default function App() {
     init();
   }, []);
 
-  if (Platform.OS !== "web" && !fontsLoaded) {
-    return null;
-  }
+  const fontsReady = Platform.OS === "web" || fontsLoaded;
 
   if (isDesktopWeb) {
     return (
@@ -71,15 +69,20 @@ export default function App() {
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
+          {/* FontSettingsProvider is ALWAYS mounted so settings never reset */}
           <FontSettingsProvider>
             <SafeAreaProvider>
               <GestureHandlerRootView style={styles.root}>
-                <KeyboardProvider>
-                  <NavigationContainer>
-                    <RootStackNavigator />
-                  </NavigationContainer>
-                  <StatusBar style="light" />
-                </KeyboardProvider>
+                {fontsReady ? (
+                  <KeyboardProvider>
+                    <NavigationContainer>
+                      <RootStackNavigator />
+                    </NavigationContainer>
+                    <StatusBar style="light" />
+                  </KeyboardProvider>
+                ) : (
+                  <View style={styles.root} />
+                )}
               </GestureHandlerRootView>
             </SafeAreaProvider>
           </FontSettingsProvider>
