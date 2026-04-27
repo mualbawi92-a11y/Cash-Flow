@@ -1,13 +1,10 @@
-import React, { useRef, useState } from "react";
-import { View, StyleSheet, ScrollView, Pressable, Modal, Platform } from "react-native";
+import React, { useState } from "react";
+import { View, StyleSheet, ScrollView, Pressable, Modal, Share } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import * as Sharing from "expo-sharing";
-// @ts-ignore
-import { captureRef } from "react-native-view-shot";
 
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -63,7 +60,6 @@ export default function TransactionDetailsScreen() {
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const viewShotRef = useRef<View>(null);
 
   const formattedDate = new Date(transaction.createdAt).toLocaleDateString("ar-IQ", {
     year: "numeric",
@@ -108,32 +104,23 @@ export default function TransactionDetailsScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSharing(true);
     try {
-      if (Platform.OS !== "web" && viewShotRef.current) {
-        const uri = await captureRef(viewShotRef, { format: "jpg", quality: 0.95 });
-        const canShare = await Sharing.isAvailableAsync();
-        if (canShare) {
-          await Sharing.shareAsync(uri, { mimeType: "image/jpeg", dialogTitle: "مشاركة تفاصيل المعاملة" });
-        }
-      } else {
-        const lines: string[] = [
-          `══ ${getTransactionTypeName(transaction.type)} ══`,
-          `رقم المعاملة: ${transaction.id}`,
-          `الحالة: ${getTransactionStatusName(transaction.status)}`,
-          `التاريخ: ${formattedDate}`,
-          `المبلغ: ${formatCurrency(transaction.amount, transaction.currency)}`,
-        ];
-        if (transaction.senderName) lines.push(`المرسل: ${transaction.senderName}`);
-        if (transaction.beneficiaryName) lines.push(`المستفيد: ${transaction.beneficiaryName}`);
-        if (transaction.receivingCity) lines.push(`مدينة الاستلام: ${transaction.receivingCity}`);
-        if (transaction.bankName) lines.push(`البنك: ${transaction.bankName}`);
-        if (transaction.accountName) lines.push(`الحساب المدين: ${transaction.accountName}`);
-        if (transaction.toAccountName) lines.push(`الحساب الدائن: ${transaction.toAccountName}`);
-        if (transaction.commissionAmount) lines.push(`العمولة: ${formatCurrency(transaction.commissionAmount, transaction.currency)}`);
-        if (transaction.notes) lines.push(`ملاحظات: ${transaction.notes}`);
-        if (formattedDueDate) lines.push(`تاريخ الاستحقاق: ${formattedDueDate}`);
-        const { Share } = await import("react-native");
-        await Share.share({ message: lines.join("\n") });
-      }
+      const lines: string[] = [
+        `══ ${getTransactionTypeName(transaction.type)} ══`,
+        `رقم المعاملة: ${transaction.id}`,
+        `الحالة: ${getTransactionStatusName(transaction.status)}`,
+        `التاريخ: ${formattedDate}`,
+        `المبلغ: ${formatCurrency(transaction.amount, transaction.currency)}`,
+      ];
+      if (transaction.senderName) lines.push(`المرسل: ${transaction.senderName}`);
+      if (transaction.beneficiaryName) lines.push(`المستفيد: ${transaction.beneficiaryName}`);
+      if (transaction.receivingCity) lines.push(`مدينة الاستلام: ${transaction.receivingCity}`);
+      if (transaction.bankName) lines.push(`البنك: ${transaction.bankName}`);
+      if (transaction.accountName) lines.push(`الحساب المدين: ${transaction.accountName}`);
+      if (transaction.toAccountName) lines.push(`الحساب الدائن: ${transaction.toAccountName}`);
+      if (transaction.commissionAmount) lines.push(`العمولة: ${formatCurrency(transaction.commissionAmount, transaction.currency)}`);
+      if (transaction.notes) lines.push(`ملاحظات: ${transaction.notes}`);
+      if (formattedDueDate) lines.push(`تاريخ الاستحقاق: ${formattedDueDate}`);
+      await Share.share({ message: lines.join("\n") });
     } catch {}
     setSharing(false);
   };
@@ -277,7 +264,7 @@ export default function TransactionDetailsScreen() {
         style={styles.container}
         contentContainerStyle={{ paddingTop: Spacing.xl, paddingBottom: insets.bottom + Spacing.xl, paddingHorizontal: Spacing.lg }}
       >
-        <View ref={viewShotRef} collapsable={false}>
+        <View>
           <View style={[styles.shareCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
             {/* رأس البطاقة */}
             <View style={[styles.shareHeader, { backgroundColor: iconColor + "12", borderBottomColor: theme.border }]}>
