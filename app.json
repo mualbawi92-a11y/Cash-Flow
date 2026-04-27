@@ -11,7 +11,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.mohaseb.app",
-      "buildNumber": "3",
+      "buildNumber": "10",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -23,7 +23,7 @@
       },
       "edgeToEdgeEnabled": false,
       "package": "com.mohaseb.app",
-      "versionCode": 3,
+      "versionCode": 10,
       "permissions": []
     },
     "web": {
