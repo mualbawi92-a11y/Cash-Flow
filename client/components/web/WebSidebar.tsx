@@ -90,7 +90,7 @@ export function WebSidebar({ activeTab, onTabChange }: Props) {
         {companyLogo ? (
           <Image source={{ uri: companyLogo }} style={styles.logoImg} resizeMode="contain" />
         ) : (
-          <Image source={require("../../assets/images/icon.png")} style={styles.logoImg} resizeMode="contain" />
+          <Image source={require("../../../assets/images/icon.png")} style={styles.logoImg} resizeMode="contain" />
         )}
         <View style={styles.logoTextArea}>
           <Text style={styles.logoName} numberOfLines={1}>{companyName}</Text>
