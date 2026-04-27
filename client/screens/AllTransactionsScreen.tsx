@@ -85,13 +85,17 @@ export default function AllTransactionsScreen() {
       }
 
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
+        const q = searchQuery.toLowerCase().trim();
         const matchesSearch =
+          t.id.includes(q) ||
           t.recipient?.toLowerCase().includes(q) ||
+          t.senderName?.toLowerCase().includes(q) ||
+          t.beneficiaryName?.toLowerCase().includes(q) ||
           t.accountName?.toLowerCase().includes(q) ||
           t.toAccountName?.toLowerCase().includes(q) ||
           t.notes?.toLowerCase().includes(q) ||
           t.bankName?.toLowerCase().includes(q) ||
+          t.amount.toString().includes(q) ||
           getTransactionTypeName(t.type).toLowerCase().includes(q);
         if (!matchesSearch) return false;
       }
@@ -123,7 +127,7 @@ export default function AllTransactionsScreen() {
         <Feather name="search" size={20} color={theme.textSecondary} />
         <TextInput
           style={[styles.searchInput, { color: theme.text }]}
-          placeholder="بحث في المعاملات..."
+          placeholder="بحث: اسم، مبلغ، رقم معاملة..."
           placeholderTextColor={theme.textSecondary}
           value={searchQuery}
           onChangeText={setSearchQuery}

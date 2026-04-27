@@ -162,6 +162,26 @@ export function TransactionCard({ transaction, onPress }: TransactionCardProps) 
           </ThemedText>
         </View>
 
+        {(transaction.senderName || transaction.beneficiaryName) ? (
+          <View style={styles.namesRow}>
+            {transaction.senderName ? (
+              <View style={styles.nameChip}>
+                <Feather name="user" size={11} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }} numberOfLines={1}>{transaction.senderName}</ThemedText>
+              </View>
+            ) : null}
+            {transaction.senderName && transaction.beneficiaryName ? (
+              <Feather name="arrow-left" size={11} color={theme.textSecondary} />
+            ) : null}
+            {transaction.beneficiaryName ? (
+              <View style={styles.nameChip}>
+                <Feather name="user-check" size={11} color={theme.primary} />
+                <ThemedText type="small" style={{ color: theme.primary, fontSize: 11 }} numberOfLines={1}>{transaction.beneficiaryName}</ThemedText>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
         {transaction.commissionAmount && transaction.commissionAmount > 0 ? (
           <View style={styles.commissionRow}>
             <Feather name="percent" size={12} color={theme.warning} />
@@ -218,6 +238,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+  },
+  namesRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 4,
+    marginTop: Spacing.xs,
+  },
+  nameChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    maxWidth: 130,
   },
   commissionRow: {
     flexDirection: "row",

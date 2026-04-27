@@ -1388,6 +1388,8 @@ export default function AccountDetailsScreen() {
                 value={startDate || new Date()}
                 mode="date"
                 display={Platform.OS === "ios" ? "spinner" : "default"}
+                themeVariant="light"
+                textColor="#000000"
                 onChange={(event: DateTimePickerEvent, date?: Date) => {
                   setShowStartPicker(Platform.OS === "ios");
                   if (date) setStartDate(date);
@@ -1417,6 +1419,8 @@ export default function AccountDetailsScreen() {
                 value={endDate || new Date()}
                 mode="date"
                 display={Platform.OS === "ios" ? "spinner" : "default"}
+                themeVariant="light"
+                textColor="#000000"
                 onChange={(event: DateTimePickerEvent, date?: Date) => {
                   setShowEndPicker(Platform.OS === "ios");
                   if (date) setEndDate(date);

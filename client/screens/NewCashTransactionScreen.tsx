@@ -39,6 +39,7 @@ export default function NewCashTransactionScreen() {
   const [selectedAccount, setSelectedAccount] = useState<Account | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [notes, setNotes] = useState("");
+  const [dueDate, setDueDate] = useState<Date | null>(null);
   const [transactionDate, setTransactionDate] = useState(new Date());
   const [loading, setLoading] = useState(false);
   const [accountModalVisible, setAccountModalVisible] = useState(false);
@@ -53,6 +54,7 @@ export default function NewCashTransactionScreen() {
       setAmount(editTransaction.amount ? formatAmountInput(editTransaction.amount.toString()) : "");
       setCurrency(editTransaction.currency || "USD");
       setNotes(editTransaction.notes || "");
+      if (editTransaction.dueDate) setDueDate(new Date(editTransaction.dueDate));
       const accountId = editTransaction.type === "receipt" ? editTransaction.accountId : editTransaction.toAccountId;
       if (accountId && accounts.length > 0) {
         const acct = accounts.find(a => a.id === accountId);
@@ -105,6 +107,7 @@ export default function NewCashTransactionScreen() {
         toAccountId: type === "receipt" ? cashBox?.id : selectedAccount.id,
         toAccountName: type === "receipt" ? "الصندوق" : selectedAccount.name,
         notes: notes.trim() || undefined,
+        dueDate: dueDate ? dueDate.toISOString() : undefined,
         createdAt: transactionDate.toISOString(),
       });
       await recalculateAllBalances();
@@ -119,6 +122,7 @@ export default function NewCashTransactionScreen() {
         toAccountId: type === "receipt" ? cashBox?.id : selectedAccount.id,
         toAccountName: type === "receipt" ? "الصندوق" : selectedAccount.name,
         notes: notes.trim() || undefined,
+        dueDate: dueDate ? dueDate.toISOString() : undefined,
         status: "completed",
         createdAt: transactionDate.toISOString(),
       };
@@ -237,6 +241,27 @@ export default function NewCashTransactionScreen() {
           textAlign="right"
           textAlignVertical="top"
         />
+      </View>
+
+      <View style={[styles.dueDateSection, { backgroundColor: theme.warning + "12", borderColor: theme.warning + "40" }]}>
+        <View style={styles.dueDateHeader}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+            <Feather name="bell" size={18} color={theme.warning} />
+            <ThemedText type="body" style={{ color: theme.warning, fontWeight: "600" }}>تنبيه تاريخ الاستحقاق</ThemedText>
+          </View>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setDueDate(dueDate ? null : new Date());
+            }}
+            style={[styles.dueDateToggle, { backgroundColor: dueDate ? theme.warning : theme.backgroundSecondary }]}
+          >
+            <ThemedText type="small" style={{ color: dueDate ? "#FFF" : theme.textSecondary }}>{dueDate ? "مفعّل" : "تفعيل"}</ThemedText>
+          </Pressable>
+        </View>
+        {dueDate ? (
+          <DatePickerField value={dueDate} onChange={setDueDate} label="تاريخ الاستحقاق" />
+        ) : null}
       </View>
 
       <Button onPress={handleSubmit} disabled={loading} style={styles.submitButton}>
@@ -387,6 +412,9 @@ const styles = StyleSheet.create({
   notesInput: {
     minHeight: 80,
   },
+  dueDateSection: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.md, marginBottom: Spacing.md },
+  dueDateHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: Spacing.sm },
+  dueDateToggle: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: BorderRadius.md },
   accountSelector: {
     flexDirection: "row",
     alignItems: "center",

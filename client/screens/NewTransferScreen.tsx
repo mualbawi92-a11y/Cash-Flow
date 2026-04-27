@@ -46,6 +46,8 @@ export default function NewTransferScreen() {
   const [notes, setNotes] = useState(editTransaction?.notes || "");
   const [transactionDate, setTransactionDate] = useState(new Date());
   const [receivingCity, setReceivingCity] = useState(editTransaction?.receivingCity || "");
+  const [dueDate, setDueDate] = useState<Date | null>(editTransaction?.dueDate ? new Date(editTransaction.dueDate) : null);
+  const [showDueDatePicker, setShowDueDatePicker] = useState(false);
   const [cities, setCities] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [debitModalVisible, setDebitModalVisible] = useState(false);
@@ -164,6 +166,7 @@ export default function NewTransferScreen() {
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
+          dueDate: dueDate ? dueDate.toISOString() : undefined,
           createdAt: transactionDate.toISOString(),
         });
 
@@ -212,6 +215,7 @@ export default function NewTransferScreen() {
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
+          dueDate: dueDate ? dueDate.toISOString() : undefined,
           createdAt: transactionDate.toISOString(),
         });
 
@@ -253,6 +257,7 @@ export default function NewTransferScreen() {
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
+          dueDate: dueDate ? dueDate.toISOString() : undefined,
           status: "completed",
           createdAt: transactionDate.toISOString(),
         };
@@ -303,6 +308,7 @@ export default function NewTransferScreen() {
           commissionType: commissionType !== "none" ? commissionType : undefined,
           commissionAmount: commissionType !== "none" ? commAmount : undefined,
           notes: notes.trim() || undefined,
+          dueDate: dueDate ? dueDate.toISOString() : undefined,
           status: "completed",
           createdAt: transactionDate.toISOString(),
         };
@@ -757,6 +763,33 @@ export default function NewTransferScreen() {
         />
       </View>
 
+      <View style={[styles.dueDateSection, { backgroundColor: theme.warning + "12", borderColor: theme.warning + "40" }]}>
+        <View style={styles.dueDateHeader}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+            <Feather name="bell" size={18} color={theme.warning} />
+            <ThemedText type="body" style={{ color: theme.warning, fontWeight: "600" }}>تنبيه تاريخ الاستحقاق</ThemedText>
+          </View>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              if (dueDate) {
+                setDueDate(null);
+                setShowDueDatePicker(false);
+              } else {
+                setDueDate(new Date());
+                setShowDueDatePicker(true);
+              }
+            }}
+            style={[styles.dueDateToggle, { backgroundColor: dueDate ? theme.warning : theme.backgroundSecondary }]}
+          >
+            <ThemedText type="small" style={{ color: dueDate ? "#FFF" : theme.textSecondary }}>{dueDate ? "مفعّل" : "تفعيل"}</ThemedText>
+          </Pressable>
+        </View>
+        {dueDate ? (
+          <DatePickerField value={dueDate} onChange={setDueDate} label="تاريخ الاستحقاق" />
+        ) : null}
+      </View>
+
       <Button onPress={handleSubmit} disabled={loading} style={styles.submitButton}>
         {loading ? "جاري الحفظ..." : isEditing ? "حفظ التعديلات" : isIncoming ? "تسجيل الحوالة الواردة" : "تسجيل الحوالة الصادرة"}
       </Button>
@@ -815,6 +848,9 @@ const styles = StyleSheet.create({
   inputSection: { marginBottom: Spacing.xs },
   textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A", backgroundColor: "#F8FAFA" },
   notesInput: { minHeight: 80, height: undefined },
+  dueDateSection: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.md, marginBottom: Spacing.md },
+  dueDateHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: Spacing.sm },
+  dueDateToggle: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: BorderRadius.md },
   accountSelector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3" },
   accountSelectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   commissionTypeRow: { flexDirection: "row", gap: Spacing.sm },

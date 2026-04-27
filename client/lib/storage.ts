@@ -462,7 +462,7 @@ export async function reverseCommission(transactionId: string): Promise<void> {
 }
 
 export function generateId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+  return Math.floor(1000000000 + Math.random() * 9000000000).toString();
 }
 
 export async function recalculateAllBalances(): Promise<void> {

@@ -34,6 +34,7 @@ export interface Transaction {
   entryNumber?: number;
   notes?: string;
   isClosingEntry?: boolean;
+  dueDate?: string;
   status: TransactionStatus;
   createdAt: string;
   updatedAt?: string;

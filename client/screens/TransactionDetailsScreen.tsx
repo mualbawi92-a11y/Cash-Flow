@@ -1,15 +1,18 @@
-import React, { useState } from "react";
-import { View, StyleSheet, ScrollView, Share, Pressable, Modal } from "react-native";
+import React, { useRef, useState } from "react";
+import { View, StyleSheet, ScrollView, Pressable, Modal, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as Sharing from "expo-sharing";
+// @ts-ignore
+import { captureRef } from "react-native-view-shot";
 
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Transaction, JournalLine, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
-import { deleteTransaction, updateAccountCurrencyBalance, reverseCommission, cancelTransaction, saveTransaction, generateId, recalculateAllBalances, getCommissions, updateCommission } from "@/lib/storage";
+import { deleteTransaction, reverseCommission, cancelTransaction, saveTransaction, generateId, recalculateAllBalances, getCommissions, updateCommission } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -22,19 +25,30 @@ interface DetailRowProps {
   label: string;
   value: string;
   valueColor?: string;
+  icon?: React.ComponentProps<typeof Feather>["name"];
 }
 
-function DetailRow({ label, value, valueColor }: DetailRowProps) {
+function DetailRow({ label, value, valueColor, icon }: DetailRowProps) {
   const { theme } = useTheme();
-
   return (
-    <View style={styles.detailRow}>
-      <ThemedText type="body" style={{ color: theme.textSecondary }}>
-        {label}
-      </ThemedText>
-      <ThemedText type="body" style={[styles.detailValue, valueColor ? { color: valueColor } : null]}>
+    <View style={detailStyles.row}>
+      <View style={detailStyles.labelContainer}>
+        {icon ? <Feather name={icon} size={14} color={theme.textSecondary} style={{ marginLeft: 4 }} /> : null}
+        <ThemedText type="small" style={{ color: theme.textSecondary }}>{label}</ThemedText>
+      </View>
+      <ThemedText type="body" style={[detailStyles.value, valueColor ? { color: valueColor } : null]} numberOfLines={2}>
         {value}
       </ThemedText>
+    </View>
+  );
+}
+
+function SectionTitle({ title, icon }: { title: string; icon?: React.ComponentProps<typeof Feather>["name"] }) {
+  const { theme } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md, paddingBottom: Spacing.sm, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+      {icon ? <Feather name={icon} size={16} color={theme.primary} /> : null}
+      <ThemedText type="h4" style={{ color: theme.primary }}>{title}</ThemedText>
     </View>
   );
 }
@@ -48,24 +62,30 @@ export default function TransactionDetailsScreen() {
   const [loading, setLoading] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const viewShotRef = useRef<View>(null);
 
-  const formattedDate = new Date(transaction.createdAt).toLocaleDateString("en-GB", {
+  const formattedDate = new Date(transaction.createdAt).toLocaleDateString("ar-IQ", {
     year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
+    month: "long",
+    day: "numeric",
   });
 
-  const getIcon = () => {
+  const formattedDueDate = transaction.dueDate
+    ? new Date(transaction.dueDate).toLocaleDateString("ar-IQ", { year: "numeric", month: "long", day: "numeric" })
+    : null;
+
+  const getIcon = (): React.ComponentProps<typeof Feather>["name"] => {
     switch (transaction.type) {
-      case "transfer": return "arrow-down-left" as const;
-      case "outgoing_transfer": return "arrow-up-right" as const;
-      case "bank_deposit": return "credit-card" as const;
-      case "journal_entry": return "repeat" as const;
-      case "accounting_entry": return "layers" as const;
-      case "exchange": return "refresh-cw" as const;
-      case "receipt": return "arrow-down-left" as const;
-      case "payment": return "arrow-up-right" as const;
-      default: return "file" as const;
+      case "transfer": return "arrow-down-left";
+      case "outgoing_transfer": return "arrow-up-right";
+      case "bank_deposit": return "credit-card";
+      case "journal_entry": return "repeat";
+      case "accounting_entry": return "layers";
+      case "exchange": return "refresh-cw";
+      case "receipt": return "arrow-down-left";
+      case "payment": return "arrow-up-right";
+      default: return "file";
     }
   };
 
@@ -86,11 +106,36 @@ export default function TransactionDetailsScreen() {
 
   const handleShare = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSharing(true);
     try {
-      await Share.share({
-        message: `${getTransactionTypeName(transaction.type)}: ${formatCurrency(transaction.amount, transaction.currency)}\nالتاريخ: ${formattedDate}${transaction.notes ? `\nملاحظات: ${transaction.notes}` : ""}`,
-      });
+      if (Platform.OS !== "web" && viewShotRef.current) {
+        const uri = await captureRef(viewShotRef, { format: "jpg", quality: 0.95 });
+        const canShare = await Sharing.isAvailableAsync();
+        if (canShare) {
+          await Sharing.shareAsync(uri, { mimeType: "image/jpeg", dialogTitle: "مشاركة تفاصيل المعاملة" });
+        }
+      } else {
+        const lines: string[] = [
+          `══ ${getTransactionTypeName(transaction.type)} ══`,
+          `رقم المعاملة: ${transaction.id}`,
+          `الحالة: ${getTransactionStatusName(transaction.status)}`,
+          `التاريخ: ${formattedDate}`,
+          `المبلغ: ${formatCurrency(transaction.amount, transaction.currency)}`,
+        ];
+        if (transaction.senderName) lines.push(`المرسل: ${transaction.senderName}`);
+        if (transaction.beneficiaryName) lines.push(`المستفيد: ${transaction.beneficiaryName}`);
+        if (transaction.receivingCity) lines.push(`مدينة الاستلام: ${transaction.receivingCity}`);
+        if (transaction.bankName) lines.push(`البنك: ${transaction.bankName}`);
+        if (transaction.accountName) lines.push(`الحساب المدين: ${transaction.accountName}`);
+        if (transaction.toAccountName) lines.push(`الحساب الدائن: ${transaction.toAccountName}`);
+        if (transaction.commissionAmount) lines.push(`العمولة: ${formatCurrency(transaction.commissionAmount, transaction.currency)}`);
+        if (transaction.notes) lines.push(`ملاحظات: ${transaction.notes}`);
+        if (formattedDueDate) lines.push(`تاريخ الاستحقاق: ${formattedDueDate}`);
+        const { Share } = await import("react-native");
+        await Share.share({ message: lines.join("\n") });
+      }
     } catch {}
+    setSharing(false);
   };
 
   const handleEdit = () => {
@@ -114,11 +159,9 @@ export default function TransactionDetailsScreen() {
     setShowCancelModal(false);
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-
     const txCurrency = transaction.currency || "USD";
     const typeName = getTransactionTypeName(transaction.type);
     const originalNotes = transaction.notes || transaction.recipient || transaction.bankName || typeName;
-
     const reverseEntry: Transaction = {
       id: generateId(),
       type: transaction.type,
@@ -137,17 +180,14 @@ export default function TransactionDetailsScreen() {
       status: "completed",
       createdAt: new Date().toISOString(),
     };
-
     if (transaction.commissionAmount && transaction.commissionAmount > 0) {
       await reverseCommission(transaction.id);
     }
-
     if (transaction.type !== "accounting_entry") {
       await saveTransaction(reverseEntry);
     }
     await cancelTransaction(transaction.id);
     await recalculateAllBalances();
-
     setLoading(false);
     navigation.goBack();
   };
@@ -156,12 +196,9 @@ export default function TransactionDetailsScreen() {
     setShowDeleteModal(false);
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-
     if (transaction.status !== "cancelled") {
       await reverseCommission(transaction.id);
     }
-
-    // إذا كان القيد إقفالاً، أعد فتح العمولات المغلقة للعملة نفسها
     const isClosingEntry = transaction.notes?.includes("إقفال المصاريف والأرباح") && transaction.type === "accounting_entry";
     if (isClosingEntry && transaction.currency) {
       const allCommissions = await getCommissions();
@@ -172,235 +209,281 @@ export default function TransactionDetailsScreen() {
         await updateCommission(c.id, { status: "completed" });
       }
     }
-
     await deleteTransaction(transaction.id);
     await recalculateAllBalances();
-
     setLoading(false);
     navigation.goBack();
   };
 
   const isCancelled = transaction.status === "cancelled";
   const typeName = getTransactionTypeName(transaction.type);
+  const iconColor = getColor();
+
+  const renderContextualFields = () => {
+    const fields: React.ReactNode[] = [];
+    const t = transaction;
+
+    switch (t.type) {
+      case "transfer":
+      case "outgoing_transfer":
+        if (t.senderName) fields.push(<DetailRow key="sender" label="اسم المرسل" value={t.senderName} icon="user" />);
+        if (t.beneficiaryName) fields.push(<DetailRow key="beneficiary" label="اسم المستفيد" value={t.beneficiaryName} icon="user-check" />);
+        if (t.receivingCity) fields.push(<DetailRow key="city" label="مدينة الاستلام" value={t.receivingCity} icon="map-pin" />);
+        if (t.accountName) fields.push(<DetailRow key="debit" label="الحساب المدين" value={t.accountName} valueColor={theme.error} icon="arrow-up-right" />);
+        if (t.toAccountName) fields.push(<DetailRow key="credit" label="الحساب الدائن" value={t.toAccountName} valueColor={theme.success} icon="arrow-down-left" />);
+        break;
+
+      case "bank_deposit":
+        if (t.senderName) fields.push(<DetailRow key="sender" label="اسم المرسل" value={t.senderName} icon="user" />);
+        if (t.beneficiaryName) fields.push(<DetailRow key="beneficiary" label="اسم المستفيد" value={t.beneficiaryName} icon="user-check" />);
+        if (t.bankName) fields.push(<DetailRow key="bank" label="البنك" value={t.bankName} icon="credit-card" />);
+        if (t.accountName) fields.push(<DetailRow key="debit" label="الحساب المدين" value={t.accountName} valueColor={theme.error} icon="arrow-up-right" />);
+        if (t.toAccountName) fields.push(<DetailRow key="credit" label="الحساب الدائن" value={t.toAccountName} valueColor={theme.success} icon="arrow-down-left" />);
+        break;
+
+      case "receipt":
+        if (t.accountName) fields.push(<DetailRow key="from" label="من حساب" value={t.accountName} icon="user" />);
+        if (t.toAccountName) fields.push(<DetailRow key="to" label="إلى" value={t.toAccountName} icon="inbox" />);
+        break;
+
+      case "payment":
+        if (t.accountName) fields.push(<DetailRow key="from" label="من" value={t.accountName} icon="inbox" />);
+        if (t.toAccountName) fields.push(<DetailRow key="to" label="إلى حساب" value={t.toAccountName} icon="user" />);
+        break;
+
+      case "journal_entry":
+        if (t.accountName) fields.push(<DetailRow key="debit" label="الحساب المدين" value={t.accountName} valueColor={theme.error} icon="arrow-up-right" />);
+        if (t.toAccountName) fields.push(<DetailRow key="credit" label="الحساب الدائن" value={t.toAccountName} valueColor={theme.success} icon="arrow-down-left" />);
+        break;
+
+      case "exchange":
+      case "currency_exchange" as any:
+        if (t.accountName) fields.push(<DetailRow key="account" label="الحساب" value={t.accountName} icon="user" />);
+        if (t.toCurrency) fields.push(<DetailRow key="toCurrency" label="العملة المقابلة" value={t.toCurrency} icon="refresh-cw" />);
+        if (t.toAmount) fields.push(<DetailRow key="toAmount" label="المبلغ المقابل" value={formatCurrency(t.toAmount, t.toCurrency || "")} />);
+        if (t.exchangeRate) fields.push(<DetailRow key="rate" label="سعر الصرف" value={t.exchangeRate.toLocaleString("en")} icon="trending-up" />);
+        break;
+
+      case "accounting_entry":
+        if (t.entryNumber) fields.push(<DetailRow key="entryNum" label="رقم القيد" value={`#${t.entryNumber}`} icon="hash" />);
+        break;
+    }
+    return fields;
+  };
 
   return (
     <GradientBackground>
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={{
-        paddingTop: Spacing.xl,
-        paddingBottom: insets.bottom + Spacing.xl,
-        paddingHorizontal: Spacing.lg,
-      }}
-    >
-      <View style={styles.header}>
-        <View
-          style={[
-            styles.iconContainer,
-            { backgroundColor: getColor() + "15" },
-          ]}
-        >
-          <Feather name={getIcon()} size={32} color={getColor()} />
-        </View>
-
-        <ThemedText type="h1" style={[styles.amount, isCancelled && styles.cancelledText]}>
-          {formatCurrency(transaction.amount, transaction.currency)}
-        </ThemedText>
-
-        <StatusBadge status={transaction.status} />
-      </View>
-
-      <View
-        style={[
-          styles.detailsCard,
-          { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder },
-        ]}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{ paddingTop: Spacing.xl, paddingBottom: insets.bottom + Spacing.xl, paddingHorizontal: Spacing.lg }}
       >
-        <ThemedText type="h4" style={styles.detailsTitle}>
-          تفاصيل المعاملة
-        </ThemedText>
-
-        <DetailRow label="نوع المعاملة" value={typeName} />
-        <DetailRow label="الحالة" value={getTransactionStatusName(transaction.status)} />
-        <DetailRow label="رقم المعاملة" value={transaction.id} />
-        <DetailRow label="التاريخ" value={formattedDate} />
-
-        {transaction.accountName ? (
-          <DetailRow label="الحساب المدين" value={transaction.accountName} valueColor={theme.error} />
-        ) : null}
-
-        {transaction.toAccountName ? (
-          <DetailRow label="الحساب الدائن" value={transaction.toAccountName} valueColor={theme.success} />
-        ) : null}
-
-        {transaction.bankName ? (
-          <DetailRow label="البنك" value={transaction.bankName} />
-        ) : null}
-
-        {transaction.commissionType && transaction.commissionAmount ? (
-          <DetailRow
-            label={transaction.commissionType === "earned" ? "عمولة محصلة" : "عمولة علينا"}
-            value={formatCurrency(transaction.commissionAmount, transaction.currency)}
-            valueColor={transaction.commissionType === "earned" ? theme.success : theme.error}
-          />
-        ) : null}
-
-        {transaction.entryNumber ? (
-          <DetailRow label="رقم القيد" value={`#${transaction.entryNumber}`} />
-        ) : null}
-
-        {transaction.notes ? (
-          <DetailRow label="ملاحظات" value={transaction.notes} />
-        ) : null}
-      </View>
-
-      {transaction.type === "accounting_entry" && transaction.journalLines ? (
-        <View style={[styles.detailsCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
-          <ThemedText type="h4" style={styles.detailsTitle}>بنود القيد</ThemedText>
-          <View style={[styles.journalTableHeader, { backgroundColor: theme.primary }]}>
-            <ThemedText type="small" style={[styles.journalTh, { flex: 1 }]}>دائن</ThemedText>
-            <ThemedText type="small" style={[styles.journalTh, { flex: 1 }]}>مدين</ThemedText>
-            <ThemedText type="small" style={[styles.journalTh, { flex: 1.5 }]}>الحساب</ThemedText>
-          </View>
-          {transaction.journalLines.map((line, idx) => (
-            <View key={idx} style={[styles.journalRow, { borderColor: theme.border, backgroundColor: idx % 2 === 0 ? theme.backgroundDefault : theme.backgroundSecondary }]}>
-              <ThemedText type="small" style={[styles.journalCell, { flex: 1, color: line.credit > 0 ? theme.success : theme.textSecondary }]}>
-                {line.credit > 0 ? formatCurrency(line.credit, transaction.currency) : "-"}
-              </ThemedText>
-              <ThemedText type="small" style={[styles.journalCell, { flex: 1, color: line.debit > 0 ? theme.error : theme.textSecondary }]}>
-                {line.debit > 0 ? formatCurrency(line.debit, transaction.currency) : "-"}
-              </ThemedText>
-              <ThemedText type="small" style={[styles.journalCell, { flex: 1.5 }]}>{line.accountName}</ThemedText>
+        <View ref={viewShotRef} collapsable={false}>
+          <View style={[styles.shareCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
+            {/* رأس البطاقة */}
+            <View style={[styles.shareHeader, { backgroundColor: iconColor + "12", borderBottomColor: theme.border }]}>
+              <View style={[styles.iconBadge, { backgroundColor: iconColor + "20" }]}>
+                <Feather name={getIcon()} size={28} color={iconColor} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>{typeName}</ThemedText>
+                <ThemedText type="h2" style={[{ color: iconColor }, isCancelled && { textDecorationLine: "line-through", opacity: 0.6 }]}>
+                  {formatCurrency(transaction.amount, transaction.currency)}
+                </ThemedText>
+              </View>
+              <StatusBadge status={transaction.status} />
             </View>
-          ))}
-          <View style={[styles.journalRow, { borderColor: theme.primary, backgroundColor: theme.primary + "10" }]}>
-            <ThemedText type="h4" style={[styles.journalCell, { flex: 1, color: theme.success }]}>
-              {formatCurrency(transaction.journalLines.reduce((s, l) => s + l.credit, 0), transaction.currency)}
-            </ThemedText>
-            <ThemedText type="h4" style={[styles.journalCell, { flex: 1, color: theme.error }]}>
-              {formatCurrency(transaction.journalLines.reduce((s, l) => s + l.debit, 0), transaction.currency)}
-            </ThemedText>
-            <ThemedText type="h4" style={[styles.journalCell, { flex: 1.5 }]}>الإجمالي</ThemedText>
-          </View>
-        </View>
-      ) : null}
 
-      <View style={styles.actionsRow}>
-        <Pressable
-          onPress={handleShare}
-          style={[styles.actionButton, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
-        >
-          <Feather name="share-2" size={20} color={theme.primary} />
-          <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
-        </Pressable>
+            {/* معلومات أساسية */}
+            <View style={styles.basicInfo}>
+              <View style={[styles.infoChip, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="hash" size={13} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary, fontFamily: "monospace" }} numberOfLines={1}>
+                  {transaction.id}
+                </ThemedText>
+              </View>
+              <View style={[styles.infoChip, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="calendar" size={13} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>{formattedDate}</ThemedText>
+              </View>
+            </View>
+
+            {/* الحقول حسب نوع المعاملة */}
+            <View style={styles.fieldsSection}>
+              <SectionTitle title="تفاصيل المعاملة" icon="info" />
+              {renderContextualFields()}
+
+              {transaction.commissionType && transaction.commissionAmount ? (
+                <DetailRow
+                  label={transaction.commissionType === "earned" ? "عمولة محصلة" : "عمولة علينا"}
+                  value={formatCurrency(transaction.commissionAmount, transaction.currency)}
+                  valueColor={transaction.commissionType === "earned" ? theme.success : theme.error}
+                  icon="percent"
+                />
+              ) : null}
+
+              {transaction.notes ? (
+                <DetailRow label="ملاحظات" value={transaction.notes} icon="file-text" />
+              ) : null}
+            </View>
+
+            {/* تنبيه تاريخ الاستحقاق */}
+            {formattedDueDate ? (
+              <View style={[styles.dueDateAlert, { backgroundColor: theme.warning + "15", borderColor: theme.warning + "50" }]}>
+                <Feather name="bell" size={16} color={theme.warning} />
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700" }}>تنبيه تاريخ الاستحقاق</ThemedText>
+                  <ThemedText type="body" style={{ color: theme.warning }}>{formattedDueDate}</ThemedText>
+                </View>
+              </View>
+            ) : null}
+          </View>
+
+          {/* بنود القيد المحاسبي */}
+          {transaction.type === "accounting_entry" && transaction.journalLines ? (
+            <View style={[styles.journalCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
+              <SectionTitle title="بنود القيد" icon="layers" />
+              <View style={[styles.journalTableHeader, { backgroundColor: theme.primary }]}>
+                <ThemedText type="small" style={[styles.journalTh, { flex: 1 }]}>دائن</ThemedText>
+                <ThemedText type="small" style={[styles.journalTh, { flex: 1 }]}>مدين</ThemedText>
+                <ThemedText type="small" style={[styles.journalTh, { flex: 1.5 }]}>الحساب</ThemedText>
+              </View>
+              {transaction.journalLines.map((line: JournalLine, idx: number) => (
+                <View key={idx} style={[styles.journalRow, { borderColor: theme.border, backgroundColor: idx % 2 === 0 ? theme.backgroundDefault : theme.backgroundSecondary }]}>
+                  <ThemedText type="small" style={[styles.journalCell, { flex: 1, color: line.credit > 0 ? theme.success : theme.textSecondary }]}>
+                    {line.credit > 0 ? formatCurrency(line.credit, transaction.currency) : "-"}
+                  </ThemedText>
+                  <ThemedText type="small" style={[styles.journalCell, { flex: 1, color: line.debit > 0 ? theme.error : theme.textSecondary }]}>
+                    {line.debit > 0 ? formatCurrency(line.debit, transaction.currency) : "-"}
+                  </ThemedText>
+                  <ThemedText type="small" style={[styles.journalCell, { flex: 1.5 }]}>{line.accountName}</ThemedText>
+                </View>
+              ))}
+              <View style={[styles.journalRow, { borderColor: theme.primary, backgroundColor: theme.primary + "10" }]}>
+                <ThemedText type="h4" style={[styles.journalCell, { flex: 1, color: theme.success }]}>
+                  {formatCurrency(transaction.journalLines.reduce((s: number, l: JournalLine) => s + l.credit, 0), transaction.currency)}
+                </ThemedText>
+                <ThemedText type="h4" style={[styles.journalCell, { flex: 1, color: theme.error }]}>
+                  {formatCurrency(transaction.journalLines.reduce((s: number, l: JournalLine) => s + l.debit, 0), transaction.currency)}
+                </ThemedText>
+                <ThemedText type="h4" style={[styles.journalCell, { flex: 1.5 }]}>الإجمالي</ThemedText>
+              </View>
+            </View>
+          ) : null}
+        </View>
+
+        {/* أزرار الإجراءات */}
+        <View style={styles.actionsRow}>
+          <Pressable
+            onPress={handleShare}
+            disabled={sharing}
+            style={[styles.actionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
+          >
+            <Feather name="share-2" size={20} color={theme.primary} />
+            <ThemedText type="small" style={{ color: theme.primary }}>{sharing ? "جاري..." : "مشاركة صورة"}</ThemedText>
+          </Pressable>
+
+          {!isCancelled ? (
+            <Pressable
+              onPress={handleEdit}
+              disabled={loading}
+              style={[styles.actionButton, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
+            >
+              <Feather name="edit-2" size={20} color={theme.primary} />
+              <ThemedText type="small" style={{ color: theme.primary }}>تعديل</ThemedText>
+            </Pressable>
+          ) : null}
+        </View>
 
         {!isCancelled ? (
           <Pressable
-            onPress={handleEdit}
+            onPress={() => setShowCancelModal(true)}
             disabled={loading}
-            style={[styles.actionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
+            style={[styles.cancelButton, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}
+            testID="button-cancel-transaction"
           >
-            <Feather name="edit-2" size={20} color={theme.primary} />
-            <ThemedText type="small" style={{ color: theme.primary }}>تعديل</ThemedText>
+            <Feather name="x-circle" size={20} color={theme.warning} />
+            <ThemedText type="body" style={{ color: theme.warning }}>إلغاء المعاملة</ThemedText>
           </Pressable>
         ) : null}
-      </View>
 
-      {!isCancelled ? (
         <Pressable
-          onPress={() => setShowCancelModal(true)}
+          onPress={() => setShowDeleteModal(true)}
           disabled={loading}
-          style={[styles.cancelButton, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}
-          testID="button-cancel-transaction"
+          style={[styles.deleteButton, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
+          testID="button-delete-transaction"
         >
-          <Feather name="x-circle" size={20} color={theme.warning} />
-          <ThemedText type="body" style={{ color: theme.warning }}>إلغاء المعاملة</ThemedText>
+          <Feather name="trash-2" size={20} color={theme.error} />
+          <ThemedText type="body" style={{ color: theme.error }}>حذف نهائي</ThemedText>
         </Pressable>
-      ) : null}
+      </ScrollView>
 
-      <Pressable
-        onPress={() => setShowDeleteModal(true)}
-        disabled={loading}
-        style={[styles.deleteButton, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
-        testID="button-delete-transaction"
-      >
-        <Feather name="trash-2" size={20} color={theme.error} />
-        <ThemedText type="body" style={{ color: theme.error }}>حذف نهائي</ThemedText>
-      </Pressable>
-    </ScrollView>
+      <Modal transparent animationType="fade" visible={showCancelModal}>
+        <Pressable style={styles.modalOverlay} onPress={() => setShowCancelModal(false)}>
+          <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={[styles.modalIconContainer, { backgroundColor: theme.warning + "15" }]}>
+              <Feather name="x-circle" size={32} color={theme.warning} />
+            </View>
+            <ThemedText type="h3" style={styles.modalTitle}>إلغاء المعاملة</ThemedText>
+            <ThemedText type="body" style={[styles.modalMessage, { color: theme.textSecondary }]}>
+              هل أنت متأكد من إلغاء هذه المعاملة؟{"\n"}سيتم إنشاء قيد عكسي وستبقى المعاملة الأصلية بحالة "ملغية".
+            </ThemedText>
+            <View style={styles.modalButtons}>
+              <Pressable onPress={() => setShowCancelModal(false)} style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText type="body" style={{ color: theme.text }}>لا</ThemedText>
+              </Pressable>
+              <Pressable onPress={performCancel} style={[styles.modalButton, { backgroundColor: theme.warning }]} testID="button-confirm-cancel">
+                <ThemedText type="body" style={{ color: "#FFFFFF" }}>نعم، إلغاء</ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
 
-    <Modal transparent animationType="fade" visible={showCancelModal}>
-      <Pressable style={styles.modalOverlay} onPress={() => setShowCancelModal(false)}>
-        <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
-          <View style={[styles.modalIconContainer, { backgroundColor: theme.warning + "15" }]}>
-            <Feather name="x-circle" size={32} color={theme.warning} />
+      <Modal transparent animationType="fade" visible={showDeleteModal}>
+        <Pressable style={styles.modalOverlay} onPress={() => setShowDeleteModal(false)}>
+          <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={[styles.modalIconContainer, { backgroundColor: theme.error + "15" }]}>
+              <Feather name="trash-2" size={32} color={theme.error} />
+            </View>
+            <ThemedText type="h3" style={styles.modalTitle}>حذف المعاملة</ThemedText>
+            <ThemedText type="body" style={[styles.modalMessage, { color: theme.textSecondary }]}>
+              هل أنت متأكد من حذف هذه المعاملة نهائياً؟{"\n"}لا يمكن التراجع عن هذا الإجراء.
+            </ThemedText>
+            <View style={styles.modalButtons}>
+              <Pressable onPress={() => setShowDeleteModal(false)} style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary }]}>
+                <ThemedText type="body" style={{ color: theme.text }}>لا</ThemedText>
+              </Pressable>
+              <Pressable onPress={performDelete} style={[styles.modalButton, { backgroundColor: theme.error }]} testID="button-confirm-delete">
+                <ThemedText type="body" style={{ color: "#FFFFFF" }}>نعم، حذف</ThemedText>
+              </Pressable>
+            </View>
           </View>
-          <ThemedText type="h3" style={styles.modalTitle}>إلغاء المعاملة</ThemedText>
-          <ThemedText type="body" style={[styles.modalMessage, { color: theme.textSecondary }]}>
-            هل أنت متأكد من إلغاء هذه المعاملة؟{"\n"}سيتم إنشاء قيد عكسي بعنوان "إلغاء {typeName}" والمعاملة الأصلية ستبقى موجودة بحالة "ملغية".
-          </ThemedText>
-          <View style={styles.modalButtons}>
-            <Pressable
-              onPress={() => setShowCancelModal(false)}
-              style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary }]}
-            >
-              <ThemedText type="body" style={{ color: theme.text }}>لا</ThemedText>
-            </Pressable>
-            <Pressable
-              onPress={performCancel}
-              style={[styles.modalButton, { backgroundColor: theme.warning }]}
-              testID="button-confirm-cancel"
-            >
-              <ThemedText type="body" style={{ color: "#FFFFFF" }}>نعم، إلغاء</ThemedText>
-            </Pressable>
-          </View>
-        </View>
-      </Pressable>
-    </Modal>
-
-    <Modal transparent animationType="fade" visible={showDeleteModal}>
-      <Pressable style={styles.modalOverlay} onPress={() => setShowDeleteModal(false)}>
-        <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
-          <View style={[styles.modalIconContainer, { backgroundColor: theme.error + "15" }]}>
-            <Feather name="trash-2" size={32} color={theme.error} />
-          </View>
-          <ThemedText type="h3" style={styles.modalTitle}>حذف المعاملة</ThemedText>
-          <ThemedText type="body" style={[styles.modalMessage, { color: theme.textSecondary }]}>
-            هل أنت متأكد من حذف هذه المعاملة نهائياً؟{"\n"}لا يمكن التراجع عن هذا الإجراء.
-          </ThemedText>
-          <View style={styles.modalButtons}>
-            <Pressable
-              onPress={() => setShowDeleteModal(false)}
-              style={[styles.modalButton, { backgroundColor: theme.backgroundSecondary }]}
-            >
-              <ThemedText type="body" style={{ color: theme.text }}>لا</ThemedText>
-            </Pressable>
-            <Pressable
-              onPress={performDelete}
-              style={[styles.modalButton, { backgroundColor: theme.error }]}
-              testID="button-confirm-delete"
-            >
-              <ThemedText type="body" style={{ color: "#FFFFFF" }}>نعم، حذف</ThemedText>
-            </Pressable>
-          </View>
-        </View>
-      </Pressable>
-    </Modal>
-
+        </Pressable>
+      </Modal>
     </GradientBackground>
   );
 }
 
+const detailStyles = StyleSheet.create({
+  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", paddingVertical: Spacing.sm },
+  labelContainer: { flexDirection: "row", alignItems: "center", gap: 4, flex: 1 },
+  value: { fontWeight: "600", textAlign: "left", flex: 1.2, marginLeft: Spacing.md },
+});
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: { alignItems: "center", marginBottom: Spacing["3xl"] },
-  iconContainer: { width: 80, height: 80, borderRadius: BorderRadius.xl, alignItems: "center", justifyContent: "center", marginBottom: Spacing.lg },
-  amount: { marginBottom: Spacing.sm },
-  cancelledText: { textDecorationLine: "line-through", opacity: 0.6 },
-  detailsCard: { borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl, marginBottom: Spacing.xl },
-  detailsTitle: { marginBottom: Spacing.lg },
-  detailRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: Spacing.md },
-  detailValue: { fontWeight: "500", textAlign: "left", flex: 1, marginLeft: Spacing.md },
+  shareCard: { borderRadius: BorderRadius.xl, borderWidth: 1, marginBottom: Spacing.lg, overflow: "hidden" },
+  shareHeader: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.lg, borderBottomWidth: 1 },
+  iconBadge: { width: 56, height: 56, borderRadius: BorderRadius.lg, alignItems: "center", justifyContent: "center" },
+  basicInfo: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
+  infoChip: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: BorderRadius.md },
+  fieldsSection: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
+  dueDateAlert: { flexDirection: "row", alignItems: "center", gap: Spacing.md, margin: Spacing.lg, marginTop: 0, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  journalCard: { borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.lg, marginBottom: Spacing.lg },
+  journalTableHeader: { flexDirection: "row", borderRadius: BorderRadius.md, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm },
+  journalTh: { color: "#FFFFFF", fontWeight: "600", fontSize: 12, textAlign: "center" },
+  journalRow: { flexDirection: "row", borderWidth: 1, borderTopWidth: 0, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm, alignItems: "center" },
+  journalCell: { fontSize: 12, textAlign: "center" },
   actionsRow: { flexDirection: "row", gap: Spacing.md, marginBottom: Spacing.lg },
   actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
   cancelButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
@@ -412,8 +495,4 @@ const styles = StyleSheet.create({
   modalMessage: { textAlign: "center", marginBottom: Spacing.xl, lineHeight: 22 },
   modalButtons: { flexDirection: "row", gap: Spacing.md, width: "100%" },
   modalButton: { flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center", justifyContent: "center" },
-  journalTableHeader: { flexDirection: "row", borderRadius: BorderRadius.md, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm },
-  journalTh: { color: "#FFFFFF", fontWeight: "600", fontSize: 12, textAlign: "center" },
-  journalRow: { flexDirection: "row", borderWidth: 1, borderTopWidth: 0, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm, alignItems: "center" },
-  journalCell: { fontSize: 12, textAlign: "center" },
 });
