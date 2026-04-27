@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "محاسب",
+    "name": "Smart Ledger",
     "slug": "mohaseb-app",
     "version": "1.0.9",
     "orientation": "portrait",
@@ -28,8 +28,8 @@
     "web": {
       "output": "single",
       "favicon": "./assets/images/icon.png",
-      "name": "محاسب",
-      "shortName": "محاسب",
+      "name": "Smart Ledger",
+      "shortName": "Smart Ledger",
       "description": "تطبيق محاسبي متكامل لإدارة الحسابات والحوالات وصرف العملات",
       "lang": "ar",
       "dir": "rtl",

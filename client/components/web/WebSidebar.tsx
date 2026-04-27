@@ -64,12 +64,12 @@ function NavItem({ item, isActive, onPress }: { item: SidebarItem; isActive: boo
 }
 
 export function WebSidebar({ activeTab, onTabChange }: Props) {
-  const [companyName, setCompanyName] = useState("محاسب");
+  const [companyName, setCompanyName] = useState("Smart Ledger");
   const [companyLogo, setCompanyLogo] = useState<string | undefined>();
 
   useEffect(() => {
     getSettings().then((s) => {
-      setCompanyName(s.company?.name || "محاسب");
+      setCompanyName(s.company?.name || "Smart Ledger");
       setCompanyLogo(s.company?.logo);
     });
   }, []);
@@ -90,9 +90,7 @@ export function WebSidebar({ activeTab, onTabChange }: Props) {
         {companyLogo ? (
           <Image source={{ uri: companyLogo }} style={styles.logoImg} resizeMode="contain" />
         ) : (
-          <View style={styles.logoIconBox}>
-            <Feather name="briefcase" size={22} color="#ffffff" />
-          </View>
+          <Image source={require("../../assets/images/icon.png")} style={styles.logoImg} resizeMode="contain" />
         )}
         <View style={styles.logoTextArea}>
           <Text style={styles.logoName} numberOfLines={1}>{companyName}</Text>
@@ -122,7 +120,7 @@ export function WebSidebar({ activeTab, onTabChange }: Props) {
           isActive={activeTab === "Settings"}
           onPress={() => onTabChange("Settings")}
         />
-        <Text style={styles.footerText}>محاسب v1.0</Text>
+        <Text style={styles.footerText}>Smart Ledger v1.0</Text>
       </View>
     </View>
   );
