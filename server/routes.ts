@@ -31,7 +31,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       is_active BOOLEAN DEFAULT TRUE
     )`);
-    await pool.query(`ALTER TABLE device_activations ADD COLUMN IF NOT EXISTS transaction_limit INTEGER DEFAULT 100`);
+    await pool.query(`ALTER TABLE device_activations ADD COLUMN IF NOT EXISTS transaction_limit INTEGER DEFAULT -1`);
+    // Reset any devices that got the old default of 100 to unlimited (-1)
+    await pool.query(`UPDATE device_activations SET transaction_limit = -1 WHERE transaction_limit = 100`);
   } catch (e) { console.error("DB init error:", e); }
 
   // Admin password for accessing admin panel
@@ -208,10 +210,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         "SELECT transaction_limit FROM device_activations WHERE device_id = $1",
         [device_id]
       );
-      const limit = result.rows.length > 0 ? (result.rows[0].transaction_limit ?? 100) : 100;
+      const limit = result.rows.length > 0 ? (result.rows[0].transaction_limit ?? -1) : -1;
       res.json({ limit });
     } catch {
-      res.json({ limit: 100 });
+      res.json({ limit: -1 });
     }
   });
 
