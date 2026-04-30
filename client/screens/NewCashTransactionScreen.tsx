@@ -19,6 +19,8 @@ import { useTheme } from "@/hooks/useTheme";
 import { useSubscription } from "@/hooks/useSubscription";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import TransactionReceipt, { ReceiptData } from "@/components/TransactionReceipt";
+import { formatCurrency } from "@/types/transaction";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type CashTransactionRouteProp = RouteProp<RootStackParamList, "NewCashTransaction">;
@@ -44,6 +46,7 @@ export default function NewCashTransactionScreen() {
   const [loading, setLoading] = useState(false);
   const [accountModalVisible, setAccountModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
+  const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
 
   useEffect(() => {
     loadAccounts();
@@ -140,7 +143,24 @@ export default function NewCashTransactionScreen() {
     }
     
     setLoading(false);
-    navigation.goBack();
+
+    if (!isEditing) {
+      const amtVal = parseAmountInput(amount);
+      const rows: ReceiptData["rows"] = [];
+      if (selectedAccount) rows.push({ label: "الحساب", value: selectedAccount.name });
+      if (notes.trim()) rows.push({ label: "ملاحظات", value: notes.trim() });
+
+      setReceiptData({
+        title: type === "receipt" ? "قبض" : "صرف",
+        transactionId: generateId(),
+        amount: amtVal,
+        currency,
+        date: transactionDate.toISOString(),
+        rows,
+      });
+    } else {
+      navigation.goBack();
+    }
   };
 
   const isReceipt = type === "receipt";
@@ -354,6 +374,11 @@ export default function NewCashTransactionScreen() {
       </Modal>
     </KeyboardAwareScrollViewCompat>
     <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} isTrialExceeded={status.isTrialExceeded} isExpired={status.isExpired} operationCount={status.operationCount} trialLimit={status.trialLimit} />
+    <TransactionReceipt
+      visible={receiptData !== null}
+      data={receiptData}
+      onClose={() => { setReceiptData(null); navigation.goBack(); }}
+    />
     </GradientBackground>
   );
 }

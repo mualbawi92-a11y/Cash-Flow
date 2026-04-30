@@ -19,6 +19,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useSubscription } from "@/hooks/useSubscription";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import TransactionReceipt, { ReceiptData } from "@/components/TransactionReceipt";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ScreenRouteProp = RouteProp<RootStackParamList, "CurrencyExchange">;
@@ -45,6 +46,7 @@ export default function CurrencyExchangeScreen() {
   const [loading, setLoading] = useState(false);
   const [accountModalVisible, setAccountModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
+  const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
 
   const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isEditing = !!editTransaction;
@@ -189,7 +191,27 @@ export default function CurrencyExchangeScreen() {
 
     await recalculateAllBalances();
     setLoading(false);
-    navigation.goBack();
+
+    const foreignAmt = parseFloat(parseAmountInput(amount));
+    const rateVal = parseFloat(parseAmountInput(exchangeRate));
+    const iqdAmt = foreignAmt * rateVal;
+    const rows: ReceiptData["rows"] = [
+      { label: "طريقة الدفع", value: paymentMode === "cash" ? "نقدي" : "آجل" },
+      { label: "المبلغ بالدينار", value: formatCurrency(iqdAmt, "IQD"), highlight: true },
+      { label: "سعر الصرف", value: `1 ${foreignCurrency} = ${formatCurrency(rateVal, "IQD")}` },
+    ];
+    if (paymentMode === "deferred" && clientAccount)
+      rows.push({ label: "حساب العميل", value: clientAccount.name });
+    if (notes.trim()) rows.push({ label: "ملاحظات", value: notes.trim() });
+
+    setReceiptData({
+      title: exchangeType === "sell" ? "بيع عملة" : "شراء عملة",
+      transactionId: generateId(),
+      amount: foreignAmt,
+      currency: foreignCurrency,
+      date: transactionDate.toISOString(),
+      rows,
+    });
   };
 
   const renderAccountModal = () => {
@@ -463,6 +485,11 @@ export default function CurrencyExchangeScreen() {
 
     </KeyboardAwareScrollViewCompat>
     <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} isTrialExceeded={status.isTrialExceeded} isExpired={status.isExpired} operationCount={status.operationCount} trialLimit={status.trialLimit} />
+    <TransactionReceipt
+      visible={receiptData !== null}
+      data={receiptData}
+      onClose={() => { setReceiptData(null); navigation.goBack(); }}
+    />
     </GradientBackground>
   );
 }

@@ -19,6 +19,8 @@ import { useTheme } from "@/hooks/useTheme";
 import { useSubscription } from "@/hooks/useSubscription";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import TransactionReceipt, { ReceiptData } from "@/components/TransactionReceipt";
+import { formatCurrency } from "@/types/transaction";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ScreenRouteProp = RouteProp<RootStackParamList, "NewBankDeposit">;
@@ -50,6 +52,7 @@ export default function NewBankDepositScreen() {
   const [bankModalVisible, setBankModalVisible] = useState(false);
   const [fromAccountModalVisible, setFromAccountModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
+  const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
 
   const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isEditing = !!editTransaction;
@@ -296,7 +299,33 @@ export default function NewBankDepositScreen() {
 
     await recalculateAllBalances();
     setLoading(false);
-    navigation.goBack();
+
+    if (!isEditing) {
+      const commAmt2 = parseAmountInput(commissionAmount);
+      const rows: ReceiptData["rows"] = [
+        { label: "طريقة الدفع", value: isCash ? "نقدي" : "آجل" },
+      ];
+      if (bankAccount) rows.push({ label: "البنك", value: bankAccount.name });
+      if (senderName.trim()) rows.push({ label: "المرسل", value: senderName.trim() });
+      if (beneficiaryName.trim()) rows.push({ label: "المستفيد", value: beneficiaryName.trim() });
+      if (!isCash && fromAccount) rows.push({ label: "حساب المصدر", value: fromAccount.name });
+      if (commissionType !== "none" && commAmt2 > 0) {
+        rows.push({ label: "العمولة", value: formatCurrency(commAmt2, currency), highlight: true });
+        rows.push({ label: "نوع العمولة", value: commissionType === "earned" ? "محصلة" : "علينا" });
+      }
+      if (notes.trim()) rows.push({ label: "ملاحظات", value: notes.trim() });
+
+      setReceiptData({
+        title: "إيداع بنكي",
+        transactionId: generateId(),
+        amount: parseAmountInput(amount),
+        currency,
+        date: transactionDate.toISOString(),
+        rows,
+      });
+    } else {
+      navigation.goBack();
+    }
   };
 
   const renderAccountModal = (
@@ -626,6 +655,11 @@ export default function NewBankDepositScreen() {
 
     </KeyboardAwareScrollViewCompat>
     <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} isTrialExceeded={status.isTrialExceeded} isExpired={status.isExpired} operationCount={status.operationCount} trialLimit={status.trialLimit} />
+    <TransactionReceipt
+      visible={receiptData !== null}
+      data={receiptData}
+      onClose={() => { setReceiptData(null); navigation.goBack(); }}
+    />
     </GradientBackground>
   );
 }

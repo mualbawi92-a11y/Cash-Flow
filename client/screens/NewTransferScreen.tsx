@@ -19,6 +19,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useSubscription } from "@/hooks/useSubscription";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import TransactionReceipt, { ReceiptData } from "@/components/TransactionReceipt";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ScreenRouteProp = RouteProp<RootStackParamList, "NewTransfer">;
@@ -54,6 +55,7 @@ export default function NewTransferScreen() {
   const [creditModalVisible, setCreditModalVisible] = useState(false);
   const [cityModalVisible, setCityModalVisible] = useState(false);
   const [accountSearch, setAccountSearch] = useState("");
+  const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
 
   const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isIncoming = type === "transfer";
@@ -339,7 +341,34 @@ export default function NewTransferScreen() {
 
     await recalculateAllBalances();
     setLoading(false);
-    navigation.goBack();
+
+    if (!isEditing) {
+      const commAmount2 = parseAmountInput(commissionAmount);
+      const rows: ReceiptData["rows"] = [
+        { label: "طريقة الدفع", value: isCash ? "نقدي" : "آجل" },
+      ];
+      if (senderName.trim()) rows.push({ label: "المرسل", value: senderName.trim() });
+      if (beneficiaryName.trim()) rows.push({ label: "المستفيد", value: beneficiaryName.trim() });
+      if (receivingCity.trim()) rows.push({ label: "مدينة الاستلام", value: receivingCity.trim() });
+      if (isCash && creditAccount) rows.push({ label: "الحساب", value: creditAccount.name });
+      else if (!isCash && debitAccount) rows.push({ label: "حساب المدين", value: debitAccount.name });
+      if (commissionType !== "none" && commAmount2 > 0) {
+        rows.push({ label: "العمولة", value: formatCurrency(commAmount2, currency), highlight: true });
+        rows.push({ label: "نوع العمولة", value: commissionType === "earned" ? "محصلة" : "علينا" });
+      }
+      if (notes.trim()) rows.push({ label: "ملاحظات", value: notes.trim() });
+
+      setReceiptData({
+        title: isIncoming ? "حوالة واردة" : "حوالة صادرة",
+        transactionId: generateId(),
+        amount: amountValue,
+        currency,
+        date: transactionDate.toISOString(),
+        rows,
+      });
+    } else {
+      navigation.goBack();
+    }
   };
 
   const renderAccountModal = (
@@ -831,6 +860,11 @@ export default function NewTransferScreen() {
 
     </KeyboardAwareScrollViewCompat>
     <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} isTrialExceeded={status.isTrialExceeded} isExpired={status.isExpired} operationCount={status.operationCount} trialLimit={status.trialLimit} />
+    <TransactionReceipt
+      visible={receiptData !== null}
+      data={receiptData}
+      onClose={() => { setReceiptData(null); navigation.goBack(); }}
+    />
     </GradientBackground>
   );
 }

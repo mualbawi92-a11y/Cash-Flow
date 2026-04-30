@@ -19,6 +19,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useSubscription } from "@/hooks/useSubscription";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import TransactionReceipt, { ReceiptData } from "@/components/TransactionReceipt";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 type ScreenRouteProp = RouteProp<RootStackParamList, "NewJournalEntry">;
@@ -47,6 +48,7 @@ export default function NewJournalEntryScreen() {
   const [debitCommissionAmount, setDebitCommissionAmount] = useState("");
   const [creditCommissionType, setCreditCommissionType] = useState<CommissionType>("none");
   const [creditCommissionAmount, setCreditCommissionAmount] = useState("");
+  const [receiptData, setReceiptData] = useState<ReceiptData | null>(null);
 
   useEffect(() => {
     loadAccounts();
@@ -297,7 +299,31 @@ export default function NewJournalEntryScreen() {
     }
 
     setLoading(false);
-    navigation.goBack();
+
+    if (!isEditing) {
+      const amtVal = parseAmountInput(amount);
+      const rows: ReceiptData["rows"] = [];
+      if (fromAccount) rows.push({ label: "الحساب المدين", value: fromAccount.name });
+      if (toAccount) rows.push({ label: "الحساب الدائن", value: toAccount.name });
+      const debitCommAmt = parseAmountInput(debitCommissionAmount);
+      const creditCommAmt2 = parseAmountInput(creditCommissionAmount);
+      if (debitCommissionType !== "none" && debitCommAmt > 0)
+        rows.push({ label: "عمولة المدين", value: formatCurrency(debitCommAmt, currency), highlight: true });
+      if (creditCommissionType !== "none" && creditCommAmt2 > 0)
+        rows.push({ label: "عمولة الدائن", value: formatCurrency(creditCommAmt2, currency), highlight: true });
+      if (notes.trim()) rows.push({ label: "ملاحظات", value: notes.trim() });
+
+      setReceiptData({
+        title: "قيد محاسبي",
+        transactionId: generateId(),
+        amount: amtVal,
+        currency,
+        date: transactionDate.toISOString(),
+        rows,
+      });
+    } else {
+      navigation.goBack();
+    }
   };
 
   const renderAccountModal = (
@@ -579,6 +605,11 @@ export default function NewJournalEntryScreen() {
       {renderAccountModal(toAccountModalVisible, () => setToAccountModalVisible(false), setToAccount, toAccount, "اختر الحساب الدائن")}
     </KeyboardAwareScrollViewCompat>
     <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} isTrialExceeded={status.isTrialExceeded} isExpired={status.isExpired} operationCount={status.operationCount} trialLimit={status.trialLimit} />
+    <TransactionReceipt
+      visible={receiptData !== null}
+      data={receiptData}
+      onClose={() => { setReceiptData(null); navigation.goBack(); }}
+    />
     </GradientBackground>
   );
 }
