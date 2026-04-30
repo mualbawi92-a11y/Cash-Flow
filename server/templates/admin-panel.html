@@ -648,7 +648,9 @@
                 : `<button class="secondary" onclick="deactivateDevice(${dev.id})" style="width:auto;padding:8px 18px;margin:0;">إلغاء التفعيل</button>`
               }
               <button class="info" onclick="editDevice(${dev.id})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">تعديل</button>
-              <button class="secondary" onclick="updateDeviceLimit(${dev.id}, ${dev.transaction_limit ?? 100})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;background:rgba(99,102,241,0.3);" title="الحد الحالي: ${dev.transaction_limit === -1 ? 'غير محدود' : (dev.transaction_limit ?? 100)}">الحد: ${dev.transaction_limit === -1 ? '∞' : (dev.transaction_limit ?? 100)}</button>
+              <button onclick="setSubscription(${dev.id}, 'annual')" style="width:auto;padding:8px 15px;margin:0;font-size:12px;background:${dev.subscription_type === 'annual' && !isPending ? 'linear-gradient(135deg,#4ecdc4,#44a08d)' : 'rgba(78,205,196,0.2)'};color:${dev.subscription_type === 'annual' && !isPending ? '#fff' : '#4ecdc4'};border:1px solid rgba(78,205,196,0.4);">سنوي ${dev.subscription_type === 'annual' && !isPending ? '✓' : ''}</button>
+              <button onclick="setSubscription(${dev.id}, 'lifetime')" style="width:auto;padding:8px 15px;margin:0;font-size:12px;background:${dev.subscription_type === 'lifetime' && !isPending ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'rgba(245,158,11,0.2)'};color:${dev.subscription_type === 'lifetime' && !isPending ? '#fff' : '#f59e0b'};border:1px solid rgba(245,158,11,0.4);">مدى الحياة ${dev.subscription_type === 'lifetime' && !isPending ? '✓' : ''}</button>
+              <button class="secondary" onclick="updateDeviceLimit(${dev.id}, ${dev.transaction_limit ?? 100})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;background:rgba(99,102,241,0.25);border:1px solid rgba(99,102,241,0.4);" title="الحد الحالي">الحد: ${dev.transaction_limit === -1 ? '∞' : (dev.transaction_limit ?? 100)}</button>
               <button class="secondary" onclick="copyDeviceId('${dev.device_id}')" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">نسخ المعرف</button>
               <button class="danger" onclick="deleteDevice(${dev.id})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">حذف</button>
             </div>
@@ -888,6 +890,24 @@
         renderAnnouncements();
         showToast('تم حذف الإعلان');
       });
+    }
+
+    // Set subscription type (annual / lifetime) → auto sets limit to unlimited
+    function setSubscription(id, type) {
+      const typeLabel = type === 'annual' ? 'سنوي (360 يوم)' : 'مدى الحياة';
+      if (!confirm(`تعيين الاشتراك كـ "${typeLabel}" لهذا الجهاز؟\nسيصير الحد غير محدود تلقائياً.`)) return;
+      fetch(`/api/admin/devices/${id}/subscription`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        body: JSON.stringify({ subscription_type: type })
+      })
+      .then(res => res.json())
+      .then(updated => {
+        const idx = devices.findIndex(d => d.id === id);
+        if (idx !== -1) { devices[idx] = updated; renderDevices(); }
+        showToast(`تم تعيين الاشتراك: ${typeLabel} — الحد: غير محدود`);
+      })
+      .catch(() => showToast('حدث خطأ، حاول مرة أخرى'));
     }
 
     // Device limit management

@@ -459,6 +459,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Set subscription type for a device (annual or lifetime) → auto sets limit to -1
+  app.put("/api/admin/devices/:id/subscription", verifyAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { subscription_type } = req.body;
+      if (subscription_type !== 'annual' && subscription_type !== 'lifetime') {
+        return res.status(400).json({ error: "subscription_type must be 'annual' or 'lifetime'" });
+      }
+      const result = await pool.query(
+        `UPDATE device_activations
+         SET subscription_type = $2,
+             status = 'activated',
+             activated_at = COALESCE(activated_at, CURRENT_TIMESTAMP),
+             transaction_limit = -1
+         WHERE id = $1 RETURNING *`,
+        [id, subscription_type]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: "Device not found" });
+      res.json(result.rows[0]);
+    } catch (error) {
+      console.error("Error updating subscription:", error);
+      res.status(500).json({ error: "Failed to update subscription" });
+    }
+  });
+
   // Deactivate a device (admin only)
   app.post("/api/admin/devices/:id/deactivate", verifyAdmin, async (req, res) => {
     try {
