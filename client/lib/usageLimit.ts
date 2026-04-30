@@ -6,7 +6,7 @@ const LIMIT_CACHE_KEY = "device_transaction_limit";
 const LIMIT_CACHE_TIME_KEY = "device_transaction_limit_time";
 const CACHE_DURATION = 30 * 60 * 1000; // 30 min
 
-export const DEFAULT_FREE_LIMIT = -1;
+export const DEFAULT_FREE_LIMIT = 100;
 
 export async function fetchDeviceLimit(): Promise<number> {
   try {
@@ -20,12 +20,12 @@ export async function fetchDeviceLimit(): Promise<number> {
     url.searchParams.set("device_id", deviceId);
     const response = await fetch(url.toString());
     const data = await response.json();
-    const limit = typeof data.limit === "number" ? data.limit : -1;
+    const limit = typeof data.limit === "number" ? data.limit : 100;
     await AsyncStorage.setItem(LIMIT_CACHE_KEY, limit.toString());
     await AsyncStorage.setItem(LIMIT_CACHE_TIME_KEY, Date.now().toString());
     return limit;
   } catch {
-    return -1;
+    return 100;
   }
 }
 
