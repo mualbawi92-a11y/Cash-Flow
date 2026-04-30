@@ -22,7 +22,7 @@ import * as Sharing from "expo-sharing";
 import * as MediaLibrary from "expo-media-library";
 import { ThemedText } from "./ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { formatCurrency } from "@/types/transaction";
+import { formatCurrency, Transaction } from "@/types/transaction";
 
 export interface ReceiptRow {
   label: string;
@@ -37,6 +37,7 @@ export interface ReceiptData {
   currency: string;
   date: string;
   rows: ReceiptRow[];
+  transaction?: Transaction;
 }
 
 interface Props {

@@ -115,6 +115,7 @@ export default function NewBankDepositScreen() {
 
     const amountValue = parseFloat(parseAmountInput(amount));
     const commAmount = parseFloat(parseAmountInput(commissionAmount)) || 0;
+    let savedTransaction: Transaction | null = null;
 
     if (isEditing && editTransaction) {
       const oldCurrency = editTransaction.currency || "USD";
@@ -229,6 +230,7 @@ export default function NewBankDepositScreen() {
           status: "completed",
           createdAt: transactionDate.toISOString(),
         };
+        savedTransaction = transaction;
 
         await saveTransaction(transaction);
         // البنك دائن (له)، الصندوق مدين (عليه)
@@ -274,6 +276,7 @@ export default function NewBankDepositScreen() {
           status: "completed",
           createdAt: transactionDate.toISOString(),
         };
+        savedTransaction = transaction;
 
         await saveTransaction(transaction);
         await updateAccountCurrencyBalance(bankAccount.id, currency, amountValue);
@@ -317,11 +320,12 @@ export default function NewBankDepositScreen() {
 
       setReceiptData({
         title: "إيداع بنكي",
-        transactionId: generateId(),
+        transactionId: savedTransaction?.id ?? generateId(),
         amount: parseAmountInput(amount),
         currency,
         date: transactionDate.toISOString(),
         rows,
+        transaction: savedTransaction ?? undefined,
       });
     } else {
       navigation.goBack();
@@ -659,6 +663,12 @@ export default function NewBankDepositScreen() {
       visible={receiptData !== null}
       data={receiptData}
       onClose={() => { setReceiptData(null); navigation.goBack(); }}
+      onDetails={() => {
+        const tx = receiptData?.transaction;
+        setReceiptData(null);
+        if (tx) navigation.navigate("TransactionDetails", { transaction: tx });
+        else navigation.goBack();
+      }}
     />
     </GradientBackground>
   );

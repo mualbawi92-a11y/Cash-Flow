@@ -206,11 +206,12 @@ export default function CurrencyExchangeScreen() {
 
     setReceiptData({
       title: exchangeType === "sell" ? "بيع عملة" : "شراء عملة",
-      transactionId: generateId(),
+      transactionId: transaction.id,
       amount: foreignAmt,
       currency: foreignCurrency,
       date: transactionDate.toISOString(),
       rows,
+      transaction,
     });
   };
 
@@ -489,6 +490,12 @@ export default function CurrencyExchangeScreen() {
       visible={receiptData !== null}
       data={receiptData}
       onClose={() => { setReceiptData(null); navigation.goBack(); }}
+      onDetails={() => {
+        const tx = receiptData?.transaction;
+        setReceiptData(null);
+        if (tx) navigation.navigate("TransactionDetails", { transaction: tx });
+        else navigation.goBack();
+      }}
     />
     </GradientBackground>
   );

@@ -87,6 +87,7 @@ export default function NewCashTransactionScreen() {
     }
 
     const amountValue = parseFloat(parseAmountInput(amount));
+    let savedTransaction: Transaction | undefined;
     const cashBox = await getSystemAccount("cash_box");
 
     if (type === "payment" && cashBox) {
@@ -129,6 +130,7 @@ export default function NewCashTransactionScreen() {
         status: "completed",
         createdAt: transactionDate.toISOString(),
       };
+      savedTransaction = transaction;
 
       await saveTransaction(transaction);
 
@@ -152,11 +154,12 @@ export default function NewCashTransactionScreen() {
 
       setReceiptData({
         title: type === "receipt" ? "قبض" : "صرف",
-        transactionId: generateId(),
+        transactionId: savedTransaction?.id ?? generateId(),
         amount: amtVal,
         currency,
         date: transactionDate.toISOString(),
         rows,
+        transaction: savedTransaction,
       });
     } else {
       navigation.goBack();
@@ -378,6 +381,12 @@ export default function NewCashTransactionScreen() {
       visible={receiptData !== null}
       data={receiptData}
       onClose={() => { setReceiptData(null); navigation.goBack(); }}
+      onDetails={() => {
+        const tx = receiptData?.transaction;
+        setReceiptData(null);
+        if (tx) navigation.navigate("TransactionDetails", { transaction: tx });
+        else navigation.goBack();
+      }}
     />
     </GradientBackground>
   );

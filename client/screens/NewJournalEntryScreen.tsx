@@ -140,6 +140,7 @@ export default function NewJournalEntryScreen() {
 
     const amountValue = parseFloat(parseAmountInput(amount));
     const hasCommission = (debitCommissionType !== "none" && debitCommAmt > 0) || (creditCommissionType !== "none" && creditCommAmt > 0);
+    let savedTransaction: Transaction | undefined;
 
     if (isEditing && editTransaction) {
       const oldCurrency = editTransaction.currency || "USD";
@@ -243,7 +244,7 @@ export default function NewJournalEntryScreen() {
       }
 
       const transactionId = generateId();
-      await saveTransaction({
+      savedTransaction = {
         id: transactionId,
         type: "journal_entry",
         amount: amountValue,
@@ -256,7 +257,8 @@ export default function NewJournalEntryScreen() {
         notes: notes.trim() || undefined,
         status: "completed",
         createdAt: transactionDate.toISOString(),
-      });
+      };
+      await saveTransaction(savedTransaction);
 
       for (const line of journalLines) {
         await updateAccountCurrencyBalance(line.accountId, currency, line.credit - line.debit);
@@ -315,11 +317,12 @@ export default function NewJournalEntryScreen() {
 
       setReceiptData({
         title: "قيد محاسبي",
-        transactionId: generateId(),
+        transactionId: savedTransaction?.id ?? generateId(),
         amount: amtVal,
         currency,
         date: transactionDate.toISOString(),
         rows,
+        transaction: savedTransaction,
       });
     } else {
       navigation.goBack();
@@ -609,6 +612,12 @@ export default function NewJournalEntryScreen() {
       visible={receiptData !== null}
       data={receiptData}
       onClose={() => { setReceiptData(null); navigation.goBack(); }}
+      onDetails={() => {
+        const tx = receiptData?.transaction;
+        setReceiptData(null);
+        if (tx) navigation.navigate("TransactionDetails", { transaction: tx });
+        else navigation.goBack();
+      }}
     />
     </GradientBackground>
   );

@@ -142,6 +142,7 @@ export default function NewTransferScreen() {
 
     const amountValue = parseFloat(parseAmountInput(amount));
     const commAmount = parseFloat(parseAmountInput(commissionAmount)) || 0;
+    let savedTransaction: Transaction | null = null;
 
     if (isEditing && editTransaction) {
       const oldCurrency = editTransaction.currency || "USD";
@@ -263,6 +264,7 @@ export default function NewTransferScreen() {
           status: "completed",
           createdAt: transactionDate.toISOString(),
         };
+        savedTransaction = transaction;
 
         await saveTransaction(transaction);
         await updateAccountCurrencyBalance(creditAccount!.id, currency, amountValue);
@@ -314,6 +316,7 @@ export default function NewTransferScreen() {
           status: "completed",
           createdAt: transactionDate.toISOString(),
         };
+        savedTransaction = transaction;
 
         await saveTransaction(transaction);
         await updateAccountCurrencyBalance(debitAccount!.id, currency, -amountValue);
@@ -360,11 +363,12 @@ export default function NewTransferScreen() {
 
       setReceiptData({
         title: isIncoming ? "حوالة واردة" : "حوالة صادرة",
-        transactionId: generateId(),
+        transactionId: savedTransaction?.id ?? generateId(),
         amount: amountValue,
         currency,
         date: transactionDate.toISOString(),
         rows,
+        transaction: savedTransaction ?? undefined,
       });
     } else {
       navigation.goBack();
@@ -864,6 +868,12 @@ export default function NewTransferScreen() {
       visible={receiptData !== null}
       data={receiptData}
       onClose={() => { setReceiptData(null); navigation.goBack(); }}
+      onDetails={() => {
+        const tx = receiptData?.transaction;
+        setReceiptData(null);
+        if (tx) navigation.navigate("TransactionDetails", { transaction: tx });
+        else navigation.goBack();
+      }}
     />
     </GradientBackground>
   );
