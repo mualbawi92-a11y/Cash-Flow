@@ -351,24 +351,6 @@
       </div>
     </div>
 
-    <div class="stats" id="stats">
-      <div class="stat-card">
-        <div class="stat-number" id="total-codes">0</div>
-        <div class="stat-label">إجمالي الأكواد</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-number" id="used-codes">0</div>
-        <div class="stat-label">مستخدمة</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-number" id="available-codes">0</div>
-        <div class="stat-label">متاحة</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-number" id="expired-codes">0</div>
-        <div class="stat-label">منتهية</div>
-      </div>
-    </div>
 
     <div class="card">
       <h2>أرقام التواصل والأسعار</h2>
@@ -405,31 +387,6 @@
       </ul>
     </div>
 
-    <div class="card">
-      <h2>إنشاء كود جديد</h2>
-      <div class="new-code-form">
-        <input type="text" id="customer-name" placeholder="اسم العميل (اختياري)">
-        <input type="text" id="notes" placeholder="ملاحظات (اختياري)">
-        <div style="display:flex;gap:10px;margin-bottom:5px;">
-          <label style="flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;cursor:pointer;border:2px solid transparent;transition:border 0.2s;" id="label-annual">
-            <input type="radio" name="sub-type" value="annual" checked onchange="highlightType()" style="width:18px;height:18px;margin:0;flex-shrink:0;">
-            <div>
-              <div style="font-weight:600;font-size:14px;">سنوي</div>
-              <div style="font-size:11px;opacity:0.6;">360 يوم</div>
-            </div>
-          </label>
-          <label style="flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;cursor:pointer;border:2px solid transparent;transition:border 0.2s;" id="label-lifetime">
-            <input type="radio" name="sub-type" value="lifetime" onchange="highlightType()" style="width:18px;height:18px;margin:0;flex-shrink:0;">
-            <div>
-              <div style="font-weight:600;font-size:14px;">مدى الحياة</div>
-              <div style="font-size:11px;opacity:0.6;">بدون انتهاء</div>
-            </div>
-          </label>
-        </div>
-        <button onclick="createCode()">توليد كود</button>
-      </div>
-    </div>
-
     <!-- قسم طلبات التفعيل الجديد -->
     <div class="card" style="border: 2px solid rgba(245,158,11,0.4);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
@@ -451,25 +408,6 @@
       </ul>
     </div>
 
-    <div class="card">
-      <h2>قائمة الأكواد</h2>
-      <ul class="code-list" id="code-list">
-        <li class="loading">جاري التحميل...</li>
-      </ul>
-    </div>
-  </div>
-
-  <div id="edit-modal" class="edit-modal-overlay hidden" onclick="if(event.target===this)closeEditModal()">
-    <div class="edit-modal">
-      <h3>تعديل بيانات العميل</h3>
-      <input type="hidden" id="edit-id">
-      <input type="text" id="edit-customer-name" placeholder="اسم العميل">
-      <input type="text" id="edit-notes" placeholder="ملاحظات">
-      <div class="modal-actions">
-        <button onclick="saveEdit()">حفظ</button>
-        <button class="secondary" onclick="closeEditModal()">إلغاء</button>
-      </div>
-    </div>
   </div>
 
   <!-- نافذة التفعيل المحسّنة -->
@@ -504,7 +442,6 @@
 
   <script>
     let adminPassword = '';
-    let codes = [];
     let devices = [];
     const SUBSCRIPTION_DAYS = 360;
 
@@ -514,7 +451,7 @@
       const password = document.getElementById('password-input').value;
       adminPassword = password;
       
-      fetch('/api/admin/codes', {
+      fetch('/api/admin/devices', {
         headers: { 'x-admin-password': password }
       })
       .then(res => {
@@ -528,13 +465,11 @@
         if (data) {
           document.getElementById('login-page').classList.add('hidden');
           document.getElementById('admin-page').classList.remove('hidden');
-          codes = data;
-          renderCodes();
+          devices = data;
+          renderDevices();
           loadSettings();
-          loadDevices();
           loadAnnouncements();
           loadReviewMode();
-          highlightType();
         }
       });
     }
@@ -929,12 +864,6 @@
       });
     }
 
-    function highlightType() {
-      const val = document.querySelector('input[name="sub-type"]:checked')?.value;
-      document.getElementById('label-annual').style.borderColor = val === 'annual' ? '#4ecdc4' : 'transparent';
-      document.getElementById('label-lifetime').style.borderColor = val === 'lifetime' ? '#f59e0b' : 'transparent';
-    }
-
     function getDaysRemaining(activated_at, subscription_type) {
       if (!activated_at) return null;
       if (subscription_type === 'lifetime') return Infinity;
@@ -953,185 +882,6 @@
       return 'days-ok';
     }
 
-    function renderCodes() {
-      const list = document.getElementById('code-list');
-      const total = codes.length;
-      const used = codes.filter(c => c.is_used).length;
-      const available = codes.filter(c => !c.is_used).length;
-      const expired = codes.filter(c => {
-        if (!c.is_used || !c.activated_at) return false;
-        const d = getDaysRemaining(c.activated_at, c.subscription_type);
-        return d !== null && d !== Infinity && d <= 0;
-      }).length;
-
-      document.getElementById('total-codes').textContent = total;
-      document.getElementById('used-codes').textContent = used;
-      document.getElementById('available-codes').textContent = available;
-      document.getElementById('expired-codes').textContent = expired;
-
-      if (codes.length === 0) {
-        list.innerHTML = '<li class="empty">لا توجد أكواد بعد</li>';
-        return;
-      }
-
-      list.innerHTML = codes.map(code => {
-        const isLifetime = code.subscription_type === 'lifetime';
-        const daysRemaining = getDaysRemaining(code.activated_at, code.subscription_type);
-        const daysClass = getDaysClass(daysRemaining);
-        const isExpired = !isLifetime && daysRemaining !== null && daysRemaining <= 0;
-
-        const typeColor = isLifetime ? '#f59e0b' : '#4ecdc4';
-        const typeLabel = isLifetime ? 'مدى الحياة' : 'سنوي';
-        const typeBadge = `<span style="font-size:10px;padding:2px 8px;border-radius:20px;background:${typeColor}22;color:${typeColor};border:1px solid ${typeColor}55;font-weight:600;">${typeLabel}</span>`;
-
-        let statusHtml = '';
-        if (code.is_used && isExpired) {
-          statusHtml = `<span class="code-status status-expired">منتهي</span>`;
-        } else if (code.is_used) {
-          statusHtml = `<span class="code-status status-used">مستخدم</span>`;
-        } else {
-          statusHtml = `<span class="code-status status-active">متاح</span>`;
-        }
-
-        let daysHtml = '';
-        if (code.is_used && daysRemaining !== null) {
-          if (isLifetime) {
-            daysHtml = `<span class="days-remaining days-ok">مدى الحياة</span>`;
-          } else if (daysRemaining > 0) {
-            daysHtml = `<span class="days-remaining ${daysClass}">متبقي ${daysRemaining} يوم</span>`;
-          } else {
-            daysHtml = `<span class="days-remaining ${daysClass}">منتهي منذ ${Math.abs(daysRemaining)} يوم</span>`;
-          }
-        }
-
-        return `
-          <li class="code-item">
-            <div class="code-item-header">
-              <div class="code-info">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <div class="code-value">${code.code}</div>
-                  ${typeBadge}
-                </div>
-                <div class="code-meta">
-                  ${code.customer_name ? `العميل: ${code.customer_name}` : ''}
-                  ${code.notes ? ` | ${code.notes}` : ''}
-                  ${code.device_id ? `<br>معرف الجهاز: ${code.device_id.substring(0, 20)}...` : ''}
-                  ${code.activated_at ? `<br>تاريخ التفعيل: ${new Date(code.activated_at).toLocaleString('ar')}` : ''}
-                </div>
-              </div>
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                ${daysHtml}
-                ${statusHtml}
-              </div>
-            </div>
-            <div class="code-actions" style="margin-top: 10px;">
-              <button class="secondary" onclick="copyCode('${code.code}')">نسخ</button>
-              <button class="info" onclick="openEditModal(${code.id})">تعديل</button>
-              ${code.is_used ? `<button class="secondary" onclick="resetCode(${code.id})">إعادة تعيين</button>` : ''}
-              <button class="danger" onclick="deleteCode(${code.id})">حذف</button>
-            </div>
-          </li>
-        `;
-      }).join('');
-    }
-
-    function createCode() {
-      const customerName = document.getElementById('customer-name').value;
-      const notes = document.getElementById('notes').value;
-      const subscriptionType = document.querySelector('input[name="sub-type"]:checked')?.value || 'annual';
-
-      fetch('/api/admin/codes', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-password': adminPassword
-        },
-        body: JSON.stringify({ customer_name: customerName, notes, subscription_type: subscriptionType })
-      })
-      .then(res => res.json())
-      .then(newCode => {
-        codes.unshift(newCode);
-        renderCodes();
-        document.getElementById('customer-name').value = '';
-        document.getElementById('notes').value = '';
-        showToast(`تم إنشاء الكود: ${newCode.code} (${subscriptionType === 'lifetime' ? 'مدى الحياة' : 'سنوي'})`);
-      });
-    }
-
-    function copyCode(code) {
-      navigator.clipboard.writeText(code);
-      showToast('تم نسخ الكود');
-    }
-
-    function openEditModal(id) {
-      const code = codes.find(c => c.id === id);
-      if (!code) return;
-      document.getElementById('edit-id').value = id;
-      document.getElementById('edit-customer-name').value = code.customer_name || '';
-      document.getElementById('edit-notes').value = code.notes || '';
-      document.getElementById('edit-modal').classList.remove('hidden');
-    }
-
-    function closeEditModal() {
-      document.getElementById('edit-modal').classList.add('hidden');
-    }
-
-    function saveEdit() {
-      const id = document.getElementById('edit-id').value;
-      const customer_name = document.getElementById('edit-customer-name').value;
-      const notes = document.getElementById('edit-notes').value;
-
-      fetch(`/api/admin/codes/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-password': adminPassword
-        },
-        body: JSON.stringify({ customer_name, notes })
-      })
-      .then(res => res.json())
-      .then(updated => {
-        const index = codes.findIndex(c => c.id === parseInt(id));
-        if (index !== -1) {
-          codes[index] = updated;
-          renderCodes();
-          closeEditModal();
-          showToast('تم تحديث البيانات');
-        }
-      });
-    }
-
-    function resetCode(id) {
-      if (!confirm('هل تريد إعادة تعيين هذا الكود؟ سيتم إلغاء ربطه بالجهاز الحالي.')) return;
-
-      fetch(`/api/admin/codes/${id}/reset`, {
-        method: 'POST',
-        headers: { 'x-admin-password': adminPassword }
-      })
-      .then(res => res.json())
-      .then(updated => {
-        const index = codes.findIndex(c => c.id === id);
-        if (index !== -1) {
-          codes[index] = updated;
-          renderCodes();
-          showToast('تم إعادة تعيين الكود');
-        }
-      });
-    }
-
-    function deleteCode(id) {
-      if (!confirm('هل تريد حذف هذا الكود نهائياً؟')) return;
-
-      fetch(`/api/admin/codes/${id}`, {
-        method: 'DELETE',
-        headers: { 'x-admin-password': adminPassword }
-      })
-      .then(() => {
-        codes = codes.filter(c => c.id !== id);
-        renderCodes();
-        showToast('تم حذف الكود');
-      });
-    }
   </script>
 </body>
 </html>
