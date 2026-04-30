@@ -7,14 +7,12 @@ import {
   Dimensions,
   ScrollView,
   Platform,
-  I18nManager,
 } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
   withTiming,
-  runOnJS,
 } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import Svg, { Path } from "react-native-svg";
@@ -44,64 +42,55 @@ export interface ReceiptData {
 interface Props {
   visible: boolean;
   onClose: () => void;
+  onDetails?: () => void;
   data: ReceiptData | null;
 }
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 const RECEIPT_WIDTH = Math.min(SCREEN_WIDTH - 48, 360);
-const WAVE_HEIGHT = 18;
-const WAVE_COUNT = Math.ceil(RECEIPT_WIDTH / 24);
+const ACCENT = "#00A877";
+const TOOTH_SIZE = 9;
 
-function buildWavePath(width: number, height: number, flip: boolean): string {
-  const step = width / WAVE_COUNT;
-  const points: string[] = [];
-  if (!flip) {
-    points.push(`M 0 ${height}`);
-    for (let i = 0; i < WAVE_COUNT; i++) {
-      const x1 = i * step + step / 2;
-      const x2 = (i + 1) * step;
-      points.push(`Q ${x1} 0 ${x2} ${height}`);
-    }
-    points.push(`L ${width} ${height} L ${width} ${height * 2} L 0 ${height * 2} Z`);
-  } else {
-    points.push(`M 0 0`);
-    for (let i = 0; i < WAVE_COUNT; i++) {
-      const x1 = i * step + step / 2;
-      const x2 = (i + 1) * step;
-      points.push(`Q ${x1} ${height} ${x2} 0`);
-    }
-    points.push(`L ${width} 0 L ${width} ${-height} L 0 ${-height} Z`);
+function buildZigzag(width: number, toothSize: number): string {
+  const count = Math.round(width / (toothSize * 2));
+  const step = width / count;
+  let d = `M 0 ${toothSize}`;
+  for (let i = 0; i < count; i++) {
+    const xMid = i * step + step / 2;
+    const xEnd = (i + 1) * step;
+    d += ` L ${xMid} 0 L ${xEnd} ${toothSize}`;
   }
-  return points.join(" ");
+  d += ` L ${width} ${toothSize} L ${width} ${toothSize * 3} L 0 ${toothSize * 3} Z`;
+  return d;
 }
 
-export default function TransactionReceipt({ visible, onClose, data }: Props) {
+export default function TransactionReceipt({ visible, onClose, onDetails, data }: Props) {
   const { theme } = useTheme();
   const receiptRef = useRef<View>(null);
-  const translateY = useSharedValue(-400);
+  const translateY = useSharedValue(60);
   const opacity = useSharedValue(0);
 
   useEffect(() => {
     if (visible) {
       opacity.value = withTiming(1, { duration: 220 });
-      translateY.value = withSpring(0, { damping: 18, stiffness: 180 });
+      translateY.value = withSpring(0, { damping: 17, stiffness: 155 });
     } else {
       opacity.value = withTiming(0, { duration: 180 });
-      translateY.value = withTiming(-400, { duration: 200 });
+      translateY.value = withTiming(60, { duration: 200 });
     }
   }, [visible]);
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  const receiptStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.value }] }));
+  const cardStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translateY.value }],
+  }));
 
   const handleShare = useCallback(async () => {
     if (!receiptRef.current) return;
     try {
       const uri = await captureRef(receiptRef, { format: "png", quality: 1 });
       const canShare = await Sharing.isAvailableAsync();
-      if (canShare) {
-        await Sharing.shareAsync(uri, { mimeType: "image/png" });
-      }
+      if (canShare) await Sharing.shareAsync(uri, { mimeType: "image/png" });
     } catch {}
   }, []);
 
@@ -117,134 +106,111 @@ export default function TransactionReceipt({ visible, onClose, data }: Props) {
 
   if (!data) return null;
 
-  const receiptBg = theme.backgroundDefault;
-  const accentColor = "#00A68A";
-  const waveColor = receiptBg;
-  const topWave = buildWavePath(RECEIPT_WIDTH, WAVE_HEIGHT, false);
-  const bottomWave = buildWavePath(RECEIPT_WIDTH, WAVE_HEIGHT, true);
-
-  const formattedDate = (() => {
-    try {
-      return new Date(data.date).toLocaleDateString("ar-IQ", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return data.date;
-    }
-  })();
+  const zigzagPath = buildZigzag(RECEIPT_WIDTH, TOOTH_SIZE);
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View style={[styles.backdrop, backdropStyle]}>
-        <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+        <BlurView intensity={35} tint="dark" style={StyleSheet.absoluteFill} />
 
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <Animated.View style={receiptStyle}>
-            <View ref={receiptRef} collapsable={false} style={[styles.receiptOuter, { width: RECEIPT_WIDTH }]}>
-              {/* الموجة العلوية */}
-              <View style={[styles.waveTop, { backgroundColor: theme.backgroundSecondary }]}>
-                <Svg width={RECEIPT_WIDTH} height={WAVE_HEIGHT * 2} style={{ display: "flex" }}>
-                  <Path d={topWave} fill={waveColor} />
+          <Animated.View style={[styles.wrapper, cardStyle]}>
+
+            {/* ─── كرت الإيصال (للتصوير) ─── */}
+            <View ref={receiptRef} collapsable={false} style={styles.card}>
+
+              {/* الرأس الأخضر */}
+              <View style={styles.header}>
+                {/* أزرار حفظ ومشاركة */}
+                {Platform.OS !== "web" && (
+                  <View style={styles.headerActions}>
+                    <Pressable onPress={handleSave} style={styles.headerActionBtn}>
+                      <Feather name="download" size={15} color="rgba(255,255,255,0.8)" />
+                    </Pressable>
+                    <Pressable onPress={handleShare} style={styles.headerActionBtn}>
+                      <Feather name="share-2" size={15} color="rgba(255,255,255,0.8)" />
+                    </Pressable>
+                  </View>
+                )}
+
+                {/* دائرة الصح — تطفو على الحافة بين الرأس والجسم */}
+                <View style={styles.checkRing}>
+                  <View style={styles.checkCircle}>
+                    <Feather name="check" size={32} color="#fff" />
+                  </View>
+                </View>
+              </View>
+
+              {/* الحافة المسننة */}
+              <View style={styles.zigzagWrap}>
+                <Svg width={RECEIPT_WIDTH} height={TOOTH_SIZE * 3}>
+                  <Path d={zigzagPath} fill="#fff" />
                 </Svg>
               </View>
 
-              {/* جسم الإيصال */}
-              <View style={[styles.receiptBody, { backgroundColor: receiptBg }]}>
-                {/* قسم النجاح */}
-                <View style={styles.successSection}>
-                  <View style={[styles.successCircle, { backgroundColor: accentColor + "20", borderColor: accentColor }]}>
-                    <View style={[styles.successCircleInner, { backgroundColor: accentColor }]}>
-                      <Feather name="check" size={28} color="#fff" />
-                    </View>
-                  </View>
-                  <ThemedText style={[styles.successText, { color: accentColor }]}>تمت العملية بنجاح</ThemedText>
-                  <ThemedText style={[styles.titleText, { color: theme.text }]}>{data.title}</ThemedText>
-                </View>
+              {/* الجسم الأبيض */}
+              <View style={styles.body}>
+                {/* تم بنجاح */}
+                <ThemedText style={[styles.successText, { color: ACCENT }]}>
+                  تم بنجاح
+                </ThemedText>
 
-                {/* المبلغ الرئيسي */}
-                <View style={[styles.amountBox, { backgroundColor: accentColor + "12", borderColor: accentColor + "30" }]}>
-                  <ThemedText style={[styles.amountLabel, { color: theme.textSecondary }]}>المبلغ</ThemedText>
-                  <ThemedText style={[styles.amountValue, { color: accentColor }]}>
-                    {formatCurrency(data.amount, data.currency)}
-                  </ThemedText>
-                </View>
+                {/* المبلغ */}
+                <ThemedText style={styles.amountText}>
+                  {formatCurrency(data.amount, data.currency)}
+                </ThemedText>
 
-                {/* الخط المنقط */}
-                <View style={[styles.dottedLine, { borderColor: theme.textSecondary + "30" }]} />
+                {/* فاصل منقط */}
+                <View style={styles.dotLine} />
 
-                {/* تفاصيل العملية */}
-                <View style={styles.detailsSection}>
+                {/* صفوف التفاصيل */}
+                <View style={styles.details}>
                   {data.rows.map((row, i) => (
-                    <View key={i} style={[styles.detailRow, row.highlight && styles.detailRowHighlight]}>
-                      <ThemedText style={[styles.detailLabel, { color: theme.textSecondary }]}>{row.label}</ThemedText>
+                    <View key={i} style={styles.detailRow}>
+                      {/* القيمة على اليسار */}
                       <ThemedText
                         style={[
                           styles.detailValue,
-                          { color: row.highlight ? accentColor : theme.text },
-                          row.highlight && styles.detailValueHighlight,
+                          { color: row.highlight ? ACCENT : "#111" },
+                          row.highlight && styles.detailValueBold,
                         ]}
-                        numberOfLines={2}
                       >
                         {row.value}
                       </ThemedText>
+                      {/* التسمية على اليمين */}
+                      <ThemedText style={styles.detailLabel}>{row.label}</ThemedText>
                     </View>
                   ))}
                 </View>
-
-                {/* الخط المنقط */}
-                <View style={[styles.dottedLine, { borderColor: theme.textSecondary + "30" }]} />
-
-                {/* التاريخ ورقم العملية */}
-                <View style={styles.footerSection}>
-                  <View style={styles.footerRow}>
-                    <Feather name="calendar" size={13} color={theme.textSecondary} />
-                    <ThemedText style={[styles.footerText, { color: theme.textSecondary }]}>{formattedDate}</ThemedText>
-                  </View>
-                  <View style={styles.footerRow}>
-                    <Feather name="hash" size={13} color={theme.textSecondary} />
-                    <ThemedText style={[styles.footerText, { color: theme.textSecondary }]} numberOfLines={1}>
-                      {data.transactionId.slice(0, 16).toUpperCase()}
-                    </ThemedText>
-                  </View>
-                </View>
               </View>
 
-              {/* الموجة السفلية */}
-              <View style={[styles.waveBottom, { backgroundColor: theme.backgroundSecondary }]}>
-                <Svg width={RECEIPT_WIDTH} height={WAVE_HEIGHT * 2} style={{ display: "flex" }}>
-                  <Path d={bottomWave} fill={waveColor} />
-                </Svg>
-              </View>
+              {/* أسفل الكرت بحافة مستديرة */}
+              <View style={styles.cardBottom} />
             </View>
 
-            {/* أزرار الإجراءات */}
-            <View style={[styles.actionsRow, { width: RECEIPT_WIDTH }]}>
-              {Platform.OS !== "web" && (
-                <>
-                  <Pressable style={[styles.actionBtn, { backgroundColor: "rgba(255,255,255,0.15)" }]} onPress={handleSave}>
-                    <Feather name="download" size={18} color="#fff" />
-                    <ThemedText style={styles.actionBtnText}>حفظ</ThemedText>
-                  </Pressable>
-                  <Pressable style={[styles.actionBtn, { backgroundColor: "rgba(255,255,255,0.15)" }]} onPress={handleShare}>
-                    <Feather name="share-2" size={18} color="#fff" />
-                    <ThemedText style={styles.actionBtnText}>مشاركة</ThemedText>
-                  </Pressable>
-                </>
-              )}
-            </View>
-
-            {/* زر تم */}
-            <Pressable style={[styles.doneBtn, { backgroundColor: accentColor }]} onPress={onClose}>
+            {/* ─── الأزرار ─── */}
+            <Pressable
+              style={styles.doneBtn}
+              onPress={onClose}
+              testID="button-receipt-done"
+            >
               <ThemedText style={styles.doneBtnText}>تم</ThemedText>
             </Pressable>
+
+            <Pressable
+              style={[styles.detailsBtn, { borderColor: ACCENT }]}
+              onPress={onDetails ?? onClose}
+              testID="button-receipt-details"
+            >
+              <ThemedText style={[styles.detailsBtnText, { color: ACCENT }]}>
+                تفاصيل الحركة
+              </ThemedText>
+            </Pressable>
+
           </Animated.View>
         </ScrollView>
       </Animated.View>
@@ -257,7 +223,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.6)",
+    backgroundColor: "rgba(0,0,0,0.55)",
   },
   scrollContent: {
     flexGrow: 1,
@@ -265,158 +231,151 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 40,
   },
-  receiptOuter: {
+  wrapper: {
+    alignItems: "center",
+    width: RECEIPT_WIDTH,
+  },
+
+  /* ─── الكرت ─── */
+  card: {
+    width: RECEIPT_WIDTH,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.35,
-    shadowRadius: 20,
+    shadowOpacity: 0.28,
+    shadowRadius: 18,
     elevation: 12,
   },
-  waveTop: {
-    overflow: "hidden",
-  },
-  waveBottom: {
-    overflow: "hidden",
-  },
-  receiptBody: {
-    paddingHorizontal: 24,
-    paddingVertical: 8,
-  },
-  successSection: {
+
+  /* الرأس */
+  header: {
+    backgroundColor: ACCENT,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 14,
+    paddingBottom: 30,
+    paddingHorizontal: 16,
     alignItems: "center",
-    paddingVertical: 20,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignSelf: "flex-end",
     gap: 8,
+    marginBottom: 12,
   },
-  successCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+  headerActionBtn: {
+    padding: 6,
+    borderRadius: 8,
+    backgroundColor: "rgba(255,255,255,0.18)",
+  },
+
+  /* دائرة الصح */
+  checkRing: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: "rgba(255,255,255,0.25)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  checkCircle: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: ACCENT,
     borderWidth: 3,
+    borderColor: "#fff",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 4,
   },
-  successCircleInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: "center",
-    alignItems: "center",
+
+  /* الحافة المسننة */
+  zigzagWrap: {
+    backgroundColor: ACCENT,
+    marginBottom: -1,
+  },
+
+  /* الجسم الأبيض */
+  body: {
+    backgroundColor: "#fff",
+    paddingHorizontal: 22,
+    paddingTop: 14,
+    paddingBottom: 22,
   },
   successText: {
-    fontSize: 14,
-    fontWeight: "700",
-    fontFamily: "Tajawal_700Bold",
-    letterSpacing: 0.3,
-  },
-  titleText: {
-    fontSize: 20,
-    fontWeight: "800",
+    fontSize: 15,
     fontFamily: "Tajawal_700Bold",
     textAlign: "center",
+    marginBottom: 4,
   },
-  amountBox: {
-    borderRadius: 14,
-    borderWidth: 1.5,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    alignItems: "center",
-    marginVertical: 12,
-  },
-  amountLabel: {
-    fontSize: 12,
-    fontFamily: "Tajawal_400Regular",
-    marginBottom: 2,
-  },
-  amountValue: {
-    fontSize: 30,
-    fontWeight: "800",
+  amountText: {
+    fontSize: 36,
     fontFamily: "Tajawal_700Bold",
+    color: "#111",
+    textAlign: "center",
+    marginBottom: 18,
     letterSpacing: 0.5,
   },
-  dottedLine: {
+  dotLine: {
     borderBottomWidth: 1.5,
     borderStyle: "dashed",
-    marginVertical: 10,
+    borderColor: "#D0D0D0",
+    marginBottom: 14,
   },
-  detailsSection: {
-    gap: 10,
-    paddingVertical: 4,
+  details: {
+    gap: 13,
   },
   detailRow: {
-    flexDirection: "row-reverse",
+    flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: 8,
-  },
-  detailRowHighlight: {
-    backgroundColor: "transparent",
+    alignItems: "center",
   },
   detailLabel: {
     fontSize: 13,
     fontFamily: "Tajawal_400Regular",
-    flex: 1,
-    textAlign: "left",
+    color: "#888",
   },
   detailValue: {
     fontSize: 13,
-    fontWeight: "600",
-    fontFamily: "Tajawal_700Bold",
-    flex: 1,
-    textAlign: "right",
-  },
-  detailValueHighlight: {
-    fontSize: 14,
-  },
-  footerSection: {
-    paddingVertical: 12,
-    gap: 6,
-    alignItems: "center",
-  },
-  footerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  footerText: {
-    fontSize: 11,
     fontFamily: "Tajawal_400Regular",
+    color: "#111",
   },
-  actionsRow: {
-    flexDirection: "row",
-    justifyContent: "center",
-    gap: 12,
-    marginTop: 16,
-    paddingHorizontal: 4,
-  },
-  actionBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-  },
-  actionBtnText: {
-    color: "#fff",
-    fontSize: 14,
+  detailValueBold: {
     fontFamily: "Tajawal_700Bold",
-    fontWeight: "700",
+    fontSize: 14,
   },
+  cardBottom: {
+    backgroundColor: "#fff",
+    height: 14,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+  },
+
+  /* ─── أزرار ─── */
   doneBtn: {
-    marginTop: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 48,
-    borderRadius: 14,
+    marginTop: 20,
+    width: RECEIPT_WIDTH,
+    paddingVertical: 15,
+    borderRadius: 30,
     alignItems: "center",
-    alignSelf: "center",
+    backgroundColor: "#F5C518",
   },
   doneBtnText: {
-    color: "#fff",
-    fontSize: 16,
+    color: "#1A1A1A",
+    fontSize: 17,
     fontWeight: "700",
+    fontFamily: "Tajawal_700Bold",
+  },
+  detailsBtn: {
+    marginTop: 10,
+    width: RECEIPT_WIDTH,
+    paddingVertical: 14,
+    borderRadius: 30,
+    borderWidth: 1.5,
+    alignItems: "center",
+    backgroundColor: "transparent",
+  },
+  detailsBtnText: {
+    fontSize: 16,
     fontFamily: "Tajawal_700Bold",
   },
 });
