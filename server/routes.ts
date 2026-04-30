@@ -448,7 +448,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { customer_name, notes, subscription_type } = req.body;
       const subType = subscription_type === 'annual' ? 'annual' : 'lifetime';
       const result = await pool.query(
-        "UPDATE device_activations SET status = 'activated', activated_at = CURRENT_TIMESTAMP, customer_name = COALESCE($2, customer_name), notes = COALESCE($3, notes), subscription_type = $4 WHERE id = $1 RETURNING *",
+        "UPDATE device_activations SET status = 'activated', activated_at = CURRENT_TIMESTAMP, customer_name = COALESCE($2, customer_name), notes = COALESCE($3, notes), subscription_type = $4, transaction_limit = -1 WHERE id = $1 RETURNING *",
         [id, customer_name || null, notes || null, subType]
       );
       if (result.rows.length === 0) return res.status(404).json({ error: "Device not found" });
@@ -464,7 +464,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const result = await pool.query(
-        "UPDATE device_activations SET status = 'pending', activated_at = NULL WHERE id = $1 RETURNING *",
+        "UPDATE device_activations SET status = 'pending', activated_at = NULL, transaction_limit = 100 WHERE id = $1 RETURNING *",
         [id]
       );
       if (result.rows.length === 0) return res.status(404).json({ error: "Device not found" });
