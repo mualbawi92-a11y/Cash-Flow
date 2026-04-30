@@ -53,6 +53,7 @@ export default function SettingsScreen() {
   const [showDeleteDataDialog, setShowDeleteDataDialog] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
   const [showFontModal, setShowFontModal] = useState(false);
+  const [contactInfo, setContactInfo] = useState({ whatsapp: "", phone: "", facebook: "", website: "" });
   const { status: subStatus, showModal: showSubModal, closeModal: closeSubModal, openModal: openSubModal, refresh: refreshSub } = useSubscription();
   const { fontFamily, fontSizeLevel, fontWeightLevel, setFontFamily, setFontSizeLevel, setFontWeightLevel } = useFontSettings();
 
@@ -67,11 +68,20 @@ export default function SettingsScreen() {
     setAccounts(acc.filter(a => a.type !== "system"));
   }, []);
 
+  const loadContactInfo = useCallback(async () => {
+    try {
+      const res = await fetch(new URL("/api/contact-info", getApiUrl()).toString());
+      const data = await res.json();
+      setContactInfo({ whatsapp: data.whatsapp || "", phone: data.phone || "", facebook: data.facebook || "", website: data.website || "" });
+    } catch {}
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       loadSettings();
       loadAccounts();
-    }, [loadSettings, loadAccounts])
+      loadContactInfo();
+    }, [loadSettings, loadAccounts, loadContactInfo])
   );
 
   const toggleCurrency = async (code: string) => {
@@ -451,6 +461,57 @@ export default function SettingsScreen() {
           value={`${FONT_FAMILY_LABELS[fontFamily]} — ${FONT_SIZE_LABELS[fontSizeLevel]} — ${FONT_WEIGHT_LABELS[fontWeightLevel]}`}
           onPress={() => setShowFontModal(true)}
         />
+
+        {/* قسم التواصل */}
+        {(contactInfo.whatsapp || contactInfo.phone || contactInfo.facebook || contactInfo.website) ? (
+          <>
+            <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>تواصل معنا</ThemedText>
+            {contactInfo.whatsapp ? (
+              <SettingsItem
+                icon="message-circle"
+                label="واتساب"
+                value={contactInfo.whatsapp}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  Linking.openURL(`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`).catch(() => {});
+                }}
+              />
+            ) : null}
+            {contactInfo.phone ? (
+              <SettingsItem
+                icon="phone"
+                label="الهاتف"
+                value={contactInfo.phone}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  Linking.openURL(`tel:${contactInfo.phone}`).catch(() => {});
+                }}
+              />
+            ) : null}
+            {contactInfo.facebook ? (
+              <SettingsItem
+                icon="facebook"
+                label="فيسبوك"
+                value={contactInfo.facebook}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  Linking.openURL(contactInfo.facebook).catch(() => {});
+                }}
+              />
+            ) : null}
+            {contactInfo.website ? (
+              <SettingsItem
+                icon="globe"
+                label="الموقع الإلكتروني"
+                value={contactInfo.website}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  Linking.openURL(contactInfo.website).catch(() => {});
+                }}
+              />
+            ) : null}
+          </>
+        ) : null}
 
       </ScrollView>
 

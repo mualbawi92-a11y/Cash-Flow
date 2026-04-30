@@ -22,6 +22,18 @@ function generateCode(): string {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Initialize DB tables
+  try {
+    await pool.query(`CREATE TABLE IF NOT EXISTS announcements (
+      id SERIAL PRIMARY KEY,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      is_active BOOLEAN DEFAULT TRUE
+    )`);
+    await pool.query(`ALTER TABLE device_activations ADD COLUMN IF NOT EXISTS transaction_limit INTEGER DEFAULT 100`);
+  } catch (e) { console.error("DB init error:", e); }
+
   // Admin password for accessing admin panel
   const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "admin123";
 
@@ -126,10 +138,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Update admin settings (admin only)
   app.put("/api/admin/settings", verifyAdmin, async (req, res) => {
     try {
-      const { whatsapp, phone, annual_price, lifetime_price } = req.body;
+      const { whatsapp, phone, facebook, website, annual_price, lifetime_price } = req.body;
       const pairs = [
         ['whatsapp', whatsapp || ''],
         ['phone', phone || ''],
+        ['facebook', facebook || ''],
+        ['website', website || ''],
         ['annual_price', annual_price || ''],
         ['lifetime_price', lifetime_price || ''],
       ];
@@ -176,12 +190,108 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get contact info (public - for app to show)
   app.get("/api/contact-info", async (req, res) => {
     try {
-      const result = await pool.query("SELECT key, value FROM admin_settings WHERE key IN ('whatsapp', 'phone', 'annual_price', 'lifetime_price')");
+      const result = await pool.query("SELECT key, value FROM admin_settings WHERE key IN ('whatsapp', 'phone', 'facebook', 'website')");
       const info: Record<string, string> = {};
       result.rows.forEach((row: any) => { info[row.key] = row.value; });
       res.json(info);
     } catch (error) {
-      res.json({ whatsapp: '', phone: '', annual_price: '', lifetime_price: '' });
+      res.json({ whatsapp: '', phone: '', facebook: '', website: '' });
+    }
+  });
+
+  // Get device transaction limit (public)
+  app.get("/api/device-limit", async (req, res) => {
+    try {
+      const { device_id } = req.query;
+      if (!device_id) return res.json({ limit: 100 });
+      const result = await pool.query(
+        "SELECT transaction_limit FROM device_activations WHERE device_id = $1",
+        [device_id]
+      );
+      const limit = result.rows.length > 0 ? (result.rows[0].transaction_limit ?? 100) : 100;
+      res.json({ limit });
+    } catch {
+      res.json({ limit: 100 });
+    }
+  });
+
+  // Update device transaction limit (admin only)
+  app.put("/api/admin/devices/:id/limit", verifyAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { transaction_limit } = req.body;
+      const limit = parseInt(transaction_limit);
+      if (isNaN(limit)) return res.status(400).json({ error: "Invalid limit" });
+      const result = await pool.query(
+        "UPDATE device_activations SET transaction_limit = $2 WHERE id = $1 RETURNING *",
+        [id, limit]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: "Device not found" });
+      res.json(result.rows[0]);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update limit" });
+    }
+  });
+
+  // Get active announcements (public)
+  app.get("/api/announcements", async (req, res) => {
+    try {
+      const result = await pool.query(
+        "SELECT * FROM announcements WHERE is_active = TRUE ORDER BY created_at DESC"
+      );
+      res.json(result.rows);
+    } catch {
+      res.json([]);
+    }
+  });
+
+  // Admin: get all announcements
+  app.get("/api/admin/announcements", verifyAdmin, async (req, res) => {
+    try {
+      const result = await pool.query("SELECT * FROM announcements ORDER BY created_at DESC");
+      res.json(result.rows);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch announcements" });
+    }
+  });
+
+  // Admin: create announcement
+  app.post("/api/admin/announcements", verifyAdmin, async (req, res) => {
+    try {
+      const { title, body, is_active } = req.body;
+      if (!title || !body) return res.status(400).json({ error: "Title and body required" });
+      const result = await pool.query(
+        "INSERT INTO announcements (title, body, is_active) VALUES ($1, $2, $3) RETURNING *",
+        [title, body, is_active !== false]
+      );
+      res.json(result.rows[0]);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create announcement" });
+    }
+  });
+
+  // Admin: toggle announcement active
+  app.put("/api/admin/announcements/:id", verifyAdmin, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { is_active } = req.body;
+      const result = await pool.query(
+        "UPDATE announcements SET is_active = $2 WHERE id = $1 RETURNING *",
+        [id, is_active]
+      );
+      res.json(result.rows[0]);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update announcement" });
+    }
+  });
+
+  // Admin: delete announcement
+  app.delete("/api/admin/announcements/:id", verifyAdmin, async (req, res) => {
+    try {
+      await pool.query("DELETE FROM announcements WHERE id = $1", [req.params.id]);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete announcement" });
     }
   });
 

@@ -372,10 +372,12 @@
 
     <div class="card">
       <h2>أرقام التواصل والأسعار</h2>
-      <p class="section-label">أرقامك التي سيتواصل عليها الزبائن معك</p>
+      <p class="section-label">أرقامك التي ستظهر للمستخدمين في قسم "تواصل معنا" بالتطبيق</p>
       <div class="settings-form">
-        <input type="text" id="settings-whatsapp" placeholder="رقم الواتساب">
+        <input type="text" id="settings-whatsapp" placeholder="رقم الواتساب (مثال: 9647701234567)">
         <input type="text" id="settings-phone" placeholder="رقم الاتصال">
+        <input type="text" id="settings-facebook" placeholder="رابط صفحة الفيسبوك">
+        <input type="text" id="settings-website" placeholder="رابط الموقع الإلكتروني">
       </div>
       <p class="section-label" style="margin-top:15px;">أسعار الاشتراك (ستظهر للمستخدم في نافذة التفعيل)</p>
       <div class="settings-form">
@@ -384,6 +386,23 @@
         <button class="form-full" onclick="saveSettings()">حفظ الإعدادات</button>
       </div>
       <span class="settings-saved" id="settings-saved">تم الحفظ</span>
+    </div>
+
+    <!-- قسم الإعلانات -->
+    <div class="card" style="border:2px solid rgba(78,205,196,0.3);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+        <h2 style="margin:0;color:#4ecdc4;">الإعلانات والتنبيهات للمستخدمين</h2>
+        <button class="secondary" onclick="loadAnnouncements()" style="width:auto;padding:8px 20px;margin:0;font-size:13px;">تحديث</button>
+      </div>
+      <p class="section-label" style="margin-bottom:15px;">الإعلانات ستظهر في شاشة "الإشعارات والمستجدات" داخل التطبيق</p>
+      <div style="display:grid;gap:10px;margin-bottom:15px;">
+        <input type="text" id="ann-title" placeholder="عنوان الإعلان" style="margin:0;">
+        <textarea id="ann-body" placeholder="نص الإعلان..." style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:12px;font-size:14px;resize:vertical;min-height:80px;font-family:inherit;width:100%;box-sizing:border-box;"></textarea>
+        <button onclick="createAnnouncement()" style="margin:0;">نشر الإعلان</button>
+      </div>
+      <ul class="code-list" id="announcements-list">
+        <li class="loading">جاري التحميل...</li>
+      </ul>
     </div>
 
     <div class="card">
@@ -513,6 +532,7 @@
           renderCodes();
           loadSettings();
           loadDevices();
+          loadAnnouncements();
           loadReviewMode();
           highlightType();
         }
@@ -628,6 +648,7 @@
                 : `<button class="secondary" onclick="deactivateDevice(${dev.id})" style="width:auto;padding:8px 18px;margin:0;">إلغاء التفعيل</button>`
               }
               <button class="info" onclick="editDevice(${dev.id})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">تعديل</button>
+              <button class="secondary" onclick="updateDeviceLimit(${dev.id}, ${dev.transaction_limit ?? 100})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;background:rgba(99,102,241,0.3);" title="الحد الحالي: ${dev.transaction_limit === -1 ? 'غير محدود' : (dev.transaction_limit ?? 100)}">الحد: ${dev.transaction_limit === -1 ? '∞' : (dev.transaction_limit ?? 100)}</button>
               <button class="secondary" onclick="copyDeviceId('${dev.device_id}')" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">نسخ المعرف</button>
               <button class="danger" onclick="deleteDevice(${dev.id})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">حذف</button>
             </div>
@@ -747,6 +768,8 @@
       .then(settings => {
         document.getElementById('settings-whatsapp').value = settings.whatsapp || '';
         document.getElementById('settings-phone').value = settings.phone || '';
+        document.getElementById('settings-facebook').value = settings.facebook || '';
+        document.getElementById('settings-website').value = settings.website || '';
         document.getElementById('settings-annual-price').value = settings.annual_price || '';
         document.getElementById('settings-lifetime-price').value = settings.lifetime_price || '';
       });
@@ -755,6 +778,8 @@
     function saveSettings() {
       const whatsapp = document.getElementById('settings-whatsapp').value;
       const phone = document.getElementById('settings-phone').value;
+      const facebook = document.getElementById('settings-facebook').value;
+      const website = document.getElementById('settings-website').value;
       const annual_price = document.getElementById('settings-annual-price').value;
       const lifetime_price = document.getElementById('settings-lifetime-price').value;
 
@@ -764,7 +789,7 @@
           'Content-Type': 'application/json',
           'x-admin-password': adminPassword
         },
-        body: JSON.stringify({ whatsapp, phone, annual_price, lifetime_price })
+        body: JSON.stringify({ whatsapp, phone, facebook, website, annual_price, lifetime_price })
       })
       .then(res => res.json())
       .then(() => {
@@ -772,6 +797,115 @@
         saved.classList.add('show');
         setTimeout(() => saved.classList.remove('show'), 2000);
         showToast('تم حفظ الإعدادات');
+      });
+    }
+
+    // Announcements
+    let announcements = [];
+
+    function loadAnnouncements() {
+      fetch('/api/admin/announcements', {
+        headers: { 'x-admin-password': adminPassword }
+      })
+      .then(res => res.json())
+      .then(data => {
+        announcements = data;
+        renderAnnouncements();
+      })
+      .catch(() => {
+        document.getElementById('announcements-list').innerHTML = '<li class="empty">تعذر تحميل الإعلانات</li>';
+      });
+    }
+
+    function renderAnnouncements() {
+      const list = document.getElementById('announcements-list');
+      if (!announcements.length) {
+        list.innerHTML = '<li class="empty">لا توجد إعلانات بعد. أضف أول إعلان أعلاه.</li>';
+        return;
+      }
+      list.innerHTML = announcements.map(ann => {
+        const date = new Date(ann.created_at).toLocaleString('ar');
+        return `
+          <li class="code-item" style="border-right:4px solid ${ann.is_active ? '#4ecdc4' : '#6b7280'};">
+            <div class="code-info">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+                <span style="background:${ann.is_active ? '#4ecdc422' : 'rgba(255,255,255,0.08)'};color:${ann.is_active ? '#4ecdc4' : 'rgba(255,255,255,0.4)'};padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${ann.is_active ? 'نشط' : 'مخفي'}</span>
+                <strong style="font-size:15px;">${ann.title}</strong>
+              </div>
+              <div style="color:rgba(255,255,255,0.7);font-size:13px;margin-bottom:6px;white-space:pre-wrap;">${ann.body}</div>
+              <div class="code-meta">${date}</div>
+            </div>
+            <div class="code-actions" style="margin-top:10px;">
+              <button class="secondary" onclick="toggleAnnouncement(${ann.id}, ${!ann.is_active})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">${ann.is_active ? 'إخفاء' : 'تفعيل'}</button>
+              <button class="danger" onclick="deleteAnnouncement(${ann.id})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">حذف</button>
+            </div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function createAnnouncement() {
+      const title = document.getElementById('ann-title').value.trim();
+      const body = document.getElementById('ann-body').value.trim();
+      if (!title || !body) { showToast('أدخل العنوان والنص'); return; }
+      fetch('/api/admin/announcements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        body: JSON.stringify({ title, body })
+      })
+      .then(res => res.json())
+      .then(ann => {
+        announcements.unshift(ann);
+        renderAnnouncements();
+        document.getElementById('ann-title').value = '';
+        document.getElementById('ann-body').value = '';
+        showToast('تم نشر الإعلان');
+      });
+    }
+
+    function toggleAnnouncement(id, newActive) {
+      fetch(`/api/admin/announcements/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        body: JSON.stringify({ is_active: newActive })
+      })
+      .then(res => res.json())
+      .then(updated => {
+        const idx = announcements.findIndex(a => a.id === id);
+        if (idx !== -1) { announcements[idx] = updated; renderAnnouncements(); }
+        showToast(newActive ? 'تم تفعيل الإعلان' : 'تم إخفاء الإعلان');
+      });
+    }
+
+    function deleteAnnouncement(id) {
+      if (!confirm('هل تريد حذف هذا الإعلان نهائياً؟')) return;
+      fetch(`/api/admin/announcements/${id}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-password': adminPassword }
+      })
+      .then(() => {
+        announcements = announcements.filter(a => a.id !== id);
+        renderAnnouncements();
+        showToast('تم حذف الإعلان');
+      });
+    }
+
+    // Device limit management
+    function updateDeviceLimit(id, currentLimit) {
+      const newLimit = prompt(`حد المعاملات الحالي: ${currentLimit === -1 ? 'غير محدود' : currentLimit}\nأدخل الحد الجديد (-1 = غير محدود):`, currentLimit);
+      if (newLimit === null) return;
+      const limit = parseInt(newLimit);
+      if (isNaN(limit)) { showToast('رقم غير صحيح'); return; }
+      fetch(`/api/admin/devices/${id}/limit`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+        body: JSON.stringify({ transaction_limit: limit })
+      })
+      .then(res => res.json())
+      .then(updated => {
+        const idx = devices.findIndex(d => d.id === id);
+        if (idx !== -1) { devices[idx] = updated; renderDevices(); }
+        showToast(`تم تحديث الحد إلى: ${limit === -1 ? 'غير محدود' : limit}`);
       });
     }
 

@@ -275,6 +275,19 @@ export default function DashboardScreen() {
 
   const renderHeader = () => (
     <View>
+      {/* زر الإشعارات */}
+      <View style={{ alignItems: "flex-start", marginBottom: Spacing.md }}>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            (navigation.getParent() || navigation).navigate("Notifications" as any);
+          }}
+          style={[styles.notifBtn, { backgroundColor: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.2)" }]}
+          testID="button-notifications"
+        >
+          <Feather name="bell" size={20} color="#FFFFFF" />
+        </Pressable>
+      </View>
       {renderBalanceCard()}
       {renderQuickActions()}
 
@@ -430,6 +443,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: Spacing.sm,
+  },
+  notifBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: BorderRadius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
   },
   balanceCard: {
     borderRadius: BorderRadius.xl,
