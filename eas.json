@@ -15,6 +15,7 @@
       }
     },
     "production": {
+      "autoSubmit": true,
       "ios": {
         "autoIncrement": true
       }
