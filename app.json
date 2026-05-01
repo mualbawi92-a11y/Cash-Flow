@@ -10,8 +10,8 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.mohaseb.app",
-      "buildNumber": "20",
+      "bundleIdentifier": "app.replit.mhasb",
+      "buildNumber": "21",
       "deploymentTarget": "16.0",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
