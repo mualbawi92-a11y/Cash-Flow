@@ -1,4 +1,4 @@
-import React, { useRef, useCallback, useEffect } from "react";
+import React, { useCallback, useEffect } from "react";
 import {
   View,
   StyleSheet,
@@ -6,6 +6,7 @@ import {
   Modal,
   Dimensions,
   ScrollView,
+  Share,
   Platform,
 } from "react-native";
 import Animated, {
@@ -17,9 +18,6 @@ import Animated, {
 import { BlurView } from "expo-blur";
 import Svg, { Path } from "react-native-svg";
 import { Feather } from "@expo/vector-icons";
-import { captureRef } from "react-native-view-shot";
-import * as Sharing from "expo-sharing";
-import * as MediaLibrary from "expo-media-library";
 import { ThemedText } from "./ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { formatCurrency, Transaction } from "@/types/transaction";
@@ -67,7 +65,6 @@ function buildZigzag(width: number, toothSize: number): string {
 
 export default function TransactionReceipt({ visible, onClose, onDetails, data }: Props) {
   const { theme } = useTheme();
-  const receiptRef = useRef<View>(null);
   const translateY = useSharedValue(60);
   const opacity = useSharedValue(0);
 
@@ -87,23 +84,17 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
   }));
 
   const handleShare = useCallback(async () => {
-    if (!receiptRef.current) return;
+    if (!data) return;
     try {
-      const uri = await captureRef(receiptRef, { format: "png", quality: 1 });
-      const canShare = await Sharing.isAvailableAsync();
-      if (canShare) await Sharing.shareAsync(uri, { mimeType: "image/png" });
+      const lines = [
+        `${data.title} — ${formatCurrency(data.amount, data.currency)}`,
+        `رقم العملية: ${data.transactionId}`,
+        `التاريخ: ${new Date(data.date).toLocaleDateString("ar-IQ")}`,
+        ...data.rows.map((r) => `${r.label}: ${r.value}`),
+      ];
+      await Share.share({ message: lines.join("\n") });
     } catch {}
-  }, []);
-
-  const handleSave = useCallback(async () => {
-    if (!receiptRef.current) return;
-    try {
-      const { status } = await MediaLibrary.requestPermissionsAsync();
-      if (status !== "granted") return;
-      const uri = await captureRef(receiptRef, { format: "png", quality: 1 });
-      await MediaLibrary.saveToLibraryAsync(uri);
-    } catch {}
-  }, []);
+  }, [data]);
 
   if (!data) return null;
 
@@ -121,17 +112,14 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
         >
           <Animated.View style={[styles.wrapper, cardStyle]}>
 
-            {/* ─── كرت الإيصال (للتصوير) ─── */}
-            <View ref={receiptRef} collapsable={false} style={styles.card}>
+            {/* ─── كرت الإيصال ─── */}
+            <View style={styles.card}>
 
               {/* الرأس الأخضر */}
               <View style={styles.header}>
-                {/* أزرار حفظ ومشاركة */}
+                {/* زر المشاركة */}
                 {Platform.OS !== "web" && (
                   <View style={styles.headerActions}>
-                    <Pressable onPress={handleSave} style={styles.headerActionBtn}>
-                      <Feather name="download" size={15} color="rgba(255,255,255,0.8)" />
-                    </Pressable>
                     <Pressable onPress={handleShare} style={styles.headerActionBtn}>
                       <Feather name="share-2" size={15} color="rgba(255,255,255,0.8)" />
                     </Pressable>
