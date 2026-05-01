@@ -9,6 +9,7 @@ import {
   Share,
   Platform,
   Alert,
+  Text,
 } from "react-native";
 import Animated, {
   useSharedValue,
@@ -172,25 +173,25 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
               {/* الجسم الأبيض */}
               <View style={styles.body}>
                 {/* تم بنجاح */}
-                <ThemedText style={[styles.successText, { color: ACCENT }]}>
+                <Text style={[styles.successText, { color: ACCENT }]}>
                   تم بنجاح
-                </ThemedText>
+                </Text>
 
                 {/* نوع العملية */}
                 {data.title ? (
-                  <ThemedText style={styles.titleText}>
+                  <Text style={styles.titleText}>
                     {data.title}
-                  </ThemedText>
+                  </Text>
                 ) : null}
 
                 {/* المبلغ — حجم خط ديناميكي مع منع القطع */}
-                <ThemedText
+                <Text
                   style={[styles.amountText, { fontSize: amountFontSize }]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
                 >
                   {amountStr}
-                </ThemedText>
+                </Text>
 
                 {/* فاصل منقط */}
                 <View style={styles.dotLine} />
