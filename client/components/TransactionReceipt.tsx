@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import {
   View,
   StyleSheet,
@@ -8,6 +8,7 @@ import {
   ScrollView,
   Share,
   Platform,
+  Alert,
 } from "react-native";
 import Animated, {
   useSharedValue,
@@ -16,6 +17,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
 import Svg, { Path } from "react-native-svg";
 import { Feather } from "@expo/vector-icons";
 import { ThemedText } from "./ThemedText";
@@ -63,6 +66,56 @@ function buildZigzag(width: number, toothSize: number): string {
   return d;
 }
 
+function buildReceiptHtml(data: ReceiptData): string {
+  const amount = formatCurrency(data.amount, data.currency);
+  const dateStr = new Date(data.date).toLocaleDateString("ar-IQ");
+  const rows = data.rows
+    .map(
+      (r) => `
+      <tr>
+        <td style="text-align:right;color:#888;padding:6px 0;font-size:14px;">${r.label}</td>
+        <td style="text-align:left;color:${r.highlight ? ACCENT : "#111"};padding:6px 0;font-size:14px;font-weight:${r.highlight ? "700" : "400"};">${r.value}</td>
+      </tr>`
+    )
+    .join("");
+
+  return `<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8"/>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap');
+  body { font-family: 'Tajawal', Arial, sans-serif; background: #f5f5f5; margin: 0; padding: 20px; }
+  .card { background: #fff; border-radius: 20px; max-width: 360px; margin: 0 auto; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.15); }
+  .header { background: ${ACCENT}; padding: 24px 20px 30px; text-align: center; }
+  .check { width: 64px; height: 64px; border-radius: 32px; background: rgba(255,255,255,0.3); border: 3px solid #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 32px; color: #fff; margin-bottom: 4px; }
+  .zigzag { height: 12px; background: ${ACCENT}; background-image: radial-gradient(circle at 50% 0%, #fff 6px, transparent 6px); background-size: 18px 12px; background-position: 0 100%; }
+  .body { padding: 14px 22px 22px; }
+  .success { color: ${ACCENT}; font-weight: 700; font-size: 15px; text-align: center; margin-bottom: 4px; }
+  .amount { font-size: 32px; font-weight: 700; color: #111; text-align: center; margin-bottom: 14px; direction: ltr; }
+  .divider { border: none; border-top: 1.5px dashed #d0d0d0; margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; }
+  .footer { color: #aaa; font-size: 11px; text-align: center; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="check">&#10003;</div>
+    </div>
+    <div class="zigzag"></div>
+    <div class="body">
+      <div class="success">تم بنجاح</div>
+      <div class="amount">${amount}</div>
+      <hr class="divider"/>
+      <table>${rows}</table>
+      <div class="footer">التاريخ: ${dateStr} &nbsp;|&nbsp; رقم: ${data.transactionId}</div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 export default function TransactionReceipt({ visible, onClose, onDetails, data }: Props) {
   const { theme } = useTheme();
   const translateY = useSharedValue(60);
@@ -83,22 +136,45 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
     transform: [{ translateY: translateY.value }],
   }));
 
-  const handleShare = useCallback(async () => {
+  const handleShareText = useCallback(async () => {
     if (!data) return;
     try {
       const lines = [
         `${data.title} — ${formatCurrency(data.amount, data.currency)}`,
         `رقم العملية: ${data.transactionId}`,
         `التاريخ: ${new Date(data.date).toLocaleDateString("ar-IQ")}`,
+        "---",
         ...data.rows.map((r) => `${r.label}: ${r.value}`),
       ];
       await Share.share({ message: lines.join("\n") });
     } catch {}
   }, [data]);
 
+  const handleShareImage = useCallback(async () => {
+    if (!data) return;
+    try {
+      const html = buildReceiptHtml(data);
+      const { uri } = await Print.printToFileAsync({ html, base64: false });
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(uri, {
+          mimeType: "application/pdf",
+          dialogTitle: "مشاركة الإيصال",
+          UTI: "com.adobe.pdf",
+        });
+      } else {
+        await Print.printAsync({ uri });
+      }
+    } catch (e) {
+      Alert.alert("خطأ", "تعذّر إنشاء الإيصال");
+    }
+  }, [data]);
+
   if (!data) return null;
 
   const zigzagPath = buildZigzag(RECEIPT_WIDTH, TOOTH_SIZE);
+  const amountStr = formatCurrency(data.amount, data.currency);
+  const amountFontSize = amountStr.length > 14 ? 26 : amountStr.length > 10 ? 30 : 34;
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
@@ -117,16 +193,19 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
 
               {/* الرأس الأخضر */}
               <View style={styles.header}>
-                {/* زر المشاركة */}
-                {Platform.OS !== "web" && (
-                  <View style={styles.headerActions}>
-                    <Pressable onPress={handleShare} style={styles.headerActionBtn}>
-                      <Feather name="share-2" size={15} color="rgba(255,255,255,0.8)" />
+                {/* أزرار المشاركة */}
+                <View style={styles.headerActions}>
+                  {Platform.OS !== "web" && (
+                    <Pressable onPress={handleShareImage} style={styles.headerActionBtn} testID="button-share-image">
+                      <Feather name="image" size={15} color="rgba(255,255,255,0.85)" />
                     </Pressable>
-                  </View>
-                )}
+                  )}
+                  <Pressable onPress={handleShareText} style={styles.headerActionBtn} testID="button-share-text">
+                    <Feather name="share-2" size={15} color="rgba(255,255,255,0.85)" />
+                  </Pressable>
+                </View>
 
-                {/* دائرة الصح — تطفو على الحافة بين الرأس والجسم */}
+                {/* دائرة الصح */}
                 <View style={styles.checkRing}>
                   <View style={styles.checkCircle}>
                     <Feather name="check" size={32} color="#fff" />
@@ -148,9 +227,13 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
                   تم بنجاح
                 </ThemedText>
 
-                {/* المبلغ */}
-                <ThemedText style={styles.amountText}>
-                  {formatCurrency(data.amount, data.currency)}
+                {/* المبلغ — حجم خط ديناميكي مع منع القطع */}
+                <ThemedText
+                  style={[styles.amountText, { fontSize: amountFontSize }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {amountStr}
                 </ThemedText>
 
                 {/* فاصل منقط */}
@@ -160,24 +243,24 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
                 <View style={styles.details}>
                   {data.rows.map((row, i) => (
                     <View key={i} style={styles.detailRow}>
-                      {/* القيمة على اليسار */}
                       <ThemedText
                         style={[
                           styles.detailValue,
                           { color: row.highlight ? ACCENT : "#111" },
                           row.highlight && styles.detailValueBold,
                         ]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
                       >
                         {row.value}
                       </ThemedText>
-                      {/* التسمية على اليمين */}
                       <ThemedText style={styles.detailLabel}>{row.label}</ThemedText>
                     </View>
                   ))}
                 </View>
               </View>
 
-              {/* أسفل الكرت بحافة مستديرة */}
+              {/* أسفل الكرت */}
               <View style={styles.cardBottom} />
             </View>
 
@@ -252,7 +335,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   headerActionBtn: {
-    padding: 6,
+    padding: 7,
     borderRadius: 8,
     backgroundColor: "rgba(255,255,255,0.18)",
   },
@@ -297,12 +380,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   amountText: {
-    fontSize: 36,
     fontFamily: "Tajawal_700Bold",
     color: "#111",
     textAlign: "center",
     marginBottom: 18,
-    letterSpacing: 0.5,
   },
   dotLine: {
     borderBottomWidth: 1.5,
@@ -317,16 +398,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
   },
   detailLabel: {
     fontSize: 13,
     fontFamily: "Tajawal_400Regular",
     color: "#888",
+    flexShrink: 0,
   },
   detailValue: {
     fontSize: 13,
     fontFamily: "Tajawal_400Regular",
     color: "#111",
+    flex: 1,
+    textAlign: "left",
   },
   detailValueBold: {
     fontFamily: "Tajawal_700Bold",
