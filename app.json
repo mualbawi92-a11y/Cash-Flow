@@ -59,11 +59,8 @@
     "experiments": {
       "reactCompiler": false
     },
-    "owner": "mualbawi92",
     "extra": {
-      "eas": {
-        "projectId": "55680356-b419-4dd2-95ff-ff53450a8477"
-      }
+      "eas": {}
     }
   }
 }
