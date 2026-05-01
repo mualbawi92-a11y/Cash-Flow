@@ -176,6 +176,13 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
                   تم بنجاح
                 </ThemedText>
 
+                {/* نوع العملية */}
+                {data.title ? (
+                  <ThemedText style={styles.titleText}>
+                    {data.title}
+                  </ThemedText>
+                ) : null}
+
                 {/* المبلغ — حجم خط ديناميكي مع منع القطع */}
                 <ThemedText
                   style={[styles.amountText, { fontSize: amountFontSize }]}
@@ -333,7 +340,14 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: "Tajawal_700Bold",
     textAlign: "center",
-    marginBottom: 4,
+    marginBottom: 2,
+  },
+  titleText: {
+    fontSize: 20,
+    fontFamily: "Tajawal_700Bold",
+    textAlign: "center",
+    color: "#111",
+    marginBottom: 6,
   },
   amountText: {
     fontFamily: "Tajawal_700Bold",
