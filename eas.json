@@ -19,7 +19,8 @@
   "submit": {
     "production": {
       "ios": {
-        "ascAppId": "6762907443"
+        "ascAppId": "6762907443",
+        "appleId": "mualbawi9294@gmail.com"
       }
     }
   }
