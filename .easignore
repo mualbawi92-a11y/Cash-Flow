@@ -1,0 +1,9 @@
+node_modules
+.git
+attached_assets
+.local
+__tests__
+*.test.ts
+*.test.tsx
+*.md
+.cache
