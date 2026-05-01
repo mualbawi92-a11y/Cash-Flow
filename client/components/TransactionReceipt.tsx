@@ -17,7 +17,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
-import * as Print from "expo-print";
+import ViewShot from "react-native-view-shot";
 import * as Sharing from "expo-sharing";
 import Svg, { Path } from "react-native-svg";
 import { Feather } from "@expo/vector-icons";
@@ -66,58 +66,9 @@ function buildZigzag(width: number, toothSize: number): string {
   return d;
 }
 
-function buildReceiptHtml(data: ReceiptData): string {
-  const amount = formatCurrency(data.amount, data.currency);
-  const dateStr = new Date(data.date).toLocaleDateString("ar-IQ");
-  const rows = data.rows
-    .map(
-      (r) => `
-      <tr>
-        <td style="text-align:right;color:#888;padding:6px 0;font-size:14px;">${r.label}</td>
-        <td style="text-align:left;color:${r.highlight ? ACCENT : "#111"};padding:6px 0;font-size:14px;font-weight:${r.highlight ? "700" : "400"};">${r.value}</td>
-      </tr>`
-    )
-    .join("");
-
-  return `<!DOCTYPE html>
-<html dir="rtl" lang="ar">
-<head>
-<meta charset="utf-8"/>
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap');
-  body { font-family: 'Tajawal', Arial, sans-serif; background: #f5f5f5; margin: 0; padding: 20px; }
-  .card { background: #fff; border-radius: 20px; max-width: 360px; margin: 0 auto; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.15); }
-  .header { background: ${ACCENT}; padding: 24px 20px 30px; text-align: center; }
-  .check { width: 64px; height: 64px; border-radius: 32px; background: rgba(255,255,255,0.3); border: 3px solid #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 32px; color: #fff; margin-bottom: 4px; }
-  .zigzag { height: 12px; background: ${ACCENT}; background-image: radial-gradient(circle at 50% 0%, #fff 6px, transparent 6px); background-size: 18px 12px; background-position: 0 100%; }
-  .body { padding: 14px 22px 22px; }
-  .success { color: ${ACCENT}; font-weight: 700; font-size: 15px; text-align: center; margin-bottom: 4px; }
-  .amount { font-size: 32px; font-weight: 700; color: #111; text-align: center; margin-bottom: 14px; direction: ltr; }
-  .divider { border: none; border-top: 1.5px dashed #d0d0d0; margin-bottom: 14px; }
-  table { width: 100%; border-collapse: collapse; }
-  .footer { color: #aaa; font-size: 11px; text-align: center; margin-top: 10px; }
-</style>
-</head>
-<body>
-  <div class="card">
-    <div class="header">
-      <div class="check">&#10003;</div>
-    </div>
-    <div class="zigzag"></div>
-    <div class="body">
-      <div class="success">تم بنجاح</div>
-      <div class="amount">${amount}</div>
-      <hr class="divider"/>
-      <table>${rows}</table>
-      <div class="footer">التاريخ: ${dateStr} &nbsp;|&nbsp; رقم: ${data.transactionId}</div>
-    </div>
-  </div>
-</body>
-</html>`;
-}
-
 export default function TransactionReceipt({ visible, onClose, onDetails, data }: Props) {
   const { theme } = useTheme();
+  const viewShotRef = useRef<ViewShot>(null);
   const translateY = useSharedValue(60);
   const opacity = useSharedValue(0);
 
@@ -151,22 +102,19 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
   }, [data]);
 
   const handleShareImage = useCallback(async () => {
-    if (!data) return;
+    if (!data || !viewShotRef.current) return;
     try {
-      const html = buildReceiptHtml(data);
-      const { uri } = await Print.printToFileAsync({ html, base64: false });
+      const uri = await viewShotRef.current.capture!();
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
         await Sharing.shareAsync(uri, {
-          mimeType: "application/pdf",
+          mimeType: "image/png",
           dialogTitle: "مشاركة الإيصال",
-          UTI: "com.adobe.pdf",
+          UTI: "public.png",
         });
-      } else {
-        await Print.printAsync({ uri });
       }
     } catch (e) {
-      Alert.alert("خطأ", "تعذّر إنشاء الإيصال");
+      Alert.alert("خطأ", "تعذّر التقاط الإيصال");
     }
   }, [data]);
 
@@ -189,6 +137,7 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
           <Animated.View style={[styles.wrapper, cardStyle]}>
 
             {/* ─── كرت الإيصال ─── */}
+            <ViewShot ref={viewShotRef} options={{ format: "png", quality: 1.0 }} style={styles.viewShot}>
             <View style={styles.card}>
 
               {/* الرأس الأخضر */}
@@ -263,6 +212,7 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
               {/* أسفل الكرت */}
               <View style={styles.cardBottom} />
             </View>
+            </ViewShot>
 
             {/* ─── الأزرار ─── */}
             <Pressable
@@ -306,6 +256,12 @@ const styles = StyleSheet.create({
   wrapper: {
     alignItems: "center",
     width: RECEIPT_WIDTH,
+  },
+
+  viewShot: {
+    width: RECEIPT_WIDTH,
+    borderRadius: 20,
+    overflow: "hidden",
   },
 
   /* ─── الكرت ─── */
