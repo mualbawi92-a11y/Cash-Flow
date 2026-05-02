@@ -487,7 +487,7 @@ export default function SettingsScreen() {
               Linking.openURL(`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`).catch(() => {});
             }}
           >
-            <Feather name="message-circle" size={28} color="#fff" />
+            <Feather name="message-circle" size={22} color="#fff" />
             <ThemedText style={styles.contactIconLabel}>واتساب</ThemedText>
           </Pressable>
           <Pressable
@@ -498,7 +498,7 @@ export default function SettingsScreen() {
               Linking.openURL(`tel:${contactInfo.phone}`).catch(() => {});
             }}
           >
-            <Feather name="phone" size={28} color="#fff" />
+            <Feather name="phone" size={22} color="#fff" />
             <ThemedText style={styles.contactIconLabel}>اتصال</ThemedText>
           </Pressable>
           <Pressable
@@ -509,7 +509,7 @@ export default function SettingsScreen() {
               Linking.openURL(contactInfo.facebook).catch(() => {});
             }}
           >
-            <Feather name="facebook" size={28} color="#fff" />
+            <Feather name="facebook" size={22} color="#fff" />
             <ThemedText style={styles.contactIconLabel}>فيسبوك</ThemedText>
           </Pressable>
         </View>
@@ -1033,23 +1033,24 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   contactIconBtn: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 54,
+    height: 54,
+    borderRadius: 27,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 0,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    elevation: 4,
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
   contactIconLabel: {
     color: "#fff",
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: "700",
     textAlign: "center",
+    marginTop: 2,
   },
   subscriptionCard: {
     padding: Spacing.lg,

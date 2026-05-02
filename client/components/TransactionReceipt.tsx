@@ -122,12 +122,26 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
   if (!data) return null;
 
   const zigzagPath = buildZigzag(RECEIPT_WIDTH, TOOTH_SIZE);
-  // بدون فارزة آلاف في الإيصال
+  const ARABIC_CURRENCY: Record<string, string> = {
+    IQD: "دينار عراقي",
+    USD: "دولار أمريكي",
+    EUR: "يورو",
+    GBP: "جنيه إسترليني",
+    SAR: "ريال سعودي",
+    AED: "درهم إماراتي",
+    KWD: "دينار كويتي",
+    JOD: "دينار أردني",
+    TRY: "ليرة تركية",
+    EGP: "جنيه مصري",
+  };
+  const currencyLabel = ARABIC_CURRENCY[data.currency] || data.currency;
   const amountStr = (() => {
-    const symbol = data.currency === "IQD" ? "IQD" : data.currency === "USD" ? "$" : data.currency === "EUR" ? "€" : data.currency;
     const hasDecimals = data.amount % 1 !== 0;
-    const numStr = hasDecimals ? data.amount.toFixed(2) : String(Math.round(data.amount));
-    return `${symbol} ${numStr}`;
+    const formatted = data.amount.toLocaleString("en-US", {
+      minimumFractionDigits: hasDecimals ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
+    return `${formatted} ${currencyLabel}`;
   })();
   const amountFontSize = amountStr.length > 14 ? 26 : amountStr.length > 10 ? 30 : 34;
 
@@ -354,7 +368,7 @@ const styles = StyleSheet.create({
     fontFamily: "Tajawal_700Bold",
     textAlign: "center",
     color: "#111",
-    marginBottom: 0,
+    marginBottom: 8,
   },
   amountText: {
     fontFamily: "Tajawal_700Bold",
