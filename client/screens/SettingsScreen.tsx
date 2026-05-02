@@ -54,6 +54,7 @@ export default function SettingsScreen() {
   const [importLoading, setImportLoading] = useState(false);
   const [showFontModal, setShowFontModal] = useState(false);
   const [contactInfo, setContactInfo] = useState({ whatsapp: "", phone: "", facebook: "", website: "" });
+  const [lastBackupTime, setLastBackupTime] = useState<string | null>(null);
   const { status: subStatus, showModal: showSubModal, closeModal: closeSubModal, openModal: openSubModal, refresh: refreshSub } = useSubscription();
   const { fontFamily, fontSizeLevel, fontWeightLevel, setFontFamily, setFontSizeLevel, setFontWeightLevel } = useFontSettings();
 
@@ -77,15 +78,27 @@ export default function SettingsScreen() {
   }, []);
 
   const autoBackupToDevice = useCallback(async () => {
-    if (Platform.OS === "web") return;
     try {
       const keys = await AsyncStorage.getAllKeys();
       const data = await AsyncStorage.multiGet(keys);
       const backupData = Object.fromEntries(data);
       const backupString = JSON.stringify(backupData);
-      const fileName = `mohaseb_auto_backup_${new Date().toISOString().split("T")[0]}.json`;
-      const backupFile = new File(Paths.document || Paths.cache, fileName);
-      await backupFile.write(backupString);
+      const now = new Date();
+      const timeStr = now.toLocaleString("ar-IQ");
+      if (Platform.OS !== "web") {
+        const fileName = `mohaseb_auto_backup_${now.toISOString().split("T")[0]}.json`;
+        const backupFile = new File(Paths.document || Paths.cache, fileName);
+        await backupFile.write(backupString);
+      }
+      await AsyncStorage.setItem("last_auto_backup", now.toISOString());
+      setLastBackupTime(timeStr);
+    } catch {}
+  }, []);
+
+  const loadLastBackup = useCallback(async () => {
+    try {
+      const val = await AsyncStorage.getItem("last_auto_backup");
+      if (val) setLastBackupTime(new Date(val).toLocaleString("ar-IQ"));
     } catch {}
   }, []);
 
@@ -94,8 +107,9 @@ export default function SettingsScreen() {
       loadSettings();
       loadAccounts();
       loadContactInfo();
+      loadLastBackup();
       autoBackupToDevice();
-    }, [loadSettings, loadAccounts, loadContactInfo, autoBackupToDevice])
+    }, [loadSettings, loadAccounts, loadContactInfo, loadLastBackup, autoBackupToDevice])
   );
 
   const toggleCurrency = async (code: string) => {
@@ -454,7 +468,7 @@ export default function SettingsScreen() {
         <SettingsItem
           icon="save"
           label="النسخ الاحتياطي"
-          value="حفظ واستعادة البيانات"
+          value={lastBackupTime ? `آخر نسخة: ${lastBackupTime}` : "حفظ واستعادة البيانات"}
           onPress={() => setShowBackupModal(true)}
         />
 

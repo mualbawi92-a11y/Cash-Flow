@@ -137,11 +137,11 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
   const currencyLabel = ARABIC_CURRENCY[data.currency] || data.currency;
   const amountStr = (() => {
     const hasDecimals = data.amount % 1 !== 0;
-    const formatted = data.amount.toLocaleString("en-US", {
-      minimumFractionDigits: hasDecimals ? 2 : 0,
-      maximumFractionDigits: 2,
-    });
-    return `${formatted} ${currencyLabel}`;
+    const num = hasDecimals ? data.amount.toFixed(2) : String(Math.round(data.amount));
+    // إضافة فواصل الآلاف يدوياً
+    const parts = num.split(".");
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return `${parts.join(".")} ${currencyLabel}`;
   })();
   const amountFontSize = amountStr.length > 14 ? 26 : amountStr.length > 10 ? 30 : 34;
 
