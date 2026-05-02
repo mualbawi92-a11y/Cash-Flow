@@ -14,15 +14,13 @@ interface DatePickerFieldProps {
   value: Date;
   onChange: (date: Date) => void;
   label: string;
+  showTime?: boolean;
 }
 
-export function DatePickerField({ value, onChange, label }: DatePickerFieldProps) {
+export function DatePickerField({ value, onChange, label, showTime = false }: DatePickerFieldProps) {
   const { theme } = useTheme();
-  const [showPicker, setShowPicker] = useState(false);
-
-  const formatDateShort = (date: Date) => {
-    return date.toLocaleDateString("en-GB", { year: "numeric", month: "2-digit", day: "2-digit" });
-  };
+  const [pickerStep, setPickerStep] = useState<"none" | "date" | "time">("none");
+  const [tempDate, setTempDate] = useState<Date>(value);
 
   const formatDateForInput = (date: Date) => {
     const y = date.getFullYear();
@@ -31,81 +29,196 @@ export function DatePickerField({ value, onChange, label }: DatePickerFieldProps
     return `${y}-${m}-${d}`;
   };
 
+  const formatTimeForInput = (date: Date) => {
+    return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  };
+
+  // ── Web ──────────────────────────────────────────────────────
   if (Platform.OS === "web") {
     return (
-      <View style={[styles.webContainer, { backgroundColor: theme.primary, borderColor: theme.border }]}>
-        <Feather name="calendar" size={14} color="#FFFFFF" />
-        <TextInput
-          style={styles.webDateInput}
-          value={formatDateForInput(value)}
-          onChangeText={(text) => {
-            const parsed = new Date(text + "T00:00:00");
-            if (!isNaN(parsed.getTime())) {
-              onChange(parsed);
-            }
-          }}
-          placeholder={label}
-          placeholderTextColor="rgba(255,255,255,0.7)"
-          {...({ type: "date" } as any)}
-        />
+      <View style={{ flexDirection: "row", gap: Spacing.sm }}>
+        <View style={[styles.nativeButton, { backgroundColor: theme.primary, borderColor: theme.border, flex: 1 }]}>
+          <Feather name="calendar" size={14} color="#FFFFFF" />
+          <TextInput
+            style={styles.webInput}
+            value={formatDateForInput(value)}
+            onChangeText={(text) => {
+              const parsed = new Date(text + "T" + formatTimeForInput(value) + ":00");
+              if (!isNaN(parsed.getTime())) onChange(parsed);
+            }}
+            placeholder={label}
+            placeholderTextColor="rgba(255,255,255,0.7)"
+            {...({ type: "date" } as any)}
+          />
+        </View>
+        {showTime ? (
+          <View style={[styles.nativeButton, { backgroundColor: theme.warning, borderColor: theme.border }]}>
+            <Feather name="clock" size={14} color="#FFFFFF" />
+            <TextInput
+              style={styles.webInput}
+              value={formatTimeForInput(value)}
+              onChangeText={(text) => {
+                const [h, m] = text.split(":").map(Number);
+                const d = new Date(value);
+                d.setHours(h || 0, m || 0, 0, 0);
+                if (!isNaN(d.getTime())) onChange(d);
+              }}
+              placeholder="الوقت"
+              placeholderTextColor="rgba(255,255,255,0.7)"
+              {...({ type: "time" } as any)}
+            />
+          </View>
+        ) : null}
       </View>
     );
   }
 
+  // ── Native ───────────────────────────────────────────────────
+  const handleDateChange = (_: any, selected?: Date) => {
+    if (!selected) {
+      setPickerStep("none");
+      return;
+    }
+    const merged = new Date(selected);
+    merged.setHours(value.getHours(), value.getMinutes(), 0, 0);
+    setTempDate(merged);
+
+    if (Platform.OS === "android") {
+      if (showTime) {
+        setPickerStep("time");
+      } else {
+        onChange(merged);
+        setPickerStep("none");
+      }
+    }
+  };
+
+  const handleTimeChange = (_: any, selected?: Date) => {
+    if (!selected) {
+      setPickerStep("none");
+      return;
+    }
+    const merged = new Date(tempDate);
+    merged.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
+
+    if (Platform.OS === "android") {
+      onChange(merged);
+      setPickerStep("none");
+    } else {
+      setTempDate(merged);
+    }
+  };
+
+  const confirmIOS = () => {
+    onChange(tempDate);
+    setPickerStep("none");
+  };
+
   return (
     <>
-      <Pressable
-        onPress={() => setShowPicker(true)}
-        style={[styles.nativeButton, { backgroundColor: theme.primary, borderColor: theme.border }]}
-      >
-        <Feather name="calendar" size={14} color="#FFFFFF" />
-        <ThemedText type="small" style={{ color: "#FFFFFF", marginRight: Spacing.xs }}>
-          {formatDateShort(value)}
-        </ThemedText>
-      </Pressable>
+      <View style={{ flexDirection: "row", gap: Spacing.sm }}>
+        <Pressable
+          onPress={() => { setTempDate(value); setPickerStep("date"); }}
+          style={[styles.nativeButton, { backgroundColor: theme.primary, borderColor: theme.border, flex: 1 }]}
+        >
+          <Feather name="calendar" size={14} color="#FFFFFF" />
+          <ThemedText type="small" style={{ color: "#FFFFFF" }}>
+            {value.toLocaleDateString("en-GB", { year: "numeric", month: "2-digit", day: "2-digit" })}
+          </ThemedText>
+        </Pressable>
 
-      {showPicker && DateTimePicker ? (
-        <Modal transparent animationType="fade" visible>
-          <Pressable style={styles.modalOverlay} onPress={() => setShowPicker(false)}>
-            <View style={[styles.modalContent, { backgroundColor: theme.backgroundDefault }]}>
-              <ThemedText type="h4" style={styles.modalTitle}>{label}</ThemedText>
-              <DateTimePicker
-                value={value}
-                mode="date"
-                display={Platform.OS === "ios" ? "spinner" : "default"}
-                onChange={(_event: any, selectedDate?: Date) => {
-                  if (Platform.OS === "android") setShowPicker(false);
-                  if (selectedDate) onChange(selectedDate);
-                }}
-                themeVariant="light"
-                textColor="#000000"
-              />
-              {Platform.OS === "ios" ? (
-                <Pressable onPress={() => setShowPicker(false)} style={[styles.doneButton, { backgroundColor: theme.primary }]}>
-                  <ThemedText type="body" style={{ color: "#FFFFFF" }}>تم</ThemedText>
-                </Pressable>
-              ) : null}
-            </View>
+        {showTime ? (
+          <Pressable
+            onPress={() => { setTempDate(value); setPickerStep("time"); }}
+            style={[styles.nativeButton, { backgroundColor: theme.warning, borderColor: theme.border }]}
+          >
+            <Feather name="clock" size={14} color="#FFFFFF" />
+            <ThemedText type="small" style={{ color: "#FFFFFF" }}>
+              {String(value.getHours()).padStart(2, "0")}:{String(value.getMinutes()).padStart(2, "0")}
+            </ThemedText>
           </Pressable>
-        </Modal>
+        ) : null}
+      </View>
+
+      {/* Picker التاريخ */}
+      {pickerStep === "date" && DateTimePicker ? (
+        Platform.OS === "ios" ? (
+          <Modal transparent animationType="fade" visible>
+            <Pressable style={styles.overlay} onPress={() => setPickerStep("none")}>
+              <View style={[styles.sheet, { backgroundColor: theme.backgroundDefault }]}>
+                <ThemedText type="h4" style={styles.title}>{label}</ThemedText>
+                <DateTimePicker
+                  value={tempDate}
+                  mode="date"
+                  display="spinner"
+                  onChange={handleDateChange}
+                  themeVariant="light"
+                  textColor="#000000"
+                />
+                {showTime ? (
+                  <Pressable
+                    onPress={() => setPickerStep("time")}
+                    style={[styles.doneBtn, { backgroundColor: theme.warning }]}
+                  >
+                    <Feather name="clock" size={16} color="#fff" />
+                    <ThemedText type="body" style={{ color: "#fff" }}>اختر الوقت</ThemedText>
+                  </Pressable>
+                ) : (
+                  <Pressable onPress={confirmIOS} style={[styles.doneBtn, { backgroundColor: theme.primary }]}>
+                    <ThemedText type="body" style={{ color: "#fff" }}>تم</ThemedText>
+                  </Pressable>
+                )}
+              </View>
+            </Pressable>
+          </Modal>
+        ) : (
+          <DateTimePicker
+            value={tempDate}
+            mode="date"
+            display="default"
+            onChange={handleDateChange}
+          />
+        )
+      ) : null}
+
+      {/* Picker الوقت */}
+      {pickerStep === "time" && DateTimePicker ? (
+        Platform.OS === "ios" ? (
+          <Modal transparent animationType="fade" visible>
+            <Pressable style={styles.overlay} onPress={() => setPickerStep("none")}>
+              <View style={[styles.sheet, { backgroundColor: theme.backgroundDefault }]}>
+                <ThemedText type="h4" style={styles.title}>اختر الوقت</ThemedText>
+                <DateTimePicker
+                  value={tempDate}
+                  mode="time"
+                  display="spinner"
+                  onChange={handleTimeChange}
+                  themeVariant="light"
+                  textColor="#000000"
+                  is24Hour
+                />
+                <Pressable onPress={confirmIOS} style={[styles.doneBtn, { backgroundColor: theme.primary }]}>
+                  <ThemedText type="body" style={{ color: "#fff" }}>تم</ThemedText>
+                </Pressable>
+              </View>
+            </Pressable>
+          </Modal>
+        ) : (
+          <DateTimePicker
+            value={tempDate}
+            mode="time"
+            display="default"
+            onChange={handleTimeChange}
+            is24Hour
+          />
+        )
       ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  webContainer: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    gap: Spacing.xs,
-  },
-  webDateInput: {
+  webInput: {
     color: "#FFFFFF",
     fontSize: 13,
     textAlign: "center",
@@ -114,7 +227,6 @@ const styles = StyleSheet.create({
     margin: 0,
   },
   nativeButton: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -124,28 +236,30 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: Spacing.xs,
   },
-  modalOverlay: {
+  overlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "center",
     alignItems: "center",
     padding: Spacing.xl,
   },
-  modalContent: {
+  sheet: {
     width: "100%",
     borderRadius: BorderRadius.xl,
     padding: Spacing.lg,
     alignItems: "center",
   },
-  modalTitle: {
+  title: {
     marginBottom: Spacing.md,
     textAlign: "center",
   },
-  doneButton: {
+  doneBtn: {
     marginTop: Spacing.md,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing["3xl"],
     borderRadius: BorderRadius.lg,
     alignItems: "center",
+    flexDirection: "row",
+    gap: Spacing.sm,
   },
 });

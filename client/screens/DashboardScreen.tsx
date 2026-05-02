@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, Pressable, ScrollView, Modal, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -8,6 +8,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Defs, RadialGradient as SvgRadialGradient, Stop, Ellipse } from "react-native-svg";
+import { addNotificationReceivedListener, removeNotificationSubscription } from "@/lib/notifications";
 
 import { ThemedText } from "@/components/ThemedText";
 import { HeaderTitle } from "@/components/HeaderTitle";
@@ -60,7 +61,8 @@ export default function DashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [notifCount, setNotifCount] = useState(0);
-  const [dueDateAlert, setDueDateAlert] = useState<{ count: number; overdue: number } | null>(null);
+  const [dueDateAlert, setDueDateAlert] = useState<{ count: number; overdue: number; title?: string; body?: string } | null>(null);
+  const notifSubRef = useRef<any>(null);
 
   const loadData = useCallback(async () => {
     const [txns, accts, comms, sett] = await Promise.all([
@@ -100,6 +102,24 @@ export default function DashboardScreen() {
       loadData();
     }, [loadData])
   );
+
+  // الاستماع للإشعارات المستلمة أثناء فتح التطبيق
+  useEffect(() => {
+    notifSubRef.current = addNotificationReceivedListener((notification) => {
+      const title = notification.request.content.title ?? "تنبيه استحقاق";
+      const body = notification.request.content.body ?? "";
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      setDueDateAlert((prev) => ({
+        count: prev ? prev.count : 1,
+        overdue: prev ? prev.overdue : 1,
+        title,
+        body,
+      }));
+    });
+    return () => {
+      removeNotificationSubscription(notifSubRef.current);
+    };
+  }, []);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -428,13 +448,20 @@ export default function DashboardScreen() {
             <View style={[styles.alertIconWrap, { backgroundColor: theme.warning + "20" }]}>
               <Feather name="bell" size={32} color={theme.warning} />
             </View>
-            <ThemedText type="h4" style={{ textAlign: "center", color: theme.warning, marginBottom: 6 }}>تنبيه الاستحقاق</ThemedText>
-            {dueDateAlert && dueDateAlert.overdue > 0 ? (
+            <ThemedText type="h4" style={{ textAlign: "center", color: theme.warning, marginBottom: 6 }}>
+              {dueDateAlert?.title ?? "تنبيه الاستحقاق"}
+            </ThemedText>
+            {dueDateAlert?.body ? (
+              <ThemedText type="body" style={{ textAlign: "center", color: theme.text, marginBottom: 8, fontWeight: "600" }}>
+                {dueDateAlert.body}
+              </ThemedText>
+            ) : null}
+            {dueDateAlert && !dueDateAlert.body && dueDateAlert.overdue > 0 ? (
               <ThemedText type="body" style={{ textAlign: "center", color: theme.error, marginBottom: 4 }}>
                 {dueDateAlert.overdue} استحقاق متأخر
               </ThemedText>
             ) : null}
-            {dueDateAlert && (dueDateAlert.count - dueDateAlert.overdue) > 0 ? (
+            {dueDateAlert && !dueDateAlert.body && (dueDateAlert.count - dueDateAlert.overdue) > 0 ? (
               <ThemedText type="body" style={{ textAlign: "center", color: theme.textSecondary, marginBottom: 4 }}>
                 {dueDateAlert.count - dueDateAlert.overdue} استحقاق قادم خلال 7 أيام
               </ThemedText>

@@ -5,6 +5,7 @@ import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { scheduleDueDateNotification, cancelDueDateNotification } from "@/lib/notifications";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { DatePickerField } from "@/components/DatePickerField";
@@ -343,6 +344,20 @@ export default function NewTransferScreen() {
     }
 
     await recalculateAllBalances();
+
+    // جدولة إشعار الاستحقاق أو إلغاؤه
+    const notifTxnId = isEditing ? editTransaction!.id : (savedTransaction?.id ?? null);
+    if (notifTxnId) {
+      if (dueDate) {
+        const notifLabel = isIncoming
+          ? `حوالة واردة - ${beneficiaryName.trim()}`
+          : `حوالة صادرة - ${beneficiaryName.trim()}`;
+        await scheduleDueDateNotification(notifTxnId, notifLabel, dueDate);
+      } else {
+        await cancelDueDateNotification(notifTxnId);
+      }
+    }
+
     setLoading(false);
 
     if (!isEditing) {
@@ -819,7 +834,7 @@ export default function NewTransferScreen() {
           </Pressable>
         </View>
         {dueDate ? (
-          <DatePickerField value={dueDate} onChange={setDueDate} label="تاريخ الاستحقاق" />
+          <DatePickerField value={dueDate} onChange={setDueDate} label="تاريخ الاستحقاق" showTime />
         ) : null}
       </View>
 

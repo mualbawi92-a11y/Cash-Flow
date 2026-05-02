@@ -24,6 +24,10 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { FontSettingsProvider } from "@/contexts/FontSettingsContext";
 import { initializeSystemAccounts, recalculateAllBalances } from "@/lib/storage";
 import { WebApp } from "@/components/web/WebApp";
+import { setupNotificationHandler, requestNotificationPermissions } from "@/lib/notifications";
+
+// إعداد معالج الإشعارات عند تحميل التطبيق
+setupNotificationHandler();
 
 const DESKTOP_BREAKPOINT = 900;
 
@@ -42,6 +46,8 @@ export default function App() {
     const init = async () => {
       await initializeSystemAccounts();
       await recalculateAllBalances();
+      // طلب إذن الإشعارات
+      await requestNotificationPermissions();
     };
     init();
   }, []);
