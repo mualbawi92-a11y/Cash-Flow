@@ -1087,15 +1087,16 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
-      {/* ── موديل بيانات جوجل ── */}
+      {/* ── موديل ربط جوجل — 3 خطوات ── */}
       <Modal visible={showDriveCredsModal} animationType="slide" transparent>
         <View style={styles.driveModalOverlay}>
           <View style={[styles.driveModalContainer, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
-            {/* رأس الموديل */}
-            <View style={[styles.modalHeader, { paddingTop: Spacing.lg, borderBottomWidth: 1, borderBottomColor: theme.cardBorder, marginBottom: Spacing.lg }]}>
+
+            {/* رأس */}
+            <View style={[styles.modalHeader, { paddingTop: Spacing.lg, paddingHorizontal: Spacing.lg, borderBottomWidth: 1, borderBottomColor: theme.cardBorder, paddingBottom: Spacing.md }]}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
-                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "#EA433515", alignItems: "center", justifyContent: "center" }}>
-                  <Feather name="mail" size={18} color="#EA4335" />
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "#4285F420", alignItems: "center", justifyContent: "center" }}>
+                  <Feather name="mail" size={18} color="#4285F4" />
                 </View>
                 <ThemedText type="h3">ربط حساب جوجل</ThemedText>
               </View>
@@ -1104,59 +1105,89 @@ export default function SettingsScreen() {
               </Pressable>
             </View>
 
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl }}>
-              {/* معلومات كلمة مرور التطبيق */}
-              <View style={[styles.infoBox, { backgroundColor: "#4285F415", borderColor: "#4285F4", marginBottom: Spacing.lg }]}>
-                <Feather name="info" size={15} color="#4285F4" />
-                <ThemedText type="small" style={{ color: "#4285F4", flex: 1, lineHeight: 18 }}>
-                  {"يجب استخدام «كلمة مرور التطبيق» وليس كلمة المرور العادية.\n\nللحصول عليها: myaccount.google.com ← الأمان ← كلمات مرور التطبيقات"}
-                </ThemedText>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: Spacing.lg, paddingBottom: Spacing.xl + 20 }}>
+
+              {/* ── الخطوة 1 ── */}
+              <View style={[styles.driveStep, { borderColor: theme.cardBorder, backgroundColor: theme.backgroundSecondary }]}>
+                <View style={[styles.driveStepNum, { backgroundColor: "#4285F4" }]}>
+                  <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>1</ThemedText>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="body" style={{ fontWeight: "700", marginBottom: 4 }}>افتح إعدادات جوجل</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 18 }}>
+                    اضغط الزر أدناه لفتح صفحة «كلمات مرور التطبيقات» في حسابك على جوجل
+                  </ThemedText>
+                  <Pressable
+                    onPress={() => Linking.openURL("https://myaccount.google.com/apppasswords")}
+                    style={[styles.driveOpenBtn, { backgroundColor: "#4285F4" }]}
+                  >
+                    <Feather name="external-link" size={15} color="#fff" />
+                    <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>فتح إعدادات جوجل</ThemedText>
+                  </Pressable>
+                </View>
               </View>
 
-              {/* حقل البريد */}
-              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs, fontWeight: "600" }}>
-                البريد الإلكتروني (جيميل)
-              </ThemedText>
-              <TextInput
-                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text, marginBottom: Spacing.md }]}
-                placeholder="example@gmail.com"
-                placeholderTextColor={theme.textSecondary}
-                value={driveEmail}
-                onChangeText={setDriveEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                textAlign="left"
-              />
+              {/* ── الخطوة 2 ── */}
+              <View style={[styles.driveStep, { borderColor: theme.cardBorder, backgroundColor: theme.backgroundSecondary }]}>
+                <View style={[styles.driveStepNum, { backgroundColor: "#34A853" }]}>
+                  <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>2</ThemedText>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="body" style={{ fontWeight: "700", marginBottom: 4 }}>أنشئ كلمة مرور تطبيق</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 18 }}>
+                    {"في الصفحة التي فتحت:\n• اكتب اسماً مثل «محاسب» في حقل الاسم\n• اضغط «إنشاء» وستظهر كلمة مرور مكونة من 16 حرفاً\n• انسخها"}
+                  </ThemedText>
+                </View>
+              </View>
 
-              {/* حقل كلمة المرور */}
-              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs, fontWeight: "600" }}>
-                كلمة مرور التطبيق (16 حرف)
-              </ThemedText>
-              <TextInput
-                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text, marginBottom: Spacing.xl }]}
-                placeholder="xxxx xxxx xxxx xxxx"
-                placeholderTextColor={theme.textSecondary}
-                value={drivePassword}
-                onChangeText={setDrivePassword}
-                secureTextEntry
-                textAlign="left"
-              />
+              {/* ── الخطوة 3 ── */}
+              <View style={[styles.driveStep, { borderColor: theme.cardBorder, backgroundColor: theme.backgroundSecondary }]}>
+                <View style={[styles.driveStepNum, { backgroundColor: "#EA4335" }]}>
+                  <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>3</ThemedText>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="body" style={{ fontWeight: "700", marginBottom: Spacing.sm }}>أدخل بياناتك هنا</ThemedText>
 
-              {/* زر الحفظ */}
-              <Pressable
-                onPress={saveDriveCreds}
-                disabled={backupSending}
-                style={[styles.saveBtn, { backgroundColor: backupSending ? theme.textSecondary : "#EA4335", opacity: backupSending ? 0.7 : 1 }]}
-              >
-                {backupSending ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Feather name="check" size={18} color="#fff" />
-                )}
-                <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>
-                  {backupSending ? "جارٍ الاتصال..." : "حفظ والاتصال"}
-                </ThemedText>
-              </Pressable>
+                  <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4 }}>البريد الإلكتروني (جيميل)</ThemedText>
+                  <TextInput
+                    style={[styles.textInput, { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text, marginBottom: Spacing.sm }]}
+                    placeholder="example@gmail.com"
+                    placeholderTextColor={theme.textSecondary}
+                    value={driveEmail}
+                    onChangeText={setDriveEmail}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    textAlign="left"
+                  />
+
+                  <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4 }}>كلمة مرور التطبيق (16 حرف)</ThemedText>
+                  <TextInput
+                    style={[styles.textInput, { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text, marginBottom: Spacing.md }]}
+                    placeholder="xxxx xxxx xxxx xxxx"
+                    placeholderTextColor={theme.textSecondary}
+                    value={drivePassword}
+                    onChangeText={setDrivePassword}
+                    secureTextEntry
+                    textAlign="left"
+                  />
+
+                  <Pressable
+                    onPress={saveDriveCreds}
+                    disabled={backupSending}
+                    style={[styles.saveBtn, { backgroundColor: backupSending ? theme.textSecondary : "#34A853", opacity: backupSending ? 0.7 : 1 }]}
+                  >
+                    {backupSending ? (
+                      <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                      <Feather name="check-circle" size={18} color="#fff" />
+                    )}
+                    <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>
+                      {backupSending ? "جارٍ الاتصال..." : "ربط الحساب"}
+                    </ThemedText>
+                  </Pressable>
+                </View>
+              </View>
+
             </ScrollView>
           </View>
         </View>
@@ -1530,7 +1561,33 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: BorderRadius.xl,
     borderTopRightRadius: BorderRadius.xl,
     borderWidth: 1,
-    maxHeight: "85%",
+    maxHeight: "90%",
+  },
+  driveStep: {
+    flexDirection: "row",
+    gap: Spacing.md,
+    borderWidth: 1,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  driveStepNum: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  driveOpenBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    alignSelf: "flex-start",
+    marginTop: Spacing.sm,
   },
   saveBtn: {
     flexDirection: "row",
