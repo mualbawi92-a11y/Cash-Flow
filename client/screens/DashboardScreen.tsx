@@ -47,7 +47,7 @@ const QUICK_ACTIONS = [
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
-  const { theme } = useTheme();
+  const { theme, themeName, setThemeName } = useTheme();
   const navigation = useNavigation<NavigationProp>();
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -296,8 +296,9 @@ export default function DashboardScreen() {
 
   const renderHeader = () => (
     <View>
-      {/* زر الإشعارات */}
-      <View style={{ alignItems: "flex-start", marginBottom: Spacing.md }}>
+      {/* شريط الجرس وتبديل المظهر */}
+      <View style={styles.topBar}>
+        {/* زر الإشعارات - يسار */}
         <Pressable
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -315,6 +316,18 @@ export default function DashboardScreen() {
               </ThemedText>
             </View>
           ) : null}
+        </Pressable>
+
+        {/* زر تبديل المظهر - يمين */}
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            setThemeName(themeName === "light" ? "dark" : "light");
+          }}
+          style={[styles.notifBtn, { backgroundColor: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.2)" }]}
+          testID="button-toggle-theme"
+        >
+          <Feather name={themeName === "light" ? "sun" : "moon"} size={20} color="#FFFFFF" />
         </Pressable>
       </View>
       {renderBalanceCard()}
@@ -506,6 +519,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: Spacing.sm,
+  },
+  topBar: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.md,
   },
   notifBadge: {
     position: "absolute",

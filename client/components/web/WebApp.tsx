@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { View, Text, StyleSheet, Platform } from "react-native";
+import { View, Text, StyleSheet, Platform, Pressable } from "react-native";
 
 if (Platform.OS === "web" && typeof document !== "undefined") {
   const linkId = "tajawal-font";
@@ -14,6 +14,7 @@ if (Platform.OS === "web" && typeof document !== "undefined") {
 import { Feather } from "@expo/vector-icons";
 import { WebSidebar } from "./WebSidebar";
 import { WebColors, WebSpacing } from "../../constants/webTheme";
+import { useThemeContext } from "../../contexts/ThemeContext";
 
 import WebDashboardScreen from "../../screens/web/WebDashboardScreen";
 import WebAccountsScreen from "../../screens/web/WebAccountsScreen";
@@ -51,6 +52,7 @@ const screens: Record<string, React.ComponentType<any>> = {
 
 export function WebApp() {
   const [activeTab, setActiveTab] = useState("Dashboard");
+  const { themeName, setThemeName } = useThemeContext();
 
   const handleTabChange = useCallback((tab: string) => {
     setActiveTab(tab);
@@ -74,6 +76,20 @@ export function WebApp() {
             <Feather name="activity" size={13} color={WebColors.primary} />
             <Text style={styles.headerBadgeText}>مباشر</Text>
           </View>
+          <Pressable
+            onPress={() => setThemeName(themeName === "light" ? "dark" : "light")}
+            style={styles.themeToggleBtn}
+            testID="button-toggle-theme-web"
+          >
+            <Feather
+              name={themeName === "light" ? "sun" : "moon"}
+              size={16}
+              color={WebColors.primary}
+            />
+            <Text style={styles.themeToggleText}>
+              {themeName === "light" ? "ليلي" : "نهاري"}
+            </Text>
+          </Pressable>
         </View>
       </View>
 
@@ -146,6 +162,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: WebColors.primary,
     fontWeight: "600",
+  },
+  themeToggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: WebColors.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  themeToggleText: {
+    fontSize: 12,
+    color: WebColors.primary,
+    fontWeight: "600",
+    ...(Platform.OS === "web" ? { fontFamily: "'Tajawal', sans-serif" } : {}),
   },
   mainContent: {
     flex: 1,

@@ -12,16 +12,16 @@ type ThemeContextType = {
 };
 
 const defaultThemeValue: ThemeContextType = {
-  themeName: "dark",
-  theme: Colors.dark,
-  isDark: true,
+  themeName: "light",
+  theme: Colors.light,
+  isDark: false,
   setThemeName: () => {},
 };
 
 const ThemeContext = createContext<ThemeContextType>(defaultThemeValue);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [themeName, setThemeNameState] = useState<ThemeName>("dark");
+  const [themeName, setThemeNameState] = useState<ThemeName>("light");
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
@@ -31,7 +31,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const loadTheme = async () => {
     try {
       const savedTheme = await AsyncStorage.getItem(THEME_STORAGE_KEY);
-      if (savedTheme && (savedTheme in Colors)) {
+      if (savedTheme && (savedTheme === "dark" || savedTheme === "light")) {
         setThemeNameState(savedTheme as ThemeName);
       }
     } catch (e) {

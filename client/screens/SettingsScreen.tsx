@@ -447,7 +447,7 @@ export default function SettingsScreen() {
         <SettingsItem
           icon="moon"
           label="مظهر التطبيق"
-          value={ThemesList.find(t => t.id === themeName)?.name || "داكن"}
+          value={themeName === "light" ? "نهاري" : "ليلي"}
           onPress={() => setShowThemeModal(true)}
         />
 
@@ -720,7 +720,10 @@ export default function SettingsScreen() {
             </View>
 
             <View style={styles.themeGrid}>
-              {ThemesList.map((themeOption) => {
+              {[
+                { id: "light" as const, name: "نهاري", icon: "sun" as const, bg: "#E0F5F0", accent: "#00896F", textColor: "#1A1A1A" },
+                { id: "dark" as const,  name: "ليلي",  icon: "moon" as const, bg: "#003A2D", accent: "#00C9A7", textColor: "#FFFFFF" },
+              ].map((themeOption) => {
                 const isSelected = themeName === themeOption.id;
                 return (
                   <Pressable
@@ -731,18 +734,18 @@ export default function SettingsScreen() {
                     }}
                     style={[
                       styles.themeCard,
-                      { 
-                        backgroundColor: themeOption.preview.bg,
-                        borderColor: isSelected ? themeOption.preview.accent : theme.border,
+                      {
+                        backgroundColor: themeOption.bg,
+                        borderColor: isSelected ? themeOption.accent : theme.border,
                         borderWidth: isSelected ? 3 : 1,
                       },
                     ]}
                   >
-                    <View style={[styles.themePreviewAccent, { backgroundColor: themeOption.preview.accent }]} />
-                    <ThemedText 
-                      type="body" 
-                      style={{ 
-                        color: themeOption.id === "light" ? "#1A1A1A" : "#FFFFFF",
+                    <Feather name={themeOption.icon} size={32} color={themeOption.accent} />
+                    <ThemedText
+                      type="body"
+                      style={{
+                        color: themeOption.textColor,
                         fontWeight: isSelected ? "700" : "500",
                         marginTop: Spacing.sm,
                       }}
@@ -750,8 +753,8 @@ export default function SettingsScreen() {
                       {themeOption.name}
                     </ThemedText>
                     {isSelected ? (
-                      <View style={[styles.selectedBadge, { backgroundColor: themeOption.preview.accent }]}>
-                        <Feather name="check" size={14} color={themeOption.id === "ocean" ? "#0A192F" : "#FFFFFF"} />
+                      <View style={[styles.selectedBadge, { backgroundColor: themeOption.accent }]}>
+                        <Feather name="check" size={14} color="#FFFFFF" />
                       </View>
                     ) : null}
                   </Pressable>
