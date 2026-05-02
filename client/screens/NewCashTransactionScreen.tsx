@@ -149,13 +149,8 @@ export default function NewCashTransactionScreen() {
     if (!isEditing) {
       const amtVal = parseAmountInput(amount);
       const rows: ReceiptData["rows"] = [];
-      if (type === "receipt") {
-        rows.push({ label: "من حساب", value: selectedAccount?.name ?? "" });
-        rows.push({ label: "إلى", value: "الصندوق" });
-      } else {
-        rows.push({ label: "من حساب", value: "الصندوق" });
-        rows.push({ label: "إلى", value: selectedAccount?.name ?? "" });
-      }
+      rows.push({ label: "نوع المعاملة", value: "نقدية" });
+      if (selectedAccount) rows.push({ label: "الحساب", value: selectedAccount.name });
       if (notes.trim()) rows.push({ label: "ملاحظات", value: notes.trim() });
 
       setReceiptData({
