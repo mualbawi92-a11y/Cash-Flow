@@ -338,23 +338,23 @@ const styles = StyleSheet.create({
     paddingBottom: 22,
   },
   successText: {
-    fontSize: 15,
+    fontSize: 13,
     fontFamily: "Tajawal_700Bold",
     textAlign: "center",
-    marginBottom: 2,
+    marginBottom: 0,
   },
   titleText: {
-    fontSize: 20,
+    fontSize: 22,
     fontFamily: "Tajawal_700Bold",
     textAlign: "center",
     color: "#111",
-    marginBottom: 6,
+    marginBottom: 2,
   },
   amountText: {
     fontFamily: "Tajawal_700Bold",
     color: "#111",
     textAlign: "center",
-    marginBottom: 18,
+    marginBottom: 14,
   },
   dotLine: {
     borderBottomWidth: 1.5,

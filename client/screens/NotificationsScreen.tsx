@@ -49,6 +49,16 @@ function getTransactionTypeLabel(type: string): string {
   return labels[type] || type;
 }
 
+function formatTime(dateStr: string): string {
+  const d = new Date(dateStr);
+  return d.toLocaleTimeString("ar-IQ", { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("ar-IQ", { month: "short", day: "numeric" });
+}
+
 export default function NotificationsScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
@@ -58,7 +68,6 @@ export default function NotificationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const loadData = useCallback(async () => {
-    // Load due date transactions
     try {
       const allTx = await getTransactions();
       const items: DueDateItem[] = allTx
@@ -72,7 +81,6 @@ export default function NotificationsScreen() {
       setDueDates(items);
     } catch {}
 
-    // Load announcements from server
     try {
       const res = await fetch(new URL("/api/announcements", getApiUrl()).toString());
       const data = await res.json();
@@ -92,219 +100,160 @@ export default function NotificationsScreen() {
     setRefreshing(false);
   };
 
-  const overdueCount = dueDates.filter((d) => d.isOverdue).length;
-  const upcomingCount = dueDates.filter((d) => !d.isOverdue && d.daysUntil <= 7).length;
-
   return (
     <GradientBackground>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
-          paddingTop: Spacing.xl,
+          paddingTop: Spacing.md,
           paddingBottom: insets.bottom + Spacing["3xl"],
-          paddingHorizontal: Spacing.lg,
         }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
       >
-        {/* ملخص */}
-        {(overdueCount > 0 || upcomingCount > 0) ? (
-          <View style={[styles.summaryBanner, { backgroundColor: theme.warning + "20", borderColor: theme.warning + "50" }]}>
-            <Feather name="alert-circle" size={18} color={theme.warning} />
-            <View style={{ flex: 1 }}>
-              {overdueCount > 0 ? (
-                <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700" }}>
-                  {overdueCount} استحقاق متأخر
-                </ThemedText>
-              ) : null}
-              {upcomingCount > 0 ? (
-                <ThemedText type="small" style={{ color: theme.warning }}>
-                  {upcomingCount} استحقاق خلال 7 أيام
-                </ThemedText>
-              ) : null}
-            </View>
-          </View>
-        ) : null}
-
-        {/* تنبيهات الاستحقاق */}
-        <ThemedText type="h4" style={[styles.sectionTitle, { color: theme.primary }]}>
-          تنبيهات الاستحقاق
-        </ThemedText>
-
-        {dueDates.length === 0 ? (
-          <View style={[styles.emptyCard, { backgroundColor: theme.cardBackground, borderColor: theme.cardBorder }]}>
-            <Feather name="bell-off" size={32} color={theme.textSecondary} />
-            <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
-              لا توجد مواعيد استحقاق مسجلة
+        {/* قسم الاستحقاق */}
+        {dueDates.length > 0 ? (
+          <View style={styles.section}>
+            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+              تنبيهات الاستحقاق
             </ThemedText>
-          </View>
-        ) : (
-          dueDates.map((item) => {
-            const bgColor = item.isOverdue
-              ? theme.error + "15"
-              : item.daysUntil === 0
-              ? theme.warning + "20"
-              : item.daysUntil <= 3
-              ? theme.warning + "15"
-              : theme.cardBackground;
-            const borderColor = item.isOverdue
-              ? theme.error + "60"
-              : item.daysUntil <= 3
-              ? theme.warning + "50"
-              : theme.cardBorder;
-            const textColor = item.isOverdue
-              ? theme.error
-              : item.daysUntil <= 3
-              ? theme.warning
-              : theme.primary;
+            {dueDates.map((item) => {
+              const isOverdue = item.isOverdue;
+              const isToday = item.daysUntil === 0;
+              const isSoon = item.daysUntil <= 3 && !isOverdue;
+              const iconColor = isOverdue ? theme.error : isToday ? theme.warning : isSoon ? theme.warning : theme.primary;
+              const statusLabel = isOverdue
+                ? `متأخر ${Math.abs(item.daysUntil)} يوم`
+                : isToday ? "اليوم" : item.daysUntil === 1 ? "غداً" : `بعد ${item.daysUntil} يوم`;
 
-            const statusLabel = item.isOverdue
-              ? `متأخر ${Math.abs(item.daysUntil)} يوم`
-              : item.daysUntil === 0
-              ? "اليوم"
-              : item.daysUntil === 1
-              ? "غداً"
-              : `بعد ${item.daysUntil} يوم`;
-
-            return (
-              <Pressable
-                key={item.transaction.id}
-                onPress={() => {
-                  Haptics.selectionAsync();
-                  (navigation as any).navigate("TransactionDetails", { transaction: item.transaction });
-                }}
-                style={[styles.dueCard, { backgroundColor: bgColor, borderColor }]}
-              >
-                <View style={[styles.dueIcon, { backgroundColor: textColor + "20" }]}>
-                  <Feather name="bell" size={18} color={textColor} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      {getTransactionTypeLabel(item.transaction.type)}
-                    </ThemedText>
-                    <View style={[styles.statusPill, { backgroundColor: textColor + "20" }]}>
-                      <ThemedText type="small" style={{ color: textColor, fontWeight: "700", fontSize: 11 }}>
+              return (
+                <Pressable
+                  key={item.transaction.id}
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    (navigation as any).navigate("TransactionDetails", { transaction: item.transaction });
+                  }}
+                  style={[styles.notifCard, { backgroundColor: theme.backgroundDefault }]}
+                >
+                  <View style={[styles.notifIconWrap, { backgroundColor: iconColor + "20" }]}>
+                    <Feather name="bell" size={20} color={iconColor} />
+                  </View>
+                  <View style={styles.notifContent}>
+                    <View style={styles.notifRow}>
+                      <ThemedText type="small" style={{ color: iconColor, fontWeight: "700" }}>
                         {statusLabel}
                       </ThemedText>
+                      <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>
+                        {formatDate(item.transaction.dueDate!)}
+                      </ThemedText>
                     </View>
-                  </View>
-                  <ThemedText type="body" style={{ fontWeight: "700", marginTop: 2 }}>
-                    {item.transaction.amount.toLocaleString("ar-IQ")} {item.transaction.currency}
-                  </ThemedText>
-                  {item.transaction.accountName ? (
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      {item.transaction.accountName}
+                    <ThemedText type="body" style={{ fontWeight: "700", marginTop: 1 }}>
+                      {getTransactionTypeLabel(item.transaction.type)}
+                      {item.transaction.accountName ? `  —  ${item.transaction.accountName}` : ""}
                     </ThemedText>
-                  ) : null}
-                  <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2 }}>
-                    تاريخ الاستحقاق:{" "}
-                    {new Date(item.transaction.dueDate!).toLocaleDateString("ar-IQ", {
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    })}
-                  </ThemedText>
-                </View>
-                <Feather name="chevron-left" size={18} color={theme.textSecondary} />
-              </Pressable>
-            );
-          })
-        )}
-
-        {/* إعلانات النظام */}
-        <ThemedText type="h4" style={[styles.sectionTitle, { color: theme.primary, marginTop: Spacing["2xl"] }]}>
-          إعلانات النظام
-        </ThemedText>
-
-        {announcements.length === 0 ? (
-          <View style={[styles.emptyCard, { backgroundColor: theme.cardBackground, borderColor: theme.cardBorder }]}>
-            <Feather name="message-square" size={32} color={theme.textSecondary} />
-            <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
-              لا توجد إعلانات حالياً
-            </ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 1 }}>
+                      {item.transaction.amount.toLocaleString("ar-IQ")} {item.transaction.currency}
+                    </ThemedText>
+                  </View>
+                  <Feather name="chevron-left" size={16} color={theme.textSecondary} />
+                </Pressable>
+              );
+            })}
           </View>
         ) : (
-          announcements.map((ann) => (
-            <View
-              key={ann.id}
-              style={[styles.announcementCard, { backgroundColor: theme.primary + "12", borderColor: theme.primary + "40" }]}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.sm }}>
-                <View style={[styles.annIcon, { backgroundColor: theme.primary + "25" }]}>
-                  <Feather name="megaphone" size={16} color={theme.primary} />
-                </View>
-                <ThemedText type="h4" style={{ flex: 1, color: theme.primary }}>{ann.title}</ThemedText>
-              </View>
-              <ThemedText type="body" style={{ lineHeight: 22 }}>{ann.body}</ThemedText>
-              <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
-                {new Date(ann.created_at).toLocaleDateString("ar-IQ", {
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                })}
+          <View style={styles.section}>
+            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+              تنبيهات الاستحقاق
+            </ThemedText>
+            <View style={[styles.emptyNotif, { backgroundColor: theme.backgroundDefault }]}>
+              <Feather name="bell-off" size={22} color={theme.textSecondary} />
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 6 }}>
+                لا توجد مواعيد استحقاق
               </ThemedText>
             </View>
-          ))
+          </View>
         )}
+
+        {/* قسم الإعلانات */}
+        <View style={styles.section}>
+          <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            إعلانات النظام
+          </ThemedText>
+          {announcements.length === 0 ? (
+            <View style={[styles.emptyNotif, { backgroundColor: theme.backgroundDefault }]}>
+              <Feather name="message-square" size={22} color={theme.textSecondary} />
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 6 }}>
+                لا توجد إعلانات
+              </ThemedText>
+            </View>
+          ) : (
+            announcements.map((ann) => (
+              <View key={ann.id} style={[styles.notifCard, { backgroundColor: theme.backgroundDefault }]}>
+                <View style={[styles.notifIconWrap, { backgroundColor: theme.primary + "20" }]}>
+                  <Feather name="megaphone" size={20} color={theme.primary} />
+                </View>
+                <View style={styles.notifContent}>
+                  <View style={styles.notifRow}>
+                    <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>
+                      {ann.title}
+                    </ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>
+                      {formatDate(ann.created_at)}
+                    </ThemedText>
+                  </View>
+                  <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2, lineHeight: 18 }}>
+                    {ann.body}
+                  </ThemedText>
+                </View>
+              </View>
+            ))
+          )}
+        </View>
       </ScrollView>
     </GradientBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: {
-    marginBottom: Spacing.md,
-    marginTop: Spacing.sm,
-  },
-  summaryBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
-    marginBottom: Spacing.lg,
-  },
-  emptyCard: {
-    alignItems: "center",
-    justifyContent: "center",
-    padding: Spacing["2xl"],
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    marginBottom: Spacing.md,
-  },
-  dueCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.md,
-    borderWidth: 1,
+  section: {
     marginBottom: Spacing.sm,
   },
-  dueIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: BorderRadius.sm,
+  sectionLabel: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    fontWeight: "600",
+    fontSize: 12,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  notifCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "rgba(0,0,0,0.06)",
+    gap: Spacing.md,
+  },
+  notifIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
-  statusPill: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-    borderRadius: BorderRadius.full,
+  notifContent: {
+    flex: 1,
   },
-  announcementCard: {
-    padding: Spacing.lg,
+  notifRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  emptyNotif: {
+    marginHorizontal: Spacing.lg,
     borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    marginBottom: Spacing.md,
-  },
-  annIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: BorderRadius.sm,
+    padding: Spacing.xl,
     alignItems: "center",
-    justifyContent: "center",
   },
 });

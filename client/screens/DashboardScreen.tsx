@@ -59,6 +59,8 @@ export default function DashboardScreen() {
   const [currencyPickerVisible, setCurrencyPickerVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [notifCount, setNotifCount] = useState(0);
+  const [dueDateAlert, setDueDateAlert] = useState<{ count: number; overdue: number } | null>(null);
 
   const loadData = useCallback(async () => {
     const [txns, accts, comms, sett] = await Promise.all([
@@ -72,6 +74,25 @@ export default function DashboardScreen() {
     setCommissions(comms);
     setSettings(sett);
     setLoading(false);
+
+    // حساب الإشعارات
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const dueDates = txns.filter((t) => t.dueDate);
+    const overdue = dueDates.filter((t) => {
+      const d = new Date(t.dueDate!); d.setHours(0, 0, 0, 0);
+      return d < today;
+    });
+    const upcoming = dueDates.filter((t) => {
+      const d = new Date(t.dueDate!); d.setHours(0, 0, 0, 0);
+      const diff = Math.ceil((d.getTime() - today.getTime()) / 86400000);
+      return diff >= 0 && diff <= 7;
+    });
+    const total = overdue.length + upcoming.length;
+    setNotifCount(total);
+    if (overdue.length > 0 || upcoming.length > 0) {
+      setDueDateAlert({ count: total, overdue: overdue.length });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    }
   }, []);
 
   useFocusEffect(
@@ -280,12 +301,20 @@ export default function DashboardScreen() {
         <Pressable
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            setDueDateAlert(null);
             (navigation.getParent() || navigation).navigate("Notifications" as any);
           }}
           style={[styles.notifBtn, { backgroundColor: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.2)" }]}
           testID="button-notifications"
         >
           <Feather name="bell" size={20} color="#FFFFFF" />
+          {notifCount > 0 ? (
+            <View style={styles.notifBadge}>
+              <ThemedText style={styles.notifBadgeText}>
+                {notifCount > 9 ? "9+" : String(notifCount)}
+              </ThemedText>
+            </View>
+          ) : null}
         </Pressable>
       </View>
       {renderBalanceCard()}
@@ -379,6 +408,40 @@ export default function DashboardScreen() {
         }
       />
 
+      {/* نافذة تنبيه الاستحقاق */}
+      <Modal visible={dueDateAlert !== null} transparent animationType="fade" onRequestClose={() => setDueDateAlert(null)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setDueDateAlert(null)}>
+          <View style={[styles.alertModal, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={[styles.alertIconWrap, { backgroundColor: theme.warning + "20" }]}>
+              <Feather name="bell" size={32} color={theme.warning} />
+            </View>
+            <ThemedText type="h4" style={{ textAlign: "center", color: theme.warning, marginBottom: 6 }}>تنبيه الاستحقاق</ThemedText>
+            {dueDateAlert && dueDateAlert.overdue > 0 ? (
+              <ThemedText type="body" style={{ textAlign: "center", color: theme.error, marginBottom: 4 }}>
+                {dueDateAlert.overdue} استحقاق متأخر
+              </ThemedText>
+            ) : null}
+            {dueDateAlert && (dueDateAlert.count - dueDateAlert.overdue) > 0 ? (
+              <ThemedText type="body" style={{ textAlign: "center", color: theme.textSecondary, marginBottom: 4 }}>
+                {dueDateAlert.count - dueDateAlert.overdue} استحقاق قادم خلال 7 أيام
+              </ThemedText>
+            ) : null}
+            <Pressable
+              style={[styles.alertBtn, { backgroundColor: theme.primary }]}
+              onPress={() => {
+                setDueDateAlert(null);
+                (navigation.getParent() || navigation).navigate("Notifications" as any);
+              }}
+            >
+              <ThemedText style={{ color: "#fff", fontWeight: "700" }}>عرض الإشعارات</ThemedText>
+            </Pressable>
+            <Pressable onPress={() => setDueDateAlert(null)} style={{ marginTop: 10 }}>
+              <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>تجاهل</ThemedText>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+
       <Modal
         visible={currencyPickerVisible}
         transparent
@@ -443,6 +506,52 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: Spacing.sm,
+  },
+  notifBadge: {
+    position: "absolute",
+    top: -5,
+    right: -5,
+    backgroundColor: "#FF3B30",
+    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+    borderWidth: 2,
+    borderColor: "#fff",
+  },
+  notifBadgeText: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  alertModal: {
+    width: "85%",
+    borderRadius: 20,
+    padding: Spacing.xl,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  alertIconWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.md,
+  },
+  alertBtn: {
+    marginTop: Spacing.lg,
+    paddingVertical: 12,
+    paddingHorizontal: Spacing["2xl"],
+    borderRadius: 12,
+    alignItems: "center",
+    width: "100%",
   },
   notifBtn: {
     width: 42,

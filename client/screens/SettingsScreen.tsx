@@ -76,12 +76,26 @@ export default function SettingsScreen() {
     } catch {}
   }, []);
 
+  const autoBackupToDevice = useCallback(async () => {
+    if (Platform.OS === "web") return;
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      const data = await AsyncStorage.multiGet(keys);
+      const backupData = Object.fromEntries(data);
+      const backupString = JSON.stringify(backupData);
+      const fileName = `mohaseb_auto_backup_${new Date().toISOString().split("T")[0]}.json`;
+      const backupFile = new File(Paths.document || Paths.cache, fileName);
+      await backupFile.write(backupString);
+    } catch {}
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       loadSettings();
       loadAccounts();
       loadContactInfo();
-    }, [loadSettings, loadAccounts, loadContactInfo])
+      autoBackupToDevice();
+    }, [loadSettings, loadAccounts, loadContactInfo, autoBackupToDevice])
   );
 
   const toggleCurrency = async (code: string) => {
@@ -462,56 +476,63 @@ export default function SettingsScreen() {
           onPress={() => setShowFontModal(true)}
         />
 
-        {/* قسم التواصل */}
-        {(contactInfo.whatsapp || contactInfo.phone || contactInfo.facebook || contactInfo.website) ? (
-          <>
-            <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>تواصل معنا</ThemedText>
-            {contactInfo.whatsapp ? (
-              <SettingsItem
-                icon="message-circle"
-                label="واتساب"
-                value={contactInfo.whatsapp}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  Linking.openURL(`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`).catch(() => {});
-                }}
-              />
-            ) : null}
-            {contactInfo.phone ? (
-              <SettingsItem
-                icon="phone"
-                label="الهاتف"
-                value={contactInfo.phone}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  Linking.openURL(`tel:${contactInfo.phone}`).catch(() => {});
-                }}
-              />
-            ) : null}
-            {contactInfo.facebook ? (
-              <SettingsItem
-                icon="facebook"
-                label="فيسبوك"
-                value={contactInfo.facebook}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  Linking.openURL(contactInfo.facebook).catch(() => {});
-                }}
-              />
-            ) : null}
-            {contactInfo.website ? (
-              <SettingsItem
-                icon="globe"
-                label="الموقع الإلكتروني"
-                value={contactInfo.website}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  Linking.openURL(contactInfo.website).catch(() => {});
-                }}
-              />
-            ) : null}
-          </>
-        ) : null}
+        {/* قسم التواصل - أيقونات ثابتة */}
+        <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>تواصل معنا</ThemedText>
+        <View style={styles.contactIconsRow}>
+          {contactInfo.whatsapp ? (
+            <Pressable
+              style={[styles.contactIconBtn, { backgroundColor: "#25D366" }]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                Linking.openURL(`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`).catch(() => {});
+              }}
+            >
+              <Feather name="message-circle" size={26} color="#fff" />
+              <ThemedText style={styles.contactIconLabel}>واتساب</ThemedText>
+            </Pressable>
+          ) : null}
+          {contactInfo.phone ? (
+            <Pressable
+              style={[styles.contactIconBtn, { backgroundColor: theme.primary }]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                Linking.openURL(`tel:${contactInfo.phone}`).catch(() => {});
+              }}
+            >
+              <Feather name="phone" size={26} color="#fff" />
+              <ThemedText style={styles.contactIconLabel}>اتصال</ThemedText>
+            </Pressable>
+          ) : null}
+          {contactInfo.facebook ? (
+            <Pressable
+              style={[styles.contactIconBtn, { backgroundColor: "#1877F2" }]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                Linking.openURL(contactInfo.facebook).catch(() => {});
+              }}
+            >
+              <Feather name="facebook" size={26} color="#fff" />
+              <ThemedText style={styles.contactIconLabel}>فيسبوك</ThemedText>
+            </Pressable>
+          ) : null}
+          {contactInfo.website ? (
+            <Pressable
+              style={[styles.contactIconBtn, { backgroundColor: "#607D8B" }]}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                Linking.openURL(contactInfo.website).catch(() => {});
+              }}
+            >
+              <Feather name="globe" size={26} color="#fff" />
+              <ThemedText style={styles.contactIconLabel}>الموقع</ThemedText>
+            </Pressable>
+          ) : null}
+          {!contactInfo.whatsapp && !contactInfo.phone && !contactInfo.facebook && !contactInfo.website ? (
+            <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", flex: 1, paddingVertical: Spacing.lg }}>
+              لا توجد معلومات تواصل
+            </ThemedText>
+          ) : null}
+        </View>
 
       </ScrollView>
 
@@ -1024,6 +1045,32 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#FFFFFF" },
   sectionTitle: { marginBottom: Spacing.lg },
+  contactIconsRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: Spacing.lg,
+    marginBottom: Spacing.md,
+    flexWrap: "wrap",
+  },
+  contactIconBtn: {
+    width: 72,
+    height: 72,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  contactIconLabel: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "700",
+    textAlign: "center",
+  },
   subscriptionCard: {
     padding: Spacing.lg,
     borderRadius: BorderRadius.lg,
