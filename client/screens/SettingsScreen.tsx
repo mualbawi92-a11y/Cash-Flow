@@ -12,6 +12,7 @@ import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
+import * as SecureStore from "expo-secure-store";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
@@ -55,6 +56,13 @@ export default function SettingsScreen() {
   const [showFontModal, setShowFontModal] = useState(false);
   const [contactInfo, setContactInfo] = useState({ whatsapp: "", phone: "", facebook: "", website: "" });
   const [lastBackupTime, setLastBackupTime] = useState<string | null>(null);
+  const [backupDest, setBackupDest] = useState<"device" | "email">("device");
+  const [driveEmail, setDriveEmail] = useState("");
+  const [drivePassword, setDrivePassword] = useState("");
+  const [driveConnected, setDriveConnected] = useState(false);
+  const [showBackupDestModal, setShowBackupDestModal] = useState(false);
+  const [showDriveCredsModal, setShowDriveCredsModal] = useState(false);
+  const [backupSending, setBackupSending] = useState(false);
   const { status: subStatus, showModal: showSubModal, closeModal: closeSubModal, openModal: openSubModal, refresh: refreshSub } = useSubscription();
   const { fontFamily, fontSizeLevel, fontWeightLevel, setFontFamily, setFontSizeLevel, setFontWeightLevel } = useFontSettings();
 
@@ -77,23 +85,57 @@ export default function SettingsScreen() {
     } catch {}
   }, []);
 
+  // نسخ تلقائي صامت إلى الجهاز (بدون نافذة مشاركة)
   const autoBackupToDevice = useCallback(async () => {
+    try {
+      if (Platform.OS === "web") return;
+      const keys = await AsyncStorage.getAllKeys();
+      const data = await AsyncStorage.multiGet(keys);
+      const backupString = JSON.stringify(Object.fromEntries(data));
+      const now = new Date();
+      const backupFile = new File(Paths.document || Paths.cache, "mohaseb_backup_latest.json");
+      await backupFile.write(backupString);
+      await AsyncStorage.setItem("last_auto_backup", now.toISOString());
+      setLastBackupTime(now.toLocaleString("ar-IQ"));
+    } catch {}
+  }, []);
+
+  // نسخ تلقائي إلى البريد الإلكتروني (جيميل)
+  const autoBackupToEmail = useCallback(async (email: string, password: string) => {
     try {
       const keys = await AsyncStorage.getAllKeys();
       const data = await AsyncStorage.multiGet(keys);
-      const backupData = Object.fromEntries(data);
-      const backupString = JSON.stringify(backupData);
-      const now = new Date();
-      const timeStr = now.toLocaleString("ar-IQ");
-      if (Platform.OS !== "web") {
-        const fileName = `mohaseb_auto_backup_${now.toISOString().split("T")[0]}.json`;
-        const backupFile = new File(Paths.document || Paths.cache, fileName);
-        await backupFile.write(backupString);
+      const backupData = JSON.stringify(Object.fromEntries(data));
+      const fileName = `mohaseb_backup_${new Date().toISOString().split("T")[0]}.json`;
+      const res = await fetch(new URL("/api/backup/email", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password, backupData, fileName }),
+      });
+      if (res.ok) {
+        const now = new Date();
+        await AsyncStorage.setItem("last_auto_backup", now.toISOString());
+        setLastBackupTime(now.toLocaleString("ar-IQ"));
       }
-      await AsyncStorage.setItem("last_auto_backup", now.toISOString());
-      setLastBackupTime(timeStr);
     } catch {}
   }, []);
+
+  // تحميل إعدادات النسخ الاحتياطي ثم تشغيل النسخ التلقائي
+  const loadAndAutoBackup = useCallback(async () => {
+    try {
+      const dest = (await AsyncStorage.getItem("backup_destination")) || "device";
+      setBackupDest(dest as "device" | "email");
+      const storedEmail = Platform.OS !== "web" ? await SecureStore.getItemAsync("drive_email").catch(() => null) : null;
+      const storedPassword = Platform.OS !== "web" ? await SecureStore.getItemAsync("drive_password").catch(() => null) : null;
+      if (storedEmail) { setDriveEmail(storedEmail); setDriveConnected(true); }
+
+      if (dest === "device") {
+        await autoBackupToDevice();
+      } else if (dest === "email" && storedEmail && storedPassword) {
+        await autoBackupToEmail(storedEmail, storedPassword);
+      }
+    } catch {}
+  }, [autoBackupToDevice, autoBackupToEmail]);
 
   const loadLastBackup = useCallback(async () => {
     try {
@@ -102,14 +144,67 @@ export default function SettingsScreen() {
     } catch {}
   }, []);
 
+  // حفظ بيانات جوجل الإلكترونية بشكل آمن
+  const saveDriveCreds = async () => {
+    if (!driveEmail.trim() || !drivePassword.trim()) {
+      Alert.alert("تنبيه", "يرجى إدخال البريد الإلكتروني وكلمة المرور");
+      return;
+    }
+    try {
+      setBackupSending(true);
+      // اختبار الاتصال بالإرسال
+      const testData = JSON.stringify({ test: true });
+      const res = await fetch(new URL("/api/backup/email", getApiUrl()).toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: driveEmail.trim(), password: drivePassword.trim(), backupData: testData, fileName: "test.json" }),
+      });
+      if (res.ok) {
+        if (Platform.OS !== "web") {
+          await SecureStore.setItemAsync("drive_email", driveEmail.trim());
+          await SecureStore.setItemAsync("drive_password", drivePassword.trim());
+        }
+        await AsyncStorage.setItem("backup_destination", "email");
+        setBackupDest("email");
+        setDriveConnected(true);
+        setShowDriveCredsModal(false);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        Alert.alert("نجاح", "تم الاتصال بجوجل بنجاح! سيتم إرسال النسخ الاحتياطية تلقائياً إلى بريدك.");
+      } else {
+        const err = await res.json().catch(() => ({}));
+        Alert.alert("خطأ في الاتصال", err.details || "تأكد من البريد الإلكتروني وكلمة مرور التطبيق");
+      }
+    } catch {
+      Alert.alert("خطأ", "فشل الاتصال. تأكد من الاتصال بالإنترنت.");
+    } finally {
+      setBackupSending(false);
+    }
+  };
+
+  // قطع الاتصال بجوجل
+  const disconnectDrive = async () => {
+    try {
+      if (Platform.OS !== "web") {
+        await SecureStore.deleteItemAsync("drive_email").catch(() => {});
+        await SecureStore.deleteItemAsync("drive_password").catch(() => {});
+      }
+      await AsyncStorage.setItem("backup_destination", "device");
+      setBackupDest("device");
+      setDriveConnected(false);
+      setDriveEmail("");
+      setDrivePassword("");
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } catch {}
+  };
+
   useFocusEffect(
     useCallback(() => {
       loadSettings();
       loadAccounts();
       loadContactInfo();
       loadLastBackup();
-      autoBackupToDevice();
-    }, [loadSettings, loadAccounts, loadContactInfo, loadLastBackup, autoBackupToDevice])
+      loadAndAutoBackup();
+    }, [loadSettings, loadAccounts, loadContactInfo, loadLastBackup, loadAndAutoBackup])
   );
 
   const toggleCurrency = async (code: string) => {
@@ -468,7 +563,11 @@ export default function SettingsScreen() {
         <SettingsItem
           icon="save"
           label="النسخ الاحتياطي"
-          value={lastBackupTime ? `آخر نسخة: ${lastBackupTime}` : "حفظ واستعادة البيانات"}
+          value={
+            backupDest === "email" && driveConnected
+              ? (lastBackupTime ? `جوجل — آخر نسخة: ${lastBackupTime}` : `جوجل: ${driveEmail}`)
+              : (lastBackupTime ? `جهاز — آخر نسخة: ${lastBackupTime}` : "اختر موقع الحفظ التلقائي")
+          }
           onPress={() => setShowBackupModal(true)}
         />
 
@@ -832,15 +931,112 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
 
-          <View style={styles.modalContent}>
-            <View style={[styles.infoBox, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}>
-              <Feather name="info" size={16} color={theme.primary} />
-              <ThemedText type="small" style={{ color: theme.primary, flex: 1 }}>
-                يُنصح بإنشاء نسخة احتياطية بشكل دوري لحماية بياناتك.
-              </ThemedText>
+          <ScrollView contentContainerStyle={styles.modalContent}>
+            {/* ── موقع النسخ التلقائي ── */}
+            <ThemedText type="small" style={{ color: theme.textSecondary, fontWeight: "700", marginBottom: Spacing.sm }}>
+              موقع النسخ الاحتياطي التلقائي
+            </ThemedText>
+
+            <View style={styles.destRow}>
+              {/* بطاقة الجهاز */}
+              <Pressable
+                onPress={async () => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  await AsyncStorage.setItem("backup_destination", "device");
+                  setBackupDest("device");
+                }}
+                style={[
+                  styles.destCard,
+                  {
+                    backgroundColor: backupDest === "device" ? theme.primary + "15" : theme.backgroundDefault,
+                    borderColor: backupDest === "device" ? theme.primary : theme.cardBorder,
+                    borderWidth: backupDest === "device" ? 2 : 1,
+                  },
+                ]}
+              >
+                <View style={[styles.destIconCircle, { backgroundColor: backupDest === "device" ? theme.primary : theme.backgroundSecondary }]}>
+                  <Feather name="smartphone" size={22} color={backupDest === "device" ? "#fff" : theme.textSecondary} />
+                </View>
+                <ThemedText type="small" style={{ fontWeight: "700", marginTop: Spacing.xs, color: backupDest === "device" ? theme.primary : theme.text }}>
+                  نسخ إلى الجهاز
+                </ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", fontSize: 10, marginTop: 2 }}>
+                  يحفظ تلقائياً في ذاكرة الجهاز
+                </ThemedText>
+                {backupDest === "device" ? (
+                  <View style={[styles.destBadge, { backgroundColor: theme.primary }]}>
+                    <Feather name="check" size={10} color="#fff" />
+                    <ThemedText style={{ fontSize: 10, color: "#fff" }}>فعّال</ThemedText>
+                  </View>
+                ) : null}
+              </Pressable>
+
+              {/* بطاقة جوجل */}
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  if (driveConnected) {
+                    AsyncStorage.setItem("backup_destination", "email");
+                    setBackupDest("email");
+                  } else {
+                    setShowDriveCredsModal(true);
+                  }
+                }}
+                style={[
+                  styles.destCard,
+                  {
+                    backgroundColor: backupDest === "email" ? "#EA433515" : theme.backgroundDefault,
+                    borderColor: backupDest === "email" ? "#EA4335" : theme.cardBorder,
+                    borderWidth: backupDest === "email" ? 2 : 1,
+                  },
+                ]}
+              >
+                <View style={[styles.destIconCircle, { backgroundColor: backupDest === "email" ? "#EA4335" : theme.backgroundSecondary }]}>
+                  <Feather name="mail" size={22} color={backupDest === "email" ? "#fff" : theme.textSecondary} />
+                </View>
+                <ThemedText type="small" style={{ fontWeight: "700", marginTop: Spacing.xs, color: backupDest === "email" ? "#EA4335" : theme.text }}>
+                  نسخ إلى جوجل
+                </ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", fontSize: 10, marginTop: 2 }}>
+                  {driveConnected ? driveEmail : "يرسل إلى بريد جوجل تلقائياً"}
+                </ThemedText>
+                {backupDest === "email" && driveConnected ? (
+                  <View style={[styles.destBadge, { backgroundColor: "#EA4335" }]}>
+                    <Feather name="check" size={10} color="#fff" />
+                    <ThemedText style={{ fontSize: 10, color: "#fff" }}>فعّال</ThemedText>
+                  </View>
+                ) : null}
+                {driveConnected ? (
+                  <Pressable
+                    onPress={(e) => { e.stopPropagation?.(); disconnectDrive(); }}
+                    style={{ marginTop: Spacing.xs }}
+                  >
+                    <ThemedText style={{ fontSize: 10, color: theme.error }}>قطع الاتصال</ThemedText>
+                  </Pressable>
+                ) : (
+                  <ThemedText style={{ fontSize: 10, color: "#4285F4", marginTop: Spacing.xs }}>إعداد الاتصال</ThemedText>
+                )}
+              </Pressable>
             </View>
 
-            <Pressable 
+            {/* آخر نسخة */}
+            {lastBackupTime ? (
+              <View style={[styles.infoBox, { backgroundColor: theme.success + "10", borderColor: theme.success, marginTop: Spacing.md }]}>
+                <Feather name="check-circle" size={15} color={theme.success} />
+                <ThemedText type="small" style={{ color: theme.success, flex: 1 }}>
+                  آخر نسخة احتياطية: {lastBackupTime}
+                </ThemedText>
+              </View>
+            ) : null}
+
+            <View style={{ height: Spacing.lg }} />
+
+            {/* ── العمليات اليدوية ── */}
+            <ThemedText type="small" style={{ color: theme.textSecondary, fontWeight: "700", marginBottom: Spacing.sm }}>
+              عمليات يدوية
+            </ThemedText>
+
+            <Pressable
               onPress={backupToDevice}
               style={[styles.backupOption, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
             >
@@ -848,15 +1044,15 @@ export default function SettingsScreen() {
                 <Feather name="download" size={24} color={theme.success} />
               </View>
               <View style={styles.backupOptionText}>
-                <ThemedText type="body" style={{ fontWeight: "600" }}>نسخ إلى الجهاز</ThemedText>
+                <ThemedText type="body" style={{ fontWeight: "600" }}>تصدير نسخة الآن</ThemedText>
                 <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                  حفظ نسخة احتياطية على جهازك
+                  حفظ نسخة يدوية على الجهاز أو مشاركتها
                 </ThemedText>
               </View>
               <Feather name="chevron-left" size={20} color={theme.textSecondary} />
             </Pressable>
 
-            <Pressable 
+            <Pressable
               onPress={restoreFromDevice}
               style={[styles.backupOption, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
             >
@@ -864,19 +1060,16 @@ export default function SettingsScreen() {
                 <Feather name="upload" size={24} color={theme.warning} />
               </View>
               <View style={styles.backupOptionText}>
-                <ThemedText type="body" style={{ fontWeight: "600" }}>استعادة من الجهاز</ThemedText>
+                <ThemedText type="body" style={{ fontWeight: "600" }}>استعادة من ملف</ThemedText>
                 <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                  استعادة نسخة احتياطية من ملف
+                  استعادة نسخة احتياطية من ملف JSON
                 </ThemedText>
               </View>
               <Feather name="chevron-left" size={20} color={theme.textSecondary} />
             </Pressable>
 
             <Pressable
-              onPress={() => {
-                setShowBackupModal(false);
-                setShowDeleteDataDialog(true);
-              }}
+              onPress={() => { setShowBackupModal(false); setShowDeleteDataDialog(true); }}
               style={[styles.backupOption, { backgroundColor: theme.error + "10", borderColor: theme.error }]}
             >
               <View style={[styles.iconCircle, { backgroundColor: theme.error + "15" }]}>
@@ -890,7 +1083,81 @@ export default function SettingsScreen() {
               </View>
               <Feather name="chevron-left" size={20} color={theme.error} />
             </Pressable>
+          </ScrollView>
+        </View>
+      </Modal>
 
+      {/* ── موديل بيانات جوجل ── */}
+      <Modal visible={showDriveCredsModal} animationType="slide" transparent>
+        <View style={styles.driveModalOverlay}>
+          <View style={[styles.driveModalContainer, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
+            {/* رأس الموديل */}
+            <View style={[styles.modalHeader, { paddingTop: Spacing.lg, borderBottomWidth: 1, borderBottomColor: theme.cardBorder, marginBottom: Spacing.lg }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "#EA433515", alignItems: "center", justifyContent: "center" }}>
+                  <Feather name="mail" size={18} color="#EA4335" />
+                </View>
+                <ThemedText type="h3">ربط حساب جوجل</ThemedText>
+              </View>
+              <Pressable onPress={() => { setShowDriveCredsModal(false); setDrivePassword(""); }} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="x" size={22} color={theme.text} />
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing.xl }}>
+              {/* معلومات كلمة مرور التطبيق */}
+              <View style={[styles.infoBox, { backgroundColor: "#4285F415", borderColor: "#4285F4", marginBottom: Spacing.lg }]}>
+                <Feather name="info" size={15} color="#4285F4" />
+                <ThemedText type="small" style={{ color: "#4285F4", flex: 1, lineHeight: 18 }}>
+                  {"يجب استخدام «كلمة مرور التطبيق» وليس كلمة المرور العادية.\n\nللحصول عليها: myaccount.google.com ← الأمان ← كلمات مرور التطبيقات"}
+                </ThemedText>
+              </View>
+
+              {/* حقل البريد */}
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs, fontWeight: "600" }}>
+                البريد الإلكتروني (جيميل)
+              </ThemedText>
+              <TextInput
+                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text, marginBottom: Spacing.md }]}
+                placeholder="example@gmail.com"
+                placeholderTextColor={theme.textSecondary}
+                value={driveEmail}
+                onChangeText={setDriveEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                textAlign="left"
+              />
+
+              {/* حقل كلمة المرور */}
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs, fontWeight: "600" }}>
+                كلمة مرور التطبيق (16 حرف)
+              </ThemedText>
+              <TextInput
+                style={[styles.textInput, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border, color: theme.text, marginBottom: Spacing.xl }]}
+                placeholder="xxxx xxxx xxxx xxxx"
+                placeholderTextColor={theme.textSecondary}
+                value={drivePassword}
+                onChangeText={setDrivePassword}
+                secureTextEntry
+                textAlign="left"
+              />
+
+              {/* زر الحفظ */}
+              <Pressable
+                onPress={saveDriveCreds}
+                disabled={backupSending}
+                style={[styles.saveBtn, { backgroundColor: backupSending ? theme.textSecondary : "#EA4335", opacity: backupSending ? 0.7 : 1 }]}
+              >
+                {backupSending ? (
+                  <ActivityIndicator size="small" color="#fff" />
+                ) : (
+                  <Feather name="check" size={18} color="#fff" />
+                )}
+                <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>
+                  {backupSending ? "جارٍ الاتصال..." : "حفظ والاتصال"}
+                </ThemedText>
+              </Pressable>
+            </ScrollView>
           </View>
         </View>
       </Modal>
@@ -1223,6 +1490,55 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
     borderRadius: BorderRadius.md,
+  },
+  destRow: {
+    flexDirection: "row",
+    gap: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  destCard: {
+    flex: 1,
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    minHeight: 120,
+    position: "relative",
+  },
+  destIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  destBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    marginTop: Spacing.xs,
+  },
+  driveModalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "flex-end",
+  },
+  driveModalContainer: {
+    borderTopLeftRadius: BorderRadius.xl,
+    borderTopRightRadius: BorderRadius.xl,
+    borderWidth: 1,
+    maxHeight: "85%",
+  },
+  saveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.lg,
   },
   backupOption: {
     flexDirection: "row",

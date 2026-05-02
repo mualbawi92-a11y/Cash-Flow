@@ -5,6 +5,7 @@ import * as XLSX from "xlsx";
 import * as path from "path";
 import * as fs from "fs";
 import multer from "multer";
+import nodemailer from "nodemailer";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
@@ -704,6 +705,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error parsing balance sheet:", error);
       res.status(500).json({ error: "Failed to parse balance sheet", details: error.message });
+    }
+  });
+
+  // ─── نسخ احتياطي بالبريد الإلكتروني ───────────────────────────────────────
+  app.post("/api/backup/email", async (req: Request, res: Response) => {
+    const { email, password, backupData, fileName } = req.body;
+    if (!email || !password || !backupData) {
+      return res.status(400).json({ error: "بيانات غير مكتملة" });
+    }
+    try {
+      const transporter = nodemailer.createTransport({
+        service: "gmail",
+        auth: { user: email, pass: password },
+      });
+      await transporter.sendMail({
+        from: email,
+        to: email,
+        subject: `نسخة احتياطية - محاسب بروماكس - ${new Date().toLocaleDateString("ar-IQ")}`,
+        text: "مرفق ملف النسخة الاحتياطية لتطبيق محاسب بروماكس. احتفظ بهذا الملف في مكان آمن.",
+        attachments: [{ filename: fileName || "backup.json", content: backupData, contentType: "application/json" }],
+      });
+      res.json({ success: true });
+    } catch (err: any) {
+      res.status(500).json({ error: "فشل الإرسال", details: err.message });
     }
   });
 
