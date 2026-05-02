@@ -476,62 +476,42 @@ export default function SettingsScreen() {
           onPress={() => setShowFontModal(true)}
         />
 
-        {/* قسم التواصل - أيقونات ثابتة */}
+        {/* قسم التواصل - أيقونات ثابتة دائرية */}
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>تواصل معنا</ThemedText>
         <View style={styles.contactIconsRow}>
-          {contactInfo.whatsapp ? (
-            <Pressable
-              style={[styles.contactIconBtn, { backgroundColor: "#25D366" }]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                Linking.openURL(`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`).catch(() => {});
-              }}
-            >
-              <Feather name="message-circle" size={26} color="#fff" />
-              <ThemedText style={styles.contactIconLabel}>واتساب</ThemedText>
-            </Pressable>
-          ) : null}
-          {contactInfo.phone ? (
-            <Pressable
-              style={[styles.contactIconBtn, { backgroundColor: theme.primary }]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                Linking.openURL(`tel:${contactInfo.phone}`).catch(() => {});
-              }}
-            >
-              <Feather name="phone" size={26} color="#fff" />
-              <ThemedText style={styles.contactIconLabel}>اتصال</ThemedText>
-            </Pressable>
-          ) : null}
-          {contactInfo.facebook ? (
-            <Pressable
-              style={[styles.contactIconBtn, { backgroundColor: "#1877F2" }]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                Linking.openURL(contactInfo.facebook).catch(() => {});
-              }}
-            >
-              <Feather name="facebook" size={26} color="#fff" />
-              <ThemedText style={styles.contactIconLabel}>فيسبوك</ThemedText>
-            </Pressable>
-          ) : null}
-          {contactInfo.website ? (
-            <Pressable
-              style={[styles.contactIconBtn, { backgroundColor: "#607D8B" }]}
-              onPress={() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                Linking.openURL(contactInfo.website).catch(() => {});
-              }}
-            >
-              <Feather name="globe" size={26} color="#fff" />
-              <ThemedText style={styles.contactIconLabel}>الموقع</ThemedText>
-            </Pressable>
-          ) : null}
-          {!contactInfo.whatsapp && !contactInfo.phone && !contactInfo.facebook && !contactInfo.website ? (
-            <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", flex: 1, paddingVertical: Spacing.lg }}>
-              لا توجد معلومات تواصل
-            </ThemedText>
-          ) : null}
+          <Pressable
+            style={[styles.contactIconBtn, { backgroundColor: contactInfo.whatsapp ? "#25D366" : theme.border }]}
+            onPress={() => {
+              if (!contactInfo.whatsapp) return;
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              Linking.openURL(`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`).catch(() => {});
+            }}
+          >
+            <Feather name="message-circle" size={28} color="#fff" />
+            <ThemedText style={styles.contactIconLabel}>واتساب</ThemedText>
+          </Pressable>
+          <Pressable
+            style={[styles.contactIconBtn, { backgroundColor: contactInfo.phone ? theme.primary : theme.border }]}
+            onPress={() => {
+              if (!contactInfo.phone) return;
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              Linking.openURL(`tel:${contactInfo.phone}`).catch(() => {});
+            }}
+          >
+            <Feather name="phone" size={28} color="#fff" />
+            <ThemedText style={styles.contactIconLabel}>اتصال</ThemedText>
+          </Pressable>
+          <Pressable
+            style={[styles.contactIconBtn, { backgroundColor: contactInfo.facebook ? "#1877F2" : theme.border }]}
+            onPress={() => {
+              if (!contactInfo.facebook) return;
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              Linking.openURL(contactInfo.facebook).catch(() => {});
+            }}
+          >
+            <Feather name="facebook" size={28} color="#fff" />
+            <ThemedText style={styles.contactIconLabel}>فيسبوك</ThemedText>
+          </Pressable>
         </View>
 
       </ScrollView>
@@ -1055,7 +1035,7 @@ const styles = StyleSheet.create({
   contactIconBtn: {
     width: 72,
     height: 72,
-    borderRadius: 20,
+    borderRadius: 36,
     alignItems: "center",
     justifyContent: "center",
     gap: 4,

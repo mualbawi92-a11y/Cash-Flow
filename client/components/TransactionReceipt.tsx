@@ -122,7 +122,13 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
   if (!data) return null;
 
   const zigzagPath = buildZigzag(RECEIPT_WIDTH, TOOTH_SIZE);
-  const amountStr = formatCurrency(data.amount, data.currency);
+  // بدون فارزة آلاف في الإيصال
+  const amountStr = (() => {
+    const symbol = data.currency === "IQD" ? "IQD" : data.currency === "USD" ? "$" : data.currency === "EUR" ? "€" : data.currency;
+    const hasDecimals = data.amount % 1 !== 0;
+    const numStr = hasDecimals ? data.amount.toFixed(2) : String(Math.round(data.amount));
+    return `${symbol} ${numStr}`;
+  })();
   const amountFontSize = amountStr.length > 14 ? 26 : amountStr.length > 10 ? 30 : 34;
 
   return (
@@ -341,14 +347,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: "Tajawal_700Bold",
     textAlign: "center",
-    marginBottom: 0,
+    marginBottom: 10,
   },
   titleText: {
     fontSize: 22,
     fontFamily: "Tajawal_700Bold",
     textAlign: "center",
     color: "#111",
-    marginBottom: 2,
+    marginBottom: 0,
   },
   amountText: {
     fontFamily: "Tajawal_700Bold",
