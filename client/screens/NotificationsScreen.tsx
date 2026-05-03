@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from "react";
+import React, { useState, useCallback } from "react";
 import { View, StyleSheet, ScrollView, Pressable, RefreshControl } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
@@ -69,10 +69,13 @@ async function getSeenIds(key: string): Promise<Set<string>> {
   }
 }
 
-async function saveSeenIds(key: string, ids: string[]): Promise<void> {
+async function addSeenId(key: string, id: string, current: Set<string>): Promise<Set<string>> {
+  const next = new Set(current);
+  next.add(id);
   try {
-    await AsyncStorage.setItem(key, JSON.stringify(ids));
+    await AsyncStorage.setItem(key, JSON.stringify([...next]));
   } catch {}
+  return next;
 }
 
 export default function NotificationsScreen() {
@@ -84,7 +87,6 @@ export default function NotificationsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [seenAnnIds, setSeenAnnIds] = useState<Set<string>>(new Set());
   const [seenDueIds, setSeenDueIds] = useState<Set<string>>(new Set());
-  const markingRef = useRef(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -114,34 +116,34 @@ export default function NotificationsScreen() {
     setSeenDueIds(dueSeen);
   }, []);
 
-  // عند فتح الشاشة: تحميل البيانات ثم تعليم الكل كمقروء وإزالة الجرس
   useFocusEffect(
     useCallback(() => {
       loadData();
     }, [loadData])
   );
 
-  // بعد تحميل البيانات: تعليم الكل كمقروء
-  useEffect(() => {
-    if (markingRef.current) return;
-    if (dueDates.length === 0 && announcements.length === 0) return;
-    markingRef.current = true;
-
-    const annIds = announcements.map((a) => String(a.id));
-    const dueIds = dueDates.map((d) => d.transaction.id);
-
-    Promise.all([
-      saveSeenIds(SEEN_ANN_KEY, annIds),
-      saveSeenIds(SEEN_DUE_KEY, dueIds),
-      AsyncStorage.setItem(BADGE_KEY, "0"),
-    ]).then(() => {
-      setSeenAnnIds(new Set(annIds));
-      setSeenDueIds(new Set(dueIds));
+  const markDueRead = useCallback(async (id: string) => {
+    setSeenDueIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      AsyncStorage.setItem(SEEN_DUE_KEY, JSON.stringify([...next]));
+      // حدّث الجرس إذا لا يوجد إشعارات غير مقروءة
+      AsyncStorage.setItem(BADGE_KEY, "0");
+      return next;
     });
-  }, [dueDates, announcements]);
+  }, []);
+
+  const markAnnRead = useCallback(async (id: string) => {
+    setSeenAnnIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      AsyncStorage.setItem(SEEN_ANN_KEY, JSON.stringify([...next]));
+      AsyncStorage.setItem(BADGE_KEY, "0");
+      return next;
+    });
+  }, []);
 
   const onRefresh = async () => {
-    markingRef.current = false;
     setRefreshing(true);
     await loadData();
     setRefreshing(false);
@@ -185,11 +187,18 @@ export default function NotificationsScreen() {
                   key={item.transaction.id}
                   onPress={() => {
                     Haptics.selectionAsync();
+                    markDueRead(item.transaction.id);
                     (navigation as any).navigate("TransactionDetails", { transaction: item.transaction });
                   }}
-                  style={[
+                  style={({ pressed }) => [
                     styles.notifCard,
-                    { backgroundColor: isUnread ? iconColor + "12" : theme.backgroundDefault },
+                    {
+                      backgroundColor: pressed
+                        ? iconColor + "22"
+                        : isUnread
+                        ? iconColor + "14"
+                        : theme.backgroundDefault,
+                    },
                   ]}
                 >
                   {isUnread ? <View style={[styles.unreadDot, { backgroundColor: iconColor }]} /> : null}
@@ -198,14 +207,14 @@ export default function NotificationsScreen() {
                   </View>
                   <View style={styles.notifContent}>
                     <View style={styles.notifRow}>
-                      <ThemedText type="small" style={{ color: iconColor, fontWeight: isUnread ? "800" : "700" }}>
+                      <ThemedText type="small" style={{ color: iconColor, fontWeight: isUnread ? "800" : "600" }}>
                         {statusLabel}
                       </ThemedText>
                       <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>
                         {formatDate(item.transaction.dueDate!)}
                       </ThemedText>
                     </View>
-                    <ThemedText type="body" style={{ fontWeight: isUnread ? "800" : "700", marginTop: 1 }}>
+                    <ThemedText type="body" style={{ fontWeight: isUnread ? "800" : "600", marginTop: 1 }}>
                       {getTransactionTypeLabel(item.transaction.type)}
                       {item.transaction.accountName ? `  —  ${item.transaction.accountName}` : ""}
                     </ThemedText>
@@ -236,11 +245,21 @@ export default function NotificationsScreen() {
             announcements.map((ann) => {
               const isUnread = !seenAnnIds.has(String(ann.id));
               return (
-                <View
+                <Pressable
                   key={ann.id}
-                  style={[
+                  onPress={() => {
+                    Haptics.selectionAsync();
+                    markAnnRead(String(ann.id));
+                  }}
+                  style={({ pressed }) => [
                     styles.notifCard,
-                    { backgroundColor: isUnread ? theme.primary + "12" : theme.backgroundDefault },
+                    {
+                      backgroundColor: pressed
+                        ? theme.primary + "22"
+                        : isUnread
+                        ? theme.primary + "14"
+                        : theme.backgroundDefault,
+                    },
                   ]}
                 >
                   {isUnread ? <View style={[styles.unreadDot, { backgroundColor: theme.primary }]} /> : null}
@@ -249,18 +268,30 @@ export default function NotificationsScreen() {
                   </View>
                   <View style={styles.notifContent}>
                     <View style={styles.notifRow}>
-                      <ThemedText type="small" style={{ color: theme.primary, fontWeight: isUnread ? "800" : "700" }}>
+                      <ThemedText type="small" style={{ color: theme.primary, fontWeight: isUnread ? "800" : "600" }}>
                         {ann.title}
                       </ThemedText>
                       <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>
                         {formatDate(ann.created_at)}
                       </ThemedText>
                     </View>
-                    <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2, lineHeight: 18, fontWeight: isUnread ? "600" : "400" }}>
+                    <ThemedText
+                      type="small"
+                      style={{ color: theme.textSecondary, marginTop: 2, lineHeight: 18, fontWeight: isUnread ? "600" : "400" }}
+                    >
                       {ann.body}
                     </ThemedText>
                   </View>
-                </View>
+                  {isUnread ? (
+                    <View style={[styles.readBtn, { borderColor: theme.primary + "60" }]}>
+                      <ThemedText type="small" style={{ color: theme.primary, fontSize: 10 }}>
+                        اضغط للقراءة
+                      </ThemedText>
+                    </View>
+                  ) : (
+                    <Feather name="check-circle" size={16} color={theme.success} />
+                  )}
+                </Pressable>
               );
             })
           )}
@@ -314,6 +345,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+  },
+  readBtn: {
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
   },
   emptyNotif: {
     marginHorizontal: Spacing.lg,
