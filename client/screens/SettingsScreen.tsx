@@ -12,7 +12,6 @@ import * as Sharing from "expo-sharing";
 import * as DocumentPicker from "expo-document-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
-import * as SecureStore from "expo-secure-store";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
@@ -56,12 +55,8 @@ export default function SettingsScreen() {
   const [showFontModal, setShowFontModal] = useState(false);
   const [contactInfo, setContactInfo] = useState({ whatsapp: "", phone: "", facebook: "", website: "" });
   const [lastBackupTime, setLastBackupTime] = useState<string | null>(null);
-  const [backupDest, setBackupDest] = useState<"device" | "email">("device");
-  const [driveEmail, setDriveEmail] = useState("");
-  const [drivePassword, setDrivePassword] = useState("");
-  const [driveConnected, setDriveConnected] = useState(false);
+  const [backupDest, setBackupDest] = useState<"device" | "drive">("device");
   const [showBackupDestModal, setShowBackupDestModal] = useState(false);
-  const [showDriveCredsModal, setShowDriveCredsModal] = useState(false);
   const [backupSending, setBackupSending] = useState(false);
   const [currencySearch, setCurrencySearch] = useState("");
   const { status: subStatus, showModal: showSubModal, closeModal: closeSubModal, openModal: openSubModal, refresh: refreshSub } = useSubscription();
@@ -101,42 +96,47 @@ export default function SettingsScreen() {
     } catch {}
   }, []);
 
-  // نسخ تلقائي إلى البريد الإلكتروني (جيميل)
-  const autoBackupToEmail = useCallback(async (email: string, password: string) => {
+  // رفع النسخة الاحتياطية مباشرة إلى جوجل درايف عبر قائمة المشاركة
+  const backupToDrive = useCallback(async () => {
     try {
+      if (Platform.OS === "web") {
+        Linking.openURL("https://drive.google.com");
+        return;
+      }
+      setBackupSending(true);
       const keys = await AsyncStorage.getAllKeys();
       const data = await AsyncStorage.multiGet(keys);
-      const backupData = JSON.stringify(Object.fromEntries(data));
+      const backupString = JSON.stringify(Object.fromEntries(data), null, 2);
       const fileName = `mohaseb_backup_${new Date().toISOString().split("T")[0]}.json`;
-      const res = await fetch(new URL("/api/backup/email", getApiUrl()).toString(), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, backupData, fileName }),
-      });
-      if (res.ok) {
-        const now = new Date();
-        await AsyncStorage.setItem("last_auto_backup", now.toISOString());
-        setLastBackupTime(now.toLocaleString("ar-IQ"));
+      const backupFile = new File(Paths.cache, fileName);
+      await backupFile.write(backupString);
+      const now = new Date();
+      await AsyncStorage.setItem("last_auto_backup", now.toISOString());
+      setLastBackupTime(now.toLocaleString("ar-IQ"));
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(backupFile.uri, {
+          mimeType: "application/json",
+          dialogTitle: "حفظ في جوجل درايف",
+          UTI: "public.json",
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-    } catch {}
+    } catch {
+      Alert.alert("خطأ", "فشل إنشاء النسخة الاحتياطية");
+    } finally {
+      setBackupSending(false);
+    }
   }, []);
 
-  // تحميل إعدادات النسخ الاحتياطي ثم تشغيل النسخ التلقائي
+  // تحميل إعدادات النسخ الاحتياطي ثم تشغيل النسخ التلقائي إلى الجهاز
   const loadAndAutoBackup = useCallback(async () => {
     try {
       const dest = (await AsyncStorage.getItem("backup_destination")) || "device";
-      setBackupDest(dest as "device" | "email");
-      const storedEmail = Platform.OS !== "web" ? await SecureStore.getItemAsync("drive_email").catch(() => null) : null;
-      const storedPassword = Platform.OS !== "web" ? await SecureStore.getItemAsync("drive_password").catch(() => null) : null;
-      if (storedEmail) { setDriveEmail(storedEmail); setDriveConnected(true); }
-
-      if (dest === "device") {
-        await autoBackupToDevice();
-      } else if (dest === "email" && storedEmail && storedPassword) {
-        await autoBackupToEmail(storedEmail, storedPassword);
-      }
+      setBackupDest(dest as "device" | "drive");
+      // النسخ التلقائي الصامت دائماً إلى الجهاز
+      await autoBackupToDevice();
     } catch {}
-  }, [autoBackupToDevice, autoBackupToEmail]);
+  }, [autoBackupToDevice]);
 
   const loadLastBackup = useCallback(async () => {
     try {
@@ -144,59 +144,6 @@ export default function SettingsScreen() {
       if (val) setLastBackupTime(new Date(val).toLocaleString("ar-IQ"));
     } catch {}
   }, []);
-
-  // حفظ بيانات جوجل الإلكترونية بشكل آمن
-  const saveDriveCreds = async () => {
-    if (!driveEmail.trim() || !drivePassword.trim()) {
-      Alert.alert("تنبيه", "يرجى إدخال البريد الإلكتروني وكلمة المرور");
-      return;
-    }
-    try {
-      setBackupSending(true);
-      // اختبار الاتصال بالإرسال
-      const testData = JSON.stringify({ test: true });
-      const res = await fetch(new URL("/api/backup/email", getApiUrl()).toString(), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: driveEmail.trim(), password: drivePassword.trim(), backupData: testData, fileName: "test.json" }),
-      });
-      if (res.ok) {
-        if (Platform.OS !== "web") {
-          await SecureStore.setItemAsync("drive_email", driveEmail.trim());
-          await SecureStore.setItemAsync("drive_password", drivePassword.trim());
-        }
-        await AsyncStorage.setItem("backup_destination", "email");
-        setBackupDest("email");
-        setDriveConnected(true);
-        setShowDriveCredsModal(false);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Alert.alert("نجاح", "تم الاتصال بجوجل بنجاح! سيتم إرسال النسخ الاحتياطية تلقائياً إلى بريدك.");
-      } else {
-        const err = await res.json().catch(() => ({}));
-        Alert.alert("خطأ في الاتصال", err.details || "تأكد من البريد الإلكتروني وكلمة مرور التطبيق");
-      }
-    } catch {
-      Alert.alert("خطأ", "فشل الاتصال. تأكد من الاتصال بالإنترنت.");
-    } finally {
-      setBackupSending(false);
-    }
-  };
-
-  // قطع الاتصال بجوجل
-  const disconnectDrive = async () => {
-    try {
-      if (Platform.OS !== "web") {
-        await SecureStore.deleteItemAsync("drive_email").catch(() => {});
-        await SecureStore.deleteItemAsync("drive_password").catch(() => {});
-      }
-      await AsyncStorage.setItem("backup_destination", "device");
-      setBackupDest("device");
-      setDriveConnected(false);
-      setDriveEmail("");
-      setDrivePassword("");
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    } catch {}
-  };
 
   useFocusEffect(
     useCallback(() => {
@@ -565,9 +512,7 @@ export default function SettingsScreen() {
           icon="save"
           label="النسخ الاحتياطي"
           value={
-            backupDest === "email" && driveConnected
-              ? (lastBackupTime ? `جوجل — آخر نسخة: ${lastBackupTime}` : `جوجل: ${driveEmail}`)
-              : (lastBackupTime ? `جهاز — آخر نسخة: ${lastBackupTime}` : "اختر موقع الحفظ التلقائي")
+            lastBackupTime ? `آخر نسخة: ${lastBackupTime}` : "اضغط لعمل نسخة احتياطية"
           }
           onPress={() => setShowBackupModal(true)}
         />
@@ -1013,51 +958,37 @@ export default function SettingsScreen() {
                 ) : null}
               </Pressable>
 
-              {/* بطاقة جوجل */}
+              {/* بطاقة جوجل درايف */}
               <Pressable
                 onPress={() => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  if (driveConnected) {
-                    AsyncStorage.setItem("backup_destination", "email");
-                    setBackupDest("email");
-                  } else {
-                    setShowDriveCredsModal(true);
-                  }
+                  setShowBackupModal(false);
+                  backupToDrive();
                 }}
+                disabled={backupSending}
                 style={[
                   styles.destCard,
                   {
-                    backgroundColor: backupDest === "email" ? "#EA433515" : theme.backgroundDefault,
-                    borderColor: backupDest === "email" ? "#EA4335" : theme.cardBorder,
-                    borderWidth: backupDest === "email" ? 2 : 1,
+                    backgroundColor: "#4285F410",
+                    borderColor: "#4285F4",
+                    borderWidth: 1,
+                    opacity: backupSending ? 0.6 : 1,
                   },
                 ]}
               >
-                <View style={[styles.destIconCircle, { backgroundColor: backupDest === "email" ? "#EA4335" : theme.backgroundSecondary }]}>
-                  <Feather name="mail" size={22} color={backupDest === "email" ? "#fff" : theme.textSecondary} />
-                </View>
-                <ThemedText type="small" style={{ fontWeight: "700", marginTop: Spacing.xs, color: backupDest === "email" ? "#EA4335" : theme.text }}>
-                  نسخ إلى جوجل
+                {backupSending ? (
+                  <ActivityIndicator size="small" color="#4285F4" style={{ marginBottom: 4 }} />
+                ) : (
+                  <View style={[styles.destIconCircle, { backgroundColor: "#4285F420" }]}>
+                    <Feather name="upload-cloud" size={22} color="#4285F4" />
+                  </View>
+                )}
+                <ThemedText type="small" style={{ fontWeight: "700", marginTop: Spacing.xs, color: "#4285F4" }}>
+                  جوجل درايف
                 </ThemedText>
                 <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", fontSize: 10, marginTop: 2 }}>
-                  {driveConnected ? driveEmail : "يرسل إلى بريد جوجل تلقائياً"}
+                  {backupSending ? "جارٍ التحضير..." : "رفع ملف النسخة إلى درايف"}
                 </ThemedText>
-                {backupDest === "email" && driveConnected ? (
-                  <View style={[styles.destBadge, { backgroundColor: "#EA4335" }]}>
-                    <Feather name="check" size={10} color="#fff" />
-                    <ThemedText style={{ fontSize: 10, color: "#fff" }}>فعّال</ThemedText>
-                  </View>
-                ) : null}
-                {driveConnected ? (
-                  <Pressable
-                    onPress={(e) => { e.stopPropagation?.(); disconnectDrive(); }}
-                    style={{ marginTop: Spacing.xs }}
-                  >
-                    <ThemedText style={{ fontSize: 10, color: theme.error }}>قطع الاتصال</ThemedText>
-                  </Pressable>
-                ) : (
-                  <ThemedText style={{ fontSize: 10, color: "#4285F4", marginTop: Spacing.xs }}>إعداد الاتصال</ThemedText>
-                )}
               </Pressable>
             </View>
 
@@ -1129,111 +1060,6 @@ export default function SettingsScreen() {
         </View>
       </Modal>
 
-      {/* ── موديل ربط جوجل — 3 خطوات ── */}
-      <Modal visible={showDriveCredsModal} animationType="slide" transparent>
-        <View style={styles.driveModalOverlay}>
-          <View style={[styles.driveModalContainer, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}>
-
-            {/* رأس */}
-            <View style={[styles.modalHeader, { paddingTop: Spacing.lg, paddingHorizontal: Spacing.lg, borderBottomWidth: 1, borderBottomColor: theme.cardBorder, paddingBottom: Spacing.md }]}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
-                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "#4285F420", alignItems: "center", justifyContent: "center" }}>
-                  <Feather name="mail" size={18} color="#4285F4" />
-                </View>
-                <ThemedText type="h3">ربط حساب جوجل</ThemedText>
-              </View>
-              <Pressable onPress={() => { setShowDriveCredsModal(false); setDrivePassword(""); }} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
-                <Feather name="x" size={22} color={theme.text} />
-              </Pressable>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: Spacing.lg, paddingBottom: Spacing.xl + 20 }}>
-
-              {/* ── الخطوة 1 ── */}
-              <View style={[styles.driveStep, { borderColor: theme.cardBorder, backgroundColor: theme.backgroundSecondary }]}>
-                <View style={[styles.driveStepNum, { backgroundColor: "#4285F4" }]}>
-                  <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>1</ThemedText>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <ThemedText type="body" style={{ fontWeight: "700", marginBottom: 4 }}>افتح إعدادات جوجل</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 18 }}>
-                    اضغط الزر أدناه لفتح صفحة «كلمات مرور التطبيقات» في حسابك على جوجل
-                  </ThemedText>
-                  <Pressable
-                    onPress={() => Linking.openURL("https://myaccount.google.com/apppasswords")}
-                    style={[styles.driveOpenBtn, { backgroundColor: "#4285F4" }]}
-                  >
-                    <Feather name="external-link" size={15} color="#fff" />
-                    <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>فتح إعدادات جوجل</ThemedText>
-                  </Pressable>
-                </View>
-              </View>
-
-              {/* ── الخطوة 2 ── */}
-              <View style={[styles.driveStep, { borderColor: theme.cardBorder, backgroundColor: theme.backgroundSecondary }]}>
-                <View style={[styles.driveStepNum, { backgroundColor: "#34A853" }]}>
-                  <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>2</ThemedText>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <ThemedText type="body" style={{ fontWeight: "700", marginBottom: 4 }}>أنشئ كلمة مرور تطبيق</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 18 }}>
-                    {"في الصفحة التي فتحت:\n• اكتب اسماً مثل «محاسب» في حقل الاسم\n• اضغط «إنشاء» وستظهر كلمة مرور مكونة من 16 حرفاً\n• انسخها"}
-                  </ThemedText>
-                </View>
-              </View>
-
-              {/* ── الخطوة 3 ── */}
-              <View style={[styles.driveStep, { borderColor: theme.cardBorder, backgroundColor: theme.backgroundSecondary }]}>
-                <View style={[styles.driveStepNum, { backgroundColor: "#EA4335" }]}>
-                  <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>3</ThemedText>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <ThemedText type="body" style={{ fontWeight: "700", marginBottom: Spacing.sm }}>أدخل بياناتك هنا</ThemedText>
-
-                  <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4 }}>البريد الإلكتروني (جيميل)</ThemedText>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text, marginBottom: Spacing.sm }]}
-                    placeholder="example@gmail.com"
-                    placeholderTextColor={theme.textSecondary}
-                    value={driveEmail}
-                    onChangeText={setDriveEmail}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    textAlign="left"
-                  />
-
-                  <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4 }}>كلمة مرور التطبيق (16 حرف)</ThemedText>
-                  <TextInput
-                    style={[styles.textInput, { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text, marginBottom: Spacing.md }]}
-                    placeholder="xxxx xxxx xxxx xxxx"
-                    placeholderTextColor={theme.textSecondary}
-                    value={drivePassword}
-                    onChangeText={setDrivePassword}
-                    secureTextEntry
-                    textAlign="left"
-                  />
-
-                  <Pressable
-                    onPress={saveDriveCreds}
-                    disabled={backupSending}
-                    style={[styles.saveBtn, { backgroundColor: backupSending ? theme.textSecondary : "#34A853", opacity: backupSending ? 0.7 : 1 }]}
-                  >
-                    {backupSending ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Feather name="check-circle" size={18} color="#fff" />
-                    )}
-                    <ThemedText style={{ color: "#fff", fontWeight: "700", fontSize: 15 }}>
-                      {backupSending ? "جارٍ الاتصال..." : "ربط الحساب"}
-                    </ThemedText>
-                  </Pressable>
-                </View>
-              </View>
-
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
 
       {/* نافذة إعدادات الخط */}
       <Modal visible={showFontModal} animationType="slide" transparent>
