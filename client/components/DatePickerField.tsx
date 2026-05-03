@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Pressable, Modal, Platform, StyleSheet, TextInput } from "react-native";
+import { View, Pressable, Modal, Platform, StyleSheet, TextInput, ViewStyle, StyleProp } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
@@ -15,9 +15,10 @@ interface DatePickerFieldProps {
   onChange: (date: Date) => void;
   label: string;
   showTime?: boolean;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
-export function DatePickerField({ value, onChange, label, showTime = false }: DatePickerFieldProps) {
+export function DatePickerField({ value, onChange, label, showTime = false, containerStyle }: DatePickerFieldProps) {
   const { theme } = useTheme();
   const [pickerStep, setPickerStep] = useState<"none" | "date" | "time">("none");
   const [tempDate, setTempDate] = useState<Date>(value);
@@ -36,7 +37,7 @@ export function DatePickerField({ value, onChange, label, showTime = false }: Da
   // ── Web ──────────────────────────────────────────────────────
   if (Platform.OS === "web") {
     return (
-      <View style={{ flexDirection: "row", gap: Spacing.sm }}>
+      <View style={[{ flexDirection: "row", gap: Spacing.sm }, containerStyle]}>
         <View style={[styles.nativeButton, { backgroundColor: theme.primary, borderColor: theme.border, flex: 1 }]}>
           <Feather name="calendar" size={14} color="#FFFFFF" />
           <TextInput
@@ -116,7 +117,7 @@ export function DatePickerField({ value, onChange, label, showTime = false }: Da
 
   return (
     <>
-      <View style={{ flexDirection: "row", gap: Spacing.sm }}>
+      <View style={[{ flexDirection: "row", gap: Spacing.sm }, containerStyle]}>
         <Pressable
           onPress={() => { setTempDate(value); setPickerStep("date"); }}
           style={[styles.nativeButton, { backgroundColor: theme.primary, borderColor: theme.border, flex: 1 }]}

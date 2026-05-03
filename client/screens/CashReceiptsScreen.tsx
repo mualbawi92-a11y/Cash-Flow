@@ -105,8 +105,8 @@ export default function CashReceiptsScreen() {
       </View>
 
       <View style={styles.dateFilterRow}>
-        <DatePickerField value={dateFrom} onChange={setDateFrom} label="من تاريخ" />
-        <DatePickerField value={dateTo} onChange={setDateTo} label="إلى تاريخ" />
+        <DatePickerField value={dateFrom} onChange={setDateFrom} label="من تاريخ" containerStyle={{ flex: 1 }} />
+        <DatePickerField value={dateTo} onChange={setDateTo} label="إلى تاريخ" containerStyle={{ flex: 1 }} />
       </View>
 
       {availableCurrencies.length > 0 ? (

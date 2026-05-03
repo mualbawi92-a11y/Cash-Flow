@@ -20,6 +20,7 @@ import { CountryFlag } from "@/components/CountryFlag";
 import { getTransactions, getAccounts, getCommissions, getSettings, AppSettings } from "@/lib/storage";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -91,9 +92,14 @@ export default function DashboardScreen() {
     });
     const total = overdue.length + upcoming.length;
     setNotifCount(total);
-    if (overdue.length > 0 || upcoming.length > 0) {
-      setDueDateAlert({ count: total, overdue: overdue.length });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    if (total > 0) {
+      // لا تعرض النافذة إذا رآها المستخدم بالفعل بنفس الأرقام
+      const alertKey = `${total}_${overdue.length}`;
+      const seenKey = await AsyncStorage.getItem("duedate_alert_seen");
+      if (seenKey !== alertKey) {
+        setDueDateAlert({ count: total, overdue: overdue.length });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      }
     }
   }, []);
 
@@ -443,7 +449,13 @@ export default function DashboardScreen() {
 
       {/* نافذة تنبيه الاستحقاق */}
       <Modal visible={dueDateAlert !== null} transparent animationType="fade" onRequestClose={() => setDueDateAlert(null)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setDueDateAlert(null)}>
+        <Pressable style={styles.modalOverlay} onPress={() => {
+          if (dueDateAlert) {
+            const key = `${dueDateAlert.count}_${dueDateAlert.overdue}`;
+            AsyncStorage.setItem("duedate_alert_seen", key);
+          }
+          setDueDateAlert(null);
+        }}>
           <View style={[styles.alertModal, { backgroundColor: theme.backgroundDefault }]}>
             <View style={[styles.alertIconWrap, { backgroundColor: theme.warning + "20" }]}>
               <Feather name="bell" size={32} color={theme.warning} />
@@ -469,13 +481,26 @@ export default function DashboardScreen() {
             <Pressable
               style={[styles.alertBtn, { backgroundColor: theme.primary }]}
               onPress={() => {
+                if (dueDateAlert) {
+                  const key = `${dueDateAlert.count}_${dueDateAlert.overdue}`;
+                  AsyncStorage.setItem("duedate_alert_seen", key);
+                }
                 setDueDateAlert(null);
                 (navigation.getParent() || navigation).navigate("Notifications" as any);
               }}
             >
               <ThemedText style={{ color: "#fff", fontWeight: "700" }}>عرض الإشعارات</ThemedText>
             </Pressable>
-            <Pressable onPress={() => setDueDateAlert(null)} style={{ marginTop: 10 }}>
+            <Pressable
+              onPress={() => {
+                if (dueDateAlert) {
+                  const key = `${dueDateAlert.count}_${dueDateAlert.overdue}`;
+                  AsyncStorage.setItem("duedate_alert_seen", key);
+                }
+                setDueDateAlert(null);
+              }}
+              style={{ marginTop: 10 }}
+            >
               <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>تجاهل</ThemedText>
             </Pressable>
           </View>
