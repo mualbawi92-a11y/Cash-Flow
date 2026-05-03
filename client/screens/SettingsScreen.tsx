@@ -591,7 +591,7 @@ export default function SettingsScreen() {
         />
 
         {/* قسم التواصل - أيقونات شبكات التواصل الحقيقية */}
-        <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>تواصل معنا</ThemedText>
+        <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: 64 }]}>تواصل معنا</ThemedText>
         <View style={styles.contactIconsRow}>
           <View style={styles.contactIconWrapper}>
             <Pressable
