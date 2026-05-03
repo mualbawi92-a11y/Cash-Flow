@@ -229,7 +229,7 @@ export default function NotificationsScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingHorizontal: Spacing.md,
-          paddingTop: Spacing.sm,
+          paddingTop: 0,
           paddingBottom: insets.bottom + 80,
           gap: Spacing.sm,
         }}
