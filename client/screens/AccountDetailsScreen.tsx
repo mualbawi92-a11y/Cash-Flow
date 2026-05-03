@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { View, StyleSheet, FlatList, RefreshControl, Pressable, Modal, Platform, ScrollView, useWindowDimensions } from "react-native";
+import { View, StyleSheet, FlatList, RefreshControl, Pressable, Modal, Platform, ScrollView, useWindowDimensions, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -124,6 +124,7 @@ export default function AccountDetailsScreen() {
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [reconciledIds, setReconciledIds] = useState<Set<string>>(new Set());
   const [reconcileConfirm, setReconcileConfirm] = useState<{ id: string; isReconciled: boolean } | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const reconciliationKey = `reconciled_${initialAccount.id}`;
 
@@ -672,7 +673,26 @@ export default function AccountDetailsScreen() {
       return { ...s, balance: runningBal };
     });
 
-    const result = recalculated.reverse();
+    let result = recalculated.reverse();
+
+    // فلترة نصية (بحث في التفاصيل والتاريخ والمبالغ)
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      result = result.filter((s) => {
+        const desc = (s.description || "").toLowerCase();
+        const cleanDesc = getEntryCleanDesc(s).toLowerCase();
+        const date = (s.date || "").toLowerCase();
+        const debit = s.debit > 0 ? s.debit.toLocaleString("en-US") : "";
+        const credit = s.credit > 0 ? s.credit.toLocaleString("en-US") : "";
+        return (
+          desc.includes(q) ||
+          cleanDesc.includes(q) ||
+          date.includes(q) ||
+          debit.includes(q) ||
+          credit.includes(q)
+        );
+      });
+    }
 
     // إضافة سطر "رصيد سابق" في نهاية القائمة (أسفل القائمة لأن الترتيب أحدث أولاً)
     if (startDate) {
@@ -695,7 +715,7 @@ export default function AccountDetailsScreen() {
     }
 
     return result;
-  }, [allStatements, selectedCurrency, startDate, endDate, selectedTypes]);
+  }, [allStatements, selectedCurrency, startDate, endDate, selectedTypes, searchQuery]);
 
   // Calculate balances per currency from all statements (not filtered)
   const calculatedBalances = useMemo(() => {
@@ -1141,6 +1161,25 @@ export default function AccountDetailsScreen() {
         </View>
       </View>
 
+      {/* شريط البحث */}
+      <View style={[styles.searchBarRow, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+        <Feather name="search" size={16} color={searchQuery ? theme.primary : theme.textSecondary} />
+        <TextInput
+          style={[styles.searchInput, { color: theme.text }]}
+          placeholder="بحث في التفاصيل، التاريخ، المبلغ..."
+          placeholderTextColor={theme.textSecondary}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          textAlign="right"
+          returnKeyType="search"
+        />
+        {searchQuery.length > 0 ? (
+          <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
+            <Feather name="x-circle" size={16} color={theme.textSecondary} />
+          </Pressable>
+        ) : null}
+      </View>
+
       {hasActiveFilters ? (
         <View style={styles.activeFiltersRow}>
           {startDate ? (
@@ -1521,6 +1560,8 @@ const styles = StyleSheet.create({
   toolbarRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: Spacing.sm },
   toolbarActions: { flexDirection: "row", gap: Spacing.xs },
   iconButton: { width: 36, height: 36, borderRadius: BorderRadius.md, alignItems: "center", justifyContent: "center" },
+  searchBarRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1, paddingHorizontal: Spacing.sm, paddingVertical: 6, marginBottom: Spacing.sm },
+  searchInput: { flex: 1, fontSize: 13, paddingVertical: 0 },
   activeFiltersRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.xs, marginBottom: Spacing.sm },
   filterTag: { paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: BorderRadius.sm },
   statementTitleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.xs },
