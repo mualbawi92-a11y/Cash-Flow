@@ -609,7 +609,7 @@ export default function SettingsScreen() {
         </View>
 
         {/* رقم الإصدار */}
-        <ThemedText style={{ textAlign: "center", color: theme.textSecondary, fontSize: 12, marginTop: Spacing.lg, marginBottom: Spacing.sm }}>
+        <ThemedText style={{ textAlign: "center", color: theme.textSecondary, fontSize: 12, marginTop: Spacing.sm, marginBottom: Spacing.sm }}>
           الإصدار {Constants.expoConfig?.version ?? "1.3.1"}
         </ThemedText>
 
