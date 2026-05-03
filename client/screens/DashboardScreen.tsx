@@ -91,15 +91,19 @@ export default function DashboardScreen() {
       return diff >= 0 && diff <= 7;
     });
     const total = overdue.length + upcoming.length;
-    setNotifCount(total);
     if (total > 0) {
-      // لا تعرض النافذة إذا رآها المستخدم بالفعل بنفس الأرقام
       const alertKey = `${total}_${overdue.length}`;
-      const seenKey = await AsyncStorage.getItem("duedate_alert_seen");
-      if (seenKey !== alertKey) {
+      // العدد على الجرس: صفر إذا شاهد المستخدم نفس العدد سابقاً
+      const seenBadge = await AsyncStorage.getItem("notif_badge_seen");
+      setNotifCount(seenBadge === String(total) ? 0 : total);
+      // النافذة المنبثقة: لا تعرضها إذا رآها المستخدم بنفس الأرقام
+      const seenAlert = await AsyncStorage.getItem("duedate_alert_seen");
+      if (seenAlert !== alertKey) {
         setDueDateAlert({ count: total, overdue: overdue.length });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
+    } else {
+      setNotifCount(0);
     }
   }, []);
 
@@ -328,6 +332,8 @@ export default function DashboardScreen() {
         <Pressable
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            AsyncStorage.setItem("notif_badge_seen", String(notifCount));
+            setNotifCount(0);
             setDueDateAlert(null);
             (navigation.getParent() || navigation).navigate("Notifications" as any);
           }}
@@ -484,7 +490,9 @@ export default function DashboardScreen() {
                 if (dueDateAlert) {
                   const key = `${dueDateAlert.count}_${dueDateAlert.overdue}`;
                   AsyncStorage.setItem("duedate_alert_seen", key);
+                  AsyncStorage.setItem("notif_badge_seen", String(dueDateAlert.count));
                 }
+                setNotifCount(0);
                 setDueDateAlert(null);
                 (navigation.getParent() || navigation).navigate("Notifications" as any);
               }}
