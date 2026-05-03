@@ -24,7 +24,7 @@ import Svg, { Path } from "react-native-svg";
 import { Feather } from "@expo/vector-icons";
 import { ThemedText } from "./ThemedText";
 import { useTheme } from "@/hooks/useTheme";
-import { formatCurrency, Transaction } from "@/types/transaction";
+import { formatCurrency, Transaction, CURRENCIES } from "@/types/transaction";
 
 export interface ReceiptRow {
   label: string;
@@ -122,26 +122,13 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
   if (!data) return null;
 
   const zigzagPath = buildZigzag(RECEIPT_WIDTH, TOOTH_SIZE);
-  const ARABIC_CURRENCY: Record<string, string> = {
-    IQD: "دينار عراقي",
-    USD: "دولار أمريكي",
-    EUR: "يورو",
-    GBP: "جنيه إسترليني",
-    SAR: "ريال سعودي",
-    AED: "درهم إماراتي",
-    KWD: "دينار كويتي",
-    JOD: "دينار أردني",
-    TRY: "ليرة تركية",
-    EGP: "جنيه مصري",
-  };
-  const currencyLabel = ARABIC_CURRENCY[data.currency] || data.currency;
+  const currencyLabel = CURRENCIES.find((c) => c.code === data.currency)?.name || data.currency;
   const amountStr = (() => {
     const hasDecimals = data.amount % 1 !== 0;
     const num = hasDecimals ? data.amount.toFixed(2) : String(Math.round(data.amount));
-    // إضافة فواصل الآلاف يدوياً
     const parts = num.split(".");
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    return `${parts.join(".")} ${currencyLabel}`;
+    return parts.join(".");
   })();
   const amountFontSize = amountStr.length > 14 ? 26 : amountStr.length > 10 ? 30 : 34;
 
@@ -204,14 +191,17 @@ export default function TransactionReceipt({ visible, onClose, onDetails, data }
                   </Text>
                 ) : null}
 
-                {/* المبلغ — حجم خط ديناميكي مع منع القطع */}
-                <Text
-                  style={[styles.amountText, { fontSize: amountFontSize }]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                >
-                  {amountStr}
-                </Text>
+                {/* المبلغ — اسم العملة فوق، الرقم تحته */}
+                <View style={styles.amountBlock}>
+                  <Text style={styles.currencyNameLabel}>{currencyLabel}</Text>
+                  <Text
+                    style={[styles.amountText, { fontSize: amountFontSize }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {amountStr}
+                  </Text>
+                </View>
 
                 {/* فاصل منقط */}
                 <View style={styles.dotLine} />
@@ -370,11 +360,21 @@ const styles = StyleSheet.create({
     color: "#111",
     marginBottom: 8,
   },
+  amountBlock: {
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  currencyNameLabel: {
+    fontFamily: "Tajawal_400Regular",
+    fontSize: 13,
+    color: "#555",
+    marginBottom: 2,
+    textAlign: "center",
+  },
   amountText: {
     fontFamily: "Tajawal_700Bold",
     color: "#111",
     textAlign: "center",
-    marginBottom: 14,
   },
   dotLine: {
     borderBottomWidth: 1.5,

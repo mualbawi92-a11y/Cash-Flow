@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Feather } from "@expo/vector-icons";
+import { Feather, FontAwesome } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { Paths, File } from "expo-file-system";
@@ -63,6 +63,7 @@ export default function SettingsScreen() {
   const [showBackupDestModal, setShowBackupDestModal] = useState(false);
   const [showDriveCredsModal, setShowDriveCredsModal] = useState(false);
   const [backupSending, setBackupSending] = useState(false);
+  const [currencySearch, setCurrencySearch] = useState("");
   const { status: subStatus, showModal: showSubModal, closeModal: closeSubModal, openModal: openSubModal, refresh: refreshSub } = useSubscription();
   const { fontFamily, fontSizeLevel, fontWeightLevel, setFontFamily, setFontSizeLevel, setFontWeightLevel } = useFontSettings();
 
@@ -589,42 +590,62 @@ export default function SettingsScreen() {
           onPress={() => setShowFontModal(true)}
         />
 
-        {/* قسم التواصل - أيقونات ثابتة دائرية */}
+        {/* قسم التواصل - أيقونات شبكات التواصل الحقيقية */}
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>تواصل معنا</ThemedText>
         <View style={styles.contactIconsRow}>
-          <Pressable
-            style={[styles.contactIconBtn, { backgroundColor: contactInfo.whatsapp ? "#25D366" : theme.border }]}
-            onPress={() => {
-              if (!contactInfo.whatsapp) return;
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              Linking.openURL(`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`).catch(() => {});
-            }}
-          >
-            <Feather name="message-circle" size={22} color="#fff" />
+          <View style={styles.contactIconWrapper}>
+            <Pressable
+              style={[styles.contactIconBtn, { backgroundColor: contactInfo.whatsapp ? "#25D366" : theme.border }]}
+              onPress={() => {
+                if (!contactInfo.whatsapp) return;
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                Linking.openURL(`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`).catch(() => {});
+              }}
+            >
+              <FontAwesome name="whatsapp" size={22} color="#fff" />
+            </Pressable>
             <ThemedText style={styles.contactIconLabel}>واتساب</ThemedText>
-          </Pressable>
-          <Pressable
-            style={[styles.contactIconBtn, { backgroundColor: contactInfo.phone ? theme.primary : theme.border }]}
-            onPress={() => {
-              if (!contactInfo.phone) return;
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              Linking.openURL(`tel:${contactInfo.phone}`).catch(() => {});
-            }}
-          >
-            <Feather name="phone" size={22} color="#fff" />
+          </View>
+          <View style={styles.contactIconWrapper}>
+            <Pressable
+              style={[styles.contactIconBtn, { backgroundColor: contactInfo.phone ? theme.primary : theme.border }]}
+              onPress={() => {
+                if (!contactInfo.phone) return;
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                Linking.openURL(`tel:${contactInfo.phone}`).catch(() => {});
+              }}
+            >
+              <Feather name="phone" size={18} color="#fff" />
+            </Pressable>
             <ThemedText style={styles.contactIconLabel}>اتصال</ThemedText>
-          </Pressable>
-          <Pressable
-            style={[styles.contactIconBtn, { backgroundColor: contactInfo.facebook ? "#1877F2" : theme.border }]}
-            onPress={() => {
-              if (!contactInfo.facebook) return;
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              Linking.openURL(contactInfo.facebook).catch(() => {});
-            }}
-          >
-            <Feather name="facebook" size={22} color="#fff" />
+          </View>
+          <View style={styles.contactIconWrapper}>
+            <Pressable
+              style={[styles.contactIconBtn, { backgroundColor: contactInfo.facebook ? "#1877F2" : theme.border }]}
+              onPress={() => {
+                if (!contactInfo.facebook) return;
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                Linking.openURL(contactInfo.facebook).catch(() => {});
+              }}
+            >
+              <FontAwesome name="facebook" size={22} color="#fff" />
+            </Pressable>
             <ThemedText style={styles.contactIconLabel}>فيسبوك</ThemedText>
-          </Pressable>
+          </View>
+          {contactInfo.website ? (
+            <View style={styles.contactIconWrapper}>
+              <Pressable
+                style={[styles.contactIconBtn, { backgroundColor: theme.primary }]}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  Linking.openURL(contactInfo.website).catch(() => {});
+                }}
+              >
+                <Feather name="globe" size={18} color="#fff" />
+              </Pressable>
+              <ThemedText style={styles.contactIconLabel}>موقعنا</ThemedText>
+            </View>
+          ) : null}
         </View>
 
       </ScrollView>
@@ -724,7 +745,7 @@ export default function SettingsScreen() {
         <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
           <View style={[styles.modalHeader, { paddingTop: insets.top + Spacing.lg }]}>
             <ThemedText type="h3">العملات المفعلة</ThemedText>
-            <Pressable onPress={() => setShowCurrencyModal(false)} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
+            <Pressable onPress={() => { setShowCurrencyModal(false); setCurrencySearch(""); }} style={[styles.closeButton, { backgroundColor: theme.backgroundSecondary }]}>
               <Feather name="x" size={24} color={theme.text} />
             </Pressable>
           </View>
@@ -737,8 +758,29 @@ export default function SettingsScreen() {
               </ThemedText>
             </View>
 
+            {/* بحث عن العملة */}
+            <View style={[styles.currencySearchBox, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+              <Feather name="search" size={16} color={theme.textSecondary} />
+              <TextInput
+                value={currencySearch}
+                onChangeText={setCurrencySearch}
+                placeholder="ابحث عن عملة..."
+                placeholderTextColor={theme.textSecondary}
+                style={[styles.currencySearchInput, { color: theme.text }]}
+              />
+              {currencySearch.length > 0 ? (
+                <Pressable onPress={() => setCurrencySearch("")}>
+                  <Feather name="x" size={15} color={theme.textSecondary} />
+                </Pressable>
+              ) : null}
+            </View>
+
             <View style={styles.currencyList}>
-              {CURRENCIES.map((currency) => {
+              {CURRENCIES.filter((c) =>
+                currencySearch.length === 0 ||
+                c.name.includes(currencySearch) ||
+                c.code.toLowerCase().includes(currencySearch.toLowerCase())
+              ).map((currency) => {
                 const isActive = settings.activeCurrencies.includes(currency.code);
                 const isDefault = settings.defaultCurrency === currency.code;
 
@@ -1343,29 +1385,31 @@ const styles = StyleSheet.create({
   contactIconsRow: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: Spacing.lg,
-    marginBottom: Spacing.md,
+    gap: Spacing.xl,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.lg,
     flexWrap: "wrap",
   },
+  contactIconWrapper: {
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
   contactIconBtn: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: "center",
     justifyContent: "center",
-    gap: 0,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 5,
+    elevation: 4,
   },
   contactIconLabel: {
-    color: "#fff",
-    fontSize: 10,
-    fontWeight: "700",
+    fontSize: 11,
+    fontWeight: "600",
     textAlign: "center",
-    marginTop: 2,
   },
   subscriptionCard: {
     padding: Spacing.lg,
@@ -1488,6 +1532,22 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
     marginBottom: Spacing.lg,
+  },
+  currencySearchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    marginBottom: Spacing.md,
+  },
+  currencySearchInput: {
+    flex: 1,
+    fontSize: 15,
+    textAlign: "right",
+    paddingVertical: 0,
   },
   currencyList: {
     gap: Spacing.sm,
