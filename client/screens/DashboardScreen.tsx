@@ -8,7 +8,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Defs, RadialGradient as SvgRadialGradient, Stop, Ellipse } from "react-native-svg";
-import { addNotificationReceivedListener, removeNotificationSubscription } from "@/lib/notifications";
+import { addNotificationReceivedListener, removeNotificationSubscription, showImmediateNotification } from "@/lib/notifications";
 
 import { ThemedText } from "@/components/ThemedText";
 import { HeaderTitle } from "@/components/HeaderTitle";
@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Transaction, AccountBalance, getExchangeRate, Commission, CURRENCIES, getCurrencySymbol, getCurrencyCountryCode, Account } from "@/types/transaction";
 import { CountryFlag } from "@/components/CountryFlag";
 import { getTransactions, getAccounts, getCommissions, getSettings, AppSettings } from "@/lib/storage";
+import { getApiUrl } from "@/lib/query-client";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -78,7 +79,7 @@ export default function DashboardScreen() {
     setSettings(sett);
     setLoading(false);
 
-    // حساب الإشعارات
+    // حساب إشعارات الاستحقاق
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const dueDates = txns.filter((t) => t.dueDate);
     const overdue = dueDates.filter((t) => {
@@ -90,20 +91,52 @@ export default function DashboardScreen() {
       const diff = Math.ceil((d.getTime() - today.getTime()) / 86400000);
       return diff >= 0 && diff <= 7;
     });
-    const total = overdue.length + upcoming.length;
-    if (total > 0) {
-      const alertKey = `${total}_${overdue.length}`;
-      // العدد على الجرس: صفر إذا شاهد المستخدم نفس العدد سابقاً
-      const seenBadge = await AsyncStorage.getItem("notif_badge_seen");
-      setNotifCount(seenBadge === String(total) ? 0 : total);
-      // النافذة المنبثقة: لا تعرضها إذا رآها المستخدم بنفس الأرقام
+    const dueTotal = overdue.length + upcoming.length;
+
+    // حساب الإعلانات الجديدة
+    let newAnnCount = 0;
+    try {
+      const annRes = await fetch(new URL("/api/announcements", getApiUrl()).toString());
+      const annData = await annRes.json();
+      if (Array.isArray(annData) && annData.length > 0) {
+        const raw = await AsyncStorage.getItem("notif_seen_announcement_ids");
+        const seenSet: Set<string> = raw ? new Set(JSON.parse(raw)) : new Set();
+        const unseen = annData.filter((a: any) => !seenSet.has(String(a.id)));
+        newAnnCount = unseen.length;
+        // إرسال إشعار خارجي لكل إعلان جديد لم يُرَ من قبل
+        if (unseen.length > 0) {
+          const seenKey = "notif_ann_push_sent";
+          const sentRaw = await AsyncStorage.getItem(seenKey);
+          const sentSet: Set<string> = sentRaw ? new Set(JSON.parse(sentRaw)) : new Set();
+          for (const ann of unseen) {
+            if (!sentSet.has(String(ann.id))) {
+              showImmediateNotification(ann.title, ann.body);
+              sentSet.add(String(ann.id));
+            }
+          }
+          await AsyncStorage.setItem(seenKey, JSON.stringify([...sentSet]));
+        }
+      }
+    } catch {}
+
+    const total = dueTotal + newAnnCount;
+
+    // النافذة المنبثقة للاستحقاقات
+    if (dueTotal > 0) {
+      const alertKey = `${dueTotal}_${overdue.length}`;
       const seenAlert = await AsyncStorage.getItem("duedate_alert_seen");
       if (seenAlert !== alertKey) {
-        setDueDateAlert({ count: total, overdue: overdue.length });
+        setDueDateAlert({ count: dueTotal, overdue: overdue.length });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       }
-    } else {
+    }
+
+    // الجرس: مسح إذا فتح المستخدم شاشة الإشعارات
+    const seenBadge = await AsyncStorage.getItem("notif_badge_seen");
+    if (seenBadge === "0") {
       setNotifCount(0);
+    } else {
+      setNotifCount(total);
     }
   }, []);
 

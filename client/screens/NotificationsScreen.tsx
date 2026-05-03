@@ -1,9 +1,10 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 import { View, StyleSheet, ScrollView, Pressable, RefreshControl } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { ThemedText } from "@/components/ThemedText";
 import { GradientBackground } from "@/components/GradientBackground";
@@ -12,6 +13,10 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { getTransactions } from "@/lib/storage";
 import { Transaction } from "@/types/transaction";
 import { getApiUrl } from "@/lib/query-client";
+
+const SEEN_ANN_KEY = "notif_seen_announcement_ids";
+const SEEN_DUE_KEY = "notif_seen_duedate_ids";
+const BADGE_KEY = "notif_badge_seen";
 
 interface Announcement {
   id: number;
@@ -49,14 +54,25 @@ function getTransactionTypeLabel(type: string): string {
   return labels[type] || type;
 }
 
-function formatTime(dateStr: string): string {
-  const d = new Date(dateStr);
-  return d.toLocaleTimeString("ar-IQ", { hour: "2-digit", minute: "2-digit" });
-}
-
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr);
   return d.toLocaleDateString("ar-IQ", { month: "short", day: "numeric" });
+}
+
+async function getSeenIds(key: string): Promise<Set<string>> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (!raw) return new Set();
+    return new Set(JSON.parse(raw));
+  } catch {
+    return new Set();
+  }
+}
+
+async function saveSeenIds(key: string, ids: string[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(key, JSON.stringify(ids));
+  } catch {}
 }
 
 export default function NotificationsScreen() {
@@ -66,6 +82,9 @@ export default function NotificationsScreen() {
   const [dueDates, setDueDates] = useState<DueDateItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [seenAnnIds, setSeenAnnIds] = useState<Set<string>>(new Set());
+  const [seenDueIds, setSeenDueIds] = useState<Set<string>>(new Set());
+  const markingRef = useRef(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -86,15 +105,43 @@ export default function NotificationsScreen() {
       const data = await res.json();
       if (Array.isArray(data)) setAnnouncements(data);
     } catch {}
+
+    const [annSeen, dueSeen] = await Promise.all([
+      getSeenIds(SEEN_ANN_KEY),
+      getSeenIds(SEEN_DUE_KEY),
+    ]);
+    setSeenAnnIds(annSeen);
+    setSeenDueIds(dueSeen);
   }, []);
 
+  // عند فتح الشاشة: تحميل البيانات ثم تعليم الكل كمقروء وإزالة الجرس
   useFocusEffect(
     useCallback(() => {
       loadData();
     }, [loadData])
   );
 
+  // بعد تحميل البيانات: تعليم الكل كمقروء
+  useEffect(() => {
+    if (markingRef.current) return;
+    if (dueDates.length === 0 && announcements.length === 0) return;
+    markingRef.current = true;
+
+    const annIds = announcements.map((a) => String(a.id));
+    const dueIds = dueDates.map((d) => d.transaction.id);
+
+    Promise.all([
+      saveSeenIds(SEEN_ANN_KEY, annIds),
+      saveSeenIds(SEEN_DUE_KEY, dueIds),
+      AsyncStorage.setItem(BADGE_KEY, "0"),
+    ]).then(() => {
+      setSeenAnnIds(new Set(annIds));
+      setSeenDueIds(new Set(dueIds));
+    });
+  }, [dueDates, announcements]);
+
   const onRefresh = async () => {
+    markingRef.current = false;
     setRefreshing(true);
     await loadData();
     setRefreshing(false);
@@ -111,19 +158,27 @@ export default function NotificationsScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
       >
         {/* قسم الاستحقاق */}
-        {dueDates.length > 0 ? (
-          <View style={styles.section}>
-            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-              تنبيهات الاستحقاق
-            </ThemedText>
-            {dueDates.map((item) => {
+        <View style={styles.section}>
+          <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            تنبيهات الاستحقاق
+          </ThemedText>
+          {dueDates.length === 0 ? (
+            <View style={[styles.emptyNotif, { backgroundColor: theme.backgroundDefault }]}>
+              <Feather name="bell-off" size={22} color={theme.textSecondary} />
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 6 }}>
+                لا توجد مواعيد استحقاق
+              </ThemedText>
+            </View>
+          ) : (
+            dueDates.map((item) => {
               const isOverdue = item.isOverdue;
               const isToday = item.daysUntil === 0;
               const isSoon = item.daysUntil <= 3 && !isOverdue;
-              const iconColor = isOverdue ? theme.error : isToday ? theme.warning : isSoon ? theme.warning : theme.primary;
+              const iconColor = isOverdue ? theme.error : isToday || isSoon ? theme.warning : theme.primary;
               const statusLabel = isOverdue
                 ? `متأخر ${Math.abs(item.daysUntil)} يوم`
                 : isToday ? "اليوم" : item.daysUntil === 1 ? "غداً" : `بعد ${item.daysUntil} يوم`;
+              const isUnread = !seenDueIds.has(item.transaction.id);
 
               return (
                 <Pressable
@@ -132,21 +187,25 @@ export default function NotificationsScreen() {
                     Haptics.selectionAsync();
                     (navigation as any).navigate("TransactionDetails", { transaction: item.transaction });
                   }}
-                  style={[styles.notifCard, { backgroundColor: theme.backgroundDefault }]}
+                  style={[
+                    styles.notifCard,
+                    { backgroundColor: isUnread ? iconColor + "12" : theme.backgroundDefault },
+                  ]}
                 >
+                  {isUnread ? <View style={[styles.unreadDot, { backgroundColor: iconColor }]} /> : null}
                   <View style={[styles.notifIconWrap, { backgroundColor: iconColor + "20" }]}>
                     <Feather name="bell" size={20} color={iconColor} />
                   </View>
                   <View style={styles.notifContent}>
                     <View style={styles.notifRow}>
-                      <ThemedText type="small" style={{ color: iconColor, fontWeight: "700" }}>
+                      <ThemedText type="small" style={{ color: iconColor, fontWeight: isUnread ? "800" : "700" }}>
                         {statusLabel}
                       </ThemedText>
                       <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>
                         {formatDate(item.transaction.dueDate!)}
                       </ThemedText>
                     </View>
-                    <ThemedText type="body" style={{ fontWeight: "700", marginTop: 1 }}>
+                    <ThemedText type="body" style={{ fontWeight: isUnread ? "800" : "700", marginTop: 1 }}>
                       {getTransactionTypeLabel(item.transaction.type)}
                       {item.transaction.accountName ? `  —  ${item.transaction.accountName}` : ""}
                     </ThemedText>
@@ -157,21 +216,9 @@ export default function NotificationsScreen() {
                   <Feather name="chevron-left" size={16} color={theme.textSecondary} />
                 </Pressable>
               );
-            })}
-          </View>
-        ) : (
-          <View style={styles.section}>
-            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-              تنبيهات الاستحقاق
-            </ThemedText>
-            <View style={[styles.emptyNotif, { backgroundColor: theme.backgroundDefault }]}>
-              <Feather name="bell-off" size={22} color={theme.textSecondary} />
-              <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 6 }}>
-                لا توجد مواعيد استحقاق
-              </ThemedText>
-            </View>
-          </View>
-        )}
+            })
+          )}
+        </View>
 
         {/* قسم الإعلانات */}
         <View style={styles.section}>
@@ -186,26 +233,36 @@ export default function NotificationsScreen() {
               </ThemedText>
             </View>
           ) : (
-            announcements.map((ann) => (
-              <View key={ann.id} style={[styles.notifCard, { backgroundColor: theme.backgroundDefault }]}>
-                <View style={[styles.notifIconWrap, { backgroundColor: theme.primary + "20" }]}>
-                  <Feather name="megaphone" size={20} color={theme.primary} />
-                </View>
-                <View style={styles.notifContent}>
-                  <View style={styles.notifRow}>
-                    <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>
-                      {ann.title}
-                    </ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>
-                      {formatDate(ann.created_at)}
+            announcements.map((ann) => {
+              const isUnread = !seenAnnIds.has(String(ann.id));
+              return (
+                <View
+                  key={ann.id}
+                  style={[
+                    styles.notifCard,
+                    { backgroundColor: isUnread ? theme.primary + "12" : theme.backgroundDefault },
+                  ]}
+                >
+                  {isUnread ? <View style={[styles.unreadDot, { backgroundColor: theme.primary }]} /> : null}
+                  <View style={[styles.notifIconWrap, { backgroundColor: theme.primary + "20" }]}>
+                    <Feather name="volume-2" size={20} color={theme.primary} />
+                  </View>
+                  <View style={styles.notifContent}>
+                    <View style={styles.notifRow}>
+                      <ThemedText type="small" style={{ color: theme.primary, fontWeight: isUnread ? "800" : "700" }}>
+                        {ann.title}
+                      </ThemedText>
+                      <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>
+                        {formatDate(ann.created_at)}
+                      </ThemedText>
+                    </View>
+                    <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2, lineHeight: 18, fontWeight: isUnread ? "600" : "400" }}>
+                      {ann.body}
                     </ThemedText>
                   </View>
-                  <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 2, lineHeight: 18 }}>
-                    {ann.body}
-                  </ThemedText>
                 </View>
-              </View>
-            ))
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -233,6 +290,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: "rgba(0,0,0,0.06)",
     gap: Spacing.md,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    position: "absolute",
+    right: Spacing.sm,
+    top: Spacing.sm,
   },
   notifIconWrap: {
     width: 44,

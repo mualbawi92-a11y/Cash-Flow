@@ -1,6 +1,5 @@
 import { Platform } from "react-native";
 
-// استيراد شرطي لأن expo-notifications لا يدعم الويب
 let Notifications: typeof import("expo-notifications") | null = null;
 if (Platform.OS !== "web") {
   try {
@@ -31,7 +30,7 @@ export async function requestNotificationPermissions(): Promise<boolean> {
   }
 }
 
-// جدولة إشعار محلي في وقت محدد
+// جدولة إشعار محلي في وقت محدد (للاستحقاقات)
 export async function scheduleDueDateNotification(
   txnId: string,
   label: string,
@@ -65,6 +64,25 @@ export async function cancelDueDateNotification(txnId: string): Promise<void> {
   if (!Notifications) return;
   try {
     await Notifications.cancelScheduledNotificationAsync(`duedate_${txnId}`);
+  } catch {}
+}
+
+// إشعار فوري (للإعلانات الجديدة)
+export async function showImmediateNotification(
+  title: string,
+  body: string
+): Promise<void> {
+  if (!Notifications) return;
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        sound: true,
+        priority: (Notifications as any).AndroidNotificationPriority?.HIGH,
+      },
+      trigger: null,
+    });
   } catch {}
 }
 
