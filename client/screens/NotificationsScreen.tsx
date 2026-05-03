@@ -130,7 +130,7 @@ function NotifCard({
       >
         <Feather
           name={iconName}
-          size={22}
+          size={18}
           color={isUnread ? accentColor : theme.textSecondary}
         />
       </View>
@@ -324,7 +324,7 @@ export default function NotificationsScreen() {
                   </View>
                   <ThemedText
                     type="body"
-                    style={{ fontWeight: isUnread ? "800" : "600", marginTop: 4, textAlign: "right" }}
+                    style={{ fontWeight: isUnread ? "800" : "600", marginTop: 2, textAlign: "right" }}
                   >
                     {getTransactionTypeLabel(item.transaction.type)}
                     {item.transaction.accountName
@@ -333,7 +333,7 @@ export default function NotificationsScreen() {
                   </ThemedText>
                   <ThemedText
                     type="small"
-                    style={{ color: theme.textSecondary, marginTop: 3, textAlign: "right" }}
+                    style={{ color: theme.textSecondary, marginTop: 1, textAlign: "right" }}
                   >
                     {item.transaction.amount.toLocaleString("ar-IQ")}{" "}
                     {item.transaction.currency}
@@ -401,7 +401,7 @@ export default function NotificationsScreen() {
                   </View>
                   <ThemedText
                     type="body"
-                    style={{ fontWeight: isUnread ? "800" : "600", marginTop: 4, textAlign: "right" }}
+                    style={{ fontWeight: isUnread ? "800" : "600", marginTop: 2, textAlign: "right" }}
                   >
                     {ann.title}
                   </ThemedText>
@@ -409,8 +409,8 @@ export default function NotificationsScreen() {
                     type="small"
                     style={{
                       color: theme.textSecondary,
-                      marginTop: 3,
-                      lineHeight: 20,
+                      marginTop: 1,
+                      lineHeight: 18,
                       textAlign: "right",
                       fontWeight: isUnread ? "500" : "400",
                     }}
@@ -468,9 +468,9 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: BorderRadius.xl,
-    paddingVertical: Spacing.md,
-    paddingRight: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    paddingVertical: Spacing.sm,
+    paddingRight: Spacing.sm,
     paddingLeft: 0,
     gap: Spacing.sm,
     overflow: "hidden",
@@ -482,9 +482,9 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   iconCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
