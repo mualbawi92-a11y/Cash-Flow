@@ -96,30 +96,44 @@ export default function SettingsScreen() {
     } catch {}
   }, []);
 
-  // رفع النسخة الاحتياطية مباشرة إلى جوجل درايف عبر قائمة المشاركة
+  // رفع النسخة الاحتياطية إلى جوجل درايف عبر قائمة المشاركة (موبايل) أو تحميل ملف (ويب)
   const backupToDrive = useCallback(async () => {
     try {
-      if (Platform.OS === "web") {
-        Linking.openURL("https://drive.google.com");
-        return;
-      }
       setBackupSending(true);
       const keys = await AsyncStorage.getAllKeys();
       const data = await AsyncStorage.multiGet(keys);
       const backupString = JSON.stringify(Object.fromEntries(data), null, 2);
       const fileName = `mohaseb_backup_${new Date().toISOString().split("T")[0]}.json`;
-      const backupFile = new File(Paths.cache, fileName);
-      await backupFile.write(backupString);
       const now = new Date();
       await AsyncStorage.setItem("last_auto_backup", now.toISOString());
       setLastBackupTime(now.toLocaleString("ar-IQ"));
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(backupFile.uri, {
-          mimeType: "application/json",
-          dialogTitle: "حفظ في جوجل درايف",
-          UTI: "public.json",
-        });
+
+      if (Platform.OS === "web") {
+        // على الويب: تحميل الملف مباشرة ثم يرفعه المستخدم يدوياً إلى درايف
+        const blob = new Blob([backupString], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else {
+        // على الموبايل: فتح قائمة المشاركة واختيار Google Drive
+        const backupFile = new File(Paths.cache, fileName);
+        await backupFile.write(backupString);
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(backupFile.uri, {
+            mimeType: "application/json",
+            dialogTitle: "حفظ في جوجل درايف",
+            UTI: "public.json",
+          });
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } else {
+          Alert.alert("تم", "تم حفظ النسخة الاحتياطية في الجهاز");
+        }
       }
     } catch {
       Alert.alert("خطأ", "فشل إنشاء النسخة الاحتياطية");
