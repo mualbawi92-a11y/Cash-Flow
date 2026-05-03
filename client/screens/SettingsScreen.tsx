@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { View, StyleSheet, ScrollView, Pressable, Switch, TextInput, Modal, Image, Alert, Platform, FlatList, ActivityIndicator } from "react-native";
+import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -606,6 +607,11 @@ export default function SettingsScreen() {
             </View>
           ) : null}
         </View>
+
+        {/* رقم الإصدار */}
+        <ThemedText style={{ textAlign: "center", color: theme.textSecondary, fontSize: 12, marginTop: Spacing.lg, marginBottom: Spacing.sm }}>
+          الإصدار {Constants.expoConfig?.version ?? "1.3.1"}
+        </ThemedText>
 
       </ScrollView>
 
