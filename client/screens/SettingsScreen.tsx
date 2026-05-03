@@ -55,6 +55,7 @@ export default function SettingsScreen() {
   const [importLoading, setImportLoading] = useState(false);
   const [showFontModal, setShowFontModal] = useState(false);
   const [contactInfo, setContactInfo] = useState({ whatsapp: "", phone: "", facebook: "", website: "" });
+  const [deviceId, setDeviceId] = useState("");
   const [lastBackupTime, setLastBackupTime] = useState<string | null>(null);
   const [backupDest, setBackupDest] = useState<"device" | "drive">("device");
   const [showBackupDestModal, setShowBackupDestModal] = useState(false);
@@ -79,6 +80,10 @@ export default function SettingsScreen() {
       const res = await fetch(new URL("/api/contact-info", getApiUrl()).toString());
       const data = await res.json();
       setContactInfo({ whatsapp: data.whatsapp || "", phone: data.phone || "", facebook: data.facebook || "", website: data.website || "" });
+    } catch {}
+    try {
+      const id = await AsyncStorage.getItem("app_device_id");
+      if (id) setDeviceId(id);
     } catch {}
   }, []);
 
@@ -559,7 +564,11 @@ export default function SettingsScreen() {
               onPress={() => {
                 if (!contactInfo.whatsapp) return;
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                Linking.openURL(`https://wa.me/${contactInfo.whatsapp.replace(/\D/g, "")}`).catch(() => {});
+                const waNum = contactInfo.whatsapp.replace(/\D/g, "");
+                const waMsg = deviceId
+                  ? `مرحباً، أريد تفعيل البرنامج\nمعرف جهازي: ${deviceId}`
+                  : "مرحباً، أريد تفعيل البرنامج";
+                Linking.openURL(`https://wa.me/${waNum}?text=${encodeURIComponent(waMsg)}`).catch(() => {});
               }}
             >
               <FontAwesome name="whatsapp" size={22} color="#fff" />
