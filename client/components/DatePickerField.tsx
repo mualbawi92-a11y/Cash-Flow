@@ -116,8 +116,9 @@ export function DatePickerField({ value, onChange, label, showTime = false, cont
   };
 
   return (
-    <>
-      <View style={[{ flexDirection: "row", gap: Spacing.sm }, containerStyle]}>
+    <View style={containerStyle}>
+      {/* صف الأزرار */}
+      <View style={{ flexDirection: "row", gap: Spacing.sm }}>
         <Pressable
           onPress={() => { setTempDate(value); setPickerStep("date"); }}
           style={[styles.nativeButton, { backgroundColor: theme.primary, borderColor: theme.border, flex: 1 }]}
@@ -141,7 +142,7 @@ export function DatePickerField({ value, onChange, label, showTime = false, cont
         ) : null}
       </View>
 
-      {/* Picker التاريخ */}
+      {/* Picker التاريخ — Modal على iOS (لا يؤثر على layout) */}
       {pickerStep === "date" && DateTimePicker ? (
         Platform.OS === "ios" ? (
           <Modal transparent animationType="fade" visible>
@@ -182,7 +183,7 @@ export function DatePickerField({ value, onChange, label, showTime = false, cont
         )
       ) : null}
 
-      {/* Picker الوقت */}
+      {/* Picker الوقت — Modal على iOS */}
       {pickerStep === "time" && DateTimePicker ? (
         Platform.OS === "ios" ? (
           <Modal transparent animationType="fade" visible>
@@ -214,7 +215,7 @@ export function DatePickerField({ value, onChange, label, showTime = false, cont
           />
         )
       ) : null}
-    </>
+    </View>
   );
 }
 
