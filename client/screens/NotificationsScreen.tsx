@@ -187,9 +187,13 @@ export default function NotificationsScreen() {
     setSeenDueIds(dueSeen);
   }, []);
 
+  // عند فتح الشاشة: تحميل البيانات ثم مسح الشارة تلقائياً
   useFocusEffect(
     useCallback(() => {
-      loadData();
+      loadData().then(async () => {
+        // مسح شارة الجرس فوراً عند فتح الشاشة
+        await AsyncStorage.setItem(BADGE_KEY, "0");
+      });
     }, [loadData])
   );
 

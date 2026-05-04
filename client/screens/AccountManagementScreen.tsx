@@ -25,6 +25,8 @@ import {
   updateAccount,
   getAccountCurrenciesWithTransactions,
   getSettings,
+  deleteAccount,
+  getTransactionsForAccount,
 } from "@/lib/storage";
 import { Account, CURRENCIES, ACCOUNT_TYPES } from "@/types/transaction";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -61,6 +63,7 @@ export default function AccountManagementScreen({ navigation }: any) {
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [lockedCurrencies, setLockedCurrencies] = useState<string[]>([]);
   const [activeCurrencies, setActiveCurrencies] = useState<string[]>(["USD", "IQD"]);
+  const [deleteConfirm, setDeleteConfirm] = useState<Account | null>(null);
 
   const loadAccounts = useCallback(async () => {
     const [acc, settings] = await Promise.all([getAccounts(), getSettings()]);
@@ -117,6 +120,24 @@ export default function AccountManagementScreen({ navigation }: any) {
   const toggleAccountLock = async (account: Account) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     await updateAccount(account.id, { isLocked: !account.isLocked });
+    loadAccounts();
+  };
+
+  const requestDeleteAccount = async (account: Account) => {
+    const txns = await getTransactionsForAccount(account.id);
+    if (txns.length > 0) {
+      Alert.alert("لا يمكن الحذف", `الحساب "${account.name}" يحتوي على ${txns.length} قيد. احذف القيود أولاً ثم أعد المحاولة.`);
+      return;
+    }
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setDeleteConfirm(account);
+  };
+
+  const confirmDeleteAccount = async () => {
+    if (!deleteConfirm) return;
+    await deleteAccount(deleteConfirm.id);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setDeleteConfirm(null);
     loadAccounts();
   };
 
@@ -197,6 +218,12 @@ export default function AccountManagementScreen({ navigation }: any) {
               >
                 <Feather name={item.isLocked ? "unlock" : "lock"} size={15} color={item.isLocked ? theme.success : theme.warning} />
               </Pressable>
+              <Pressable
+                onPress={() => requestDeleteAccount(item)}
+                style={[styles.actionBtn, { backgroundColor: theme.error + "15" }]}
+              >
+                <Feather name="trash-2" size={15} color={theme.error} />
+              </Pressable>
             </View>
           </View>
         )}
@@ -214,6 +241,35 @@ export default function AccountManagementScreen({ navigation }: any) {
           </View>
         }
       />
+
+      {/* نافذة تأكيد الحذف */}
+      <Modal visible={deleteConfirm !== null} animationType="fade" transparent>
+        <View style={styles.deleteOverlay}>
+          <View style={[styles.deleteDialog, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={[styles.deleteIconCircle, { backgroundColor: theme.error + "15" }]}>
+              <Feather name="trash-2" size={28} color={theme.error} />
+            </View>
+            <ThemedText type="h4" style={{ textAlign: "center", marginTop: Spacing.md }}>حذف الحساب</ThemedText>
+            <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.sm }}>
+              هل أنت متأكد من حذف حساب "{deleteConfirm?.name}"؟ لا يمكن التراجع عن هذا الإجراء.
+            </ThemedText>
+            <View style={styles.deleteActions}>
+              <Pressable
+                onPress={() => setDeleteConfirm(null)}
+                style={[styles.deleteBtn, { backgroundColor: theme.backgroundSecondary, flex: 1 }]}
+              >
+                <ThemedText type="body" style={{ fontWeight: "600" }}>إلغاء</ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={confirmDeleteAccount}
+                style={[styles.deleteBtn, { backgroundColor: theme.error, flex: 1 }]}
+              >
+                <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "700" }}>حذف</ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={showEditModal} animationType="slide" presentationStyle="formSheet">
         <View style={[styles.editModal, { backgroundColor: theme.backgroundRoot }]}>
@@ -349,4 +405,9 @@ const styles = StyleSheet.create({
   currencyChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: BorderRadius.md, borderWidth: 1 },
   typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
   typeBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1 },
+  deleteOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: Spacing.xl },
+  deleteDialog: { width: "100%", borderRadius: BorderRadius.xl, padding: Spacing.xl, alignItems: "center", shadowColor: "#000", shadowOpacity: 0.2, shadowRadius: 20, elevation: 10 },
+  deleteIconCircle: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center" },
+  deleteActions: { flexDirection: "row", gap: Spacing.md, marginTop: Spacing.xl, width: "100%" },
+  deleteBtn: { paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center", justifyContent: "center" },
 });

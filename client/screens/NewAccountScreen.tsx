@@ -86,13 +86,7 @@ export default function NewAccountScreen() {
 
     await saveAccount(account);
     setLoading(false);
-    setSuccessMessage(`تم إنشاء حساب "${account.name}" بنجاح`);
-    setName("");
-    setBalance("");
-    setAddress("");
-    setPhone("");
-    setIsEssential(false);
-    setTimeout(() => setSuccessMessage(""), 3000);
+    navigation.goBack();
   };
 
   const pickContact = async () => {

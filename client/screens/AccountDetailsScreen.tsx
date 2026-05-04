@@ -1368,6 +1368,8 @@ export default function AccountDetailsScreen() {
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={renderEmpty}
         renderItem={renderItem}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="none"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
         }
