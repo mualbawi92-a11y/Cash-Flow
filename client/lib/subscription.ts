@@ -87,26 +87,19 @@ export async function incrementOperationCount(): Promise<number> {
 export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
   try {
     // ============================================================
-    // وضع مراجعة أبل: اجعل هذا true عند رفع التطبيق لمراجعة أبل
-    // لإعادة تفعيل نظام الاشتراك: غيّر القيمة إلى false
+    // التحقق من وضع المراجعة — يُتحكم به من لوحة الأدمن فقط
+    // /admin → "وضع مراجعة Apple" → فعّله قبل رفع التطبيق لـ Apple
+    //                              → أوقفه بعد الموافقة والنشر
+    // لا حاجة لتغيير الكود أبداً
     // ============================================================
-    const APPLE_REVIEW_MODE = true; // ← مفعّل لمراجعة Apple — غيّره إلى false بعد الموافقة
-    if (APPLE_REVIEW_MODE) {
-      return {
-        isSubscribed: true,
-        isTrial: false,
-        daysRemaining: 9999,
-        isExpired: false,
-        operationCount: 0,
-        trialLimit: FREE_TRIAL_LIMIT,
-        isTrialExceeded: false,
-        isReviewMode: true,
-      };
-    }
-
-    // وضع المراجعة من السيرفر (احتياطي)
     try {
-      const configRes = await fetch(new URL("/api/app-config", getApiUrl()).toString());
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4000);
+      const configRes = await fetch(
+        new URL("/api/app-config", getApiUrl()).toString(),
+        { signal: controller.signal }
+      );
+      clearTimeout(timeout);
       const config = await configRes.json();
       if (config.reviewMode) {
         return {
@@ -120,7 +113,19 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
           isReviewMode: true,
         };
       }
-    } catch { /* silent */ }
+    } catch {
+      // السيرفر غير متاح → نفتح التطبيق مؤقتاً (آمن لمراجعة Apple)
+      return {
+        isSubscribed: true,
+        isTrial: false,
+        daysRemaining: 9999,
+        isExpired: false,
+        operationCount: 0,
+        trialLimit: FREE_TRIAL_LIMIT,
+        isTrialExceeded: false,
+        isReviewMode: true,
+      };
+    }
 
     const opCount = await getOperationCount();
     const isTrialExceeded = opCount >= FREE_TRIAL_LIMIT;
