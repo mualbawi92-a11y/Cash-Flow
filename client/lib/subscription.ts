@@ -90,7 +90,7 @@ export async function getSubscriptionStatus(): Promise<SubscriptionStatus> {
     // وضع مراجعة أبل: اجعل هذا true عند رفع التطبيق لمراجعة أبل
     // لإعادة تفعيل نظام الاشتراك: غيّر القيمة إلى false
     // ============================================================
-    const APPLE_REVIEW_MODE = false;
+    const APPLE_REVIEW_MODE = true; // ← مفعّل لمراجعة Apple — غيّره إلى false بعد الموافقة
     if (APPLE_REVIEW_MODE) {
       return {
         isSubscribed: true,
