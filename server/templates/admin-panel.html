@@ -3,466 +3,736 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>لوحة إدارة الأكواد - محاسب</title>
+  <title>لوحة الإدارة — محاسب</title>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    :root {
+      --bg: #0b0f1a;
+      --surface: #131929;
+      --surface2: #1a2235;
+      --border: rgba(255,255,255,0.07);
+      --teal: #0ea5a0;
+      --teal-light: #14d9d3;
+      --teal-dim: rgba(14,165,160,0.15);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245,158,11,0.15);
+      --red: #ef4444;
+      --red-dim: rgba(239,68,68,0.15);
+      --indigo: #6366f1;
+      --indigo-dim: rgba(99,102,241,0.15);
+      --green: #22c55e;
+      --green-dim: rgba(34,197,94,0.15);
+      --text: #f1f5f9;
+      --text-muted: rgba(241,245,249,0.45);
+      --text-sub: rgba(241,245,249,0.65);
+      --radius: 14px;
+      --radius-sm: 8px;
     }
+    * { margin:0; padding:0; box-sizing:border-box; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      font-family: 'Tajawal', sans-serif;
+      background: var(--bg);
       min-height: 100vh;
-      color: #fff;
+      color: var(--text);
     }
-    .container {
-      max-width: 1000px;
-      margin: 0 auto;
+
+    /* ── LOGIN ── */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 20px;
+      background: radial-gradient(ellipse at 60% 30%, rgba(14,165,160,0.12) 0%, transparent 60%),
+                  radial-gradient(ellipse at 20% 80%, rgba(99,102,241,0.1) 0%, transparent 50%),
+                  var(--bg);
     }
-    .login-container {
-      max-width: 400px;
-      margin: 100px auto;
-      padding: 40px;
-      background: rgba(255,255,255,0.1);
-      border-radius: 20px;
-      backdrop-filter: blur(10px);
-    }
-    h1 {
-      text-align: center;
-      margin-bottom: 30px;
-      color: #4ecdc4;
-    }
-    h2 {
-      color: #4ecdc4;
-      margin-bottom: 20px;
-    }
-    input, button {
+    .login-card {
       width: 100%;
-      padding: 15px;
-      border: none;
-      border-radius: 10px;
-      font-size: 16px;
-      margin-bottom: 15px;
+      max-width: 380px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 44px 36px;
+      box-shadow: 0 40px 80px rgba(0,0,0,0.5);
     }
-    input {
-      background: rgba(255,255,255,0.1);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.2);
-    }
-    input::placeholder {
-      color: rgba(255,255,255,0.5);
-    }
-    button {
-      background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%);
-      color: #fff;
-      cursor: pointer;
-      font-weight: bold;
-      transition: transform 0.2s, opacity 0.2s;
-    }
-    button:hover {
-      transform: scale(1.02);
-      opacity: 0.9;
-    }
-    button.danger {
-      background: linear-gradient(135deg, #ff6b6b 0%, #c92a2a 100%);
-    }
-    button.secondary {
-      background: rgba(255,255,255,0.2);
-    }
-    button.info {
-      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-    }
-    .hidden {
-      display: none !important;
-    }
-    .header {
+    .login-logo {
+      width: 56px;
+      height: 56px;
+      background: linear-gradient(135deg, var(--teal), #0c7a75);
+      border-radius: 16px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      margin-bottom: 30px;
-      flex-wrap: wrap;
-      gap: 15px;
+      justify-content: center;
+      font-size: 24px;
+      margin: 0 auto 20px;
+      box-shadow: 0 8px 24px rgba(14,165,160,0.35);
     }
-    .header button {
-      width: auto;
-      padding: 10px 25px;
-    }
-    .card {
-      background: rgba(255,255,255,0.1);
-      border-radius: 15px;
-      padding: 20px;
-      margin-bottom: 20px;
-      backdrop-filter: blur(10px);
-    }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 15px;
-      margin-bottom: 30px;
-    }
-    .stat-card {
-      background: rgba(255,255,255,0.1);
-      border-radius: 15px;
-      padding: 20px;
+    .login-card h1 {
       text-align: center;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
     }
-    .stat-number {
-      font-size: 36px;
-      font-weight: bold;
-      color: #4ecdc4;
+    .login-card p {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 28px;
     }
-    .stat-label {
-      color: rgba(255,255,255,0.7);
-      margin-top: 5px;
+    .login-error {
+      color: var(--red);
+      font-size: 13px;
+      text-align: center;
+      margin-top: -10px;
+      margin-bottom: 12px;
+      display: none;
     }
-    .code-list {
-      list-style: none;
+
+    /* ── INPUTS ── */
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; font-weight: 500; }
+    input[type=text], input[type=password], textarea, select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-size: 14px;
+      font-family: 'Tajawal', sans-serif;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
-    .code-item {
-      background: rgba(255,255,255,0.05);
-      border-radius: 12px;
-      padding: 15px 20px;
-      margin-bottom: 10px;
-      border: 1px solid rgba(255,255,255,0.1);
+    input:focus, textarea:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(14,165,160,0.15);
     }
-    .code-item-header {
-      display: flex;
-      justify-content: space-between;
+    input::placeholder, textarea::placeholder { color: var(--text-muted); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
+      justify-content: center;
+      gap: 7px;
+      padding: 11px 22px;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: 'Tajawal', sans-serif;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.15s, box-shadow 0.2s;
+      text-decoration: none;
+      white-space: nowrap;
     }
-    .code-info {
-      flex: 1;
-      min-width: 200px;
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--teal), #0c7a75);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(14,165,160,0.3);
     }
-    .code-value {
-      font-size: 20px;
-      font-weight: bold;
-      color: #4ecdc4;
-      letter-spacing: 2px;
-      font-family: monospace;
+    .btn-primary:hover { box-shadow: 0 6px 20px rgba(14,165,160,0.4); }
+    .btn-amber {
+      background: linear-gradient(135deg, var(--amber), #d97706);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(245,158,11,0.3);
     }
-    .code-meta {
-      font-size: 12px;
-      color: rgba(255,255,255,0.6);
-      margin-top: 5px;
+    .btn-red {
+      background: var(--red-dim);
+      color: var(--red);
+      border: 1px solid rgba(239,68,68,0.2);
     }
-    .code-status {
-      padding: 5px 12px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: bold;
+    .btn-ghost {
+      background: rgba(255,255,255,0.06);
+      color: var(--text-sub);
+      border: 1px solid var(--border);
     }
-    .status-active {
-      background: rgba(78, 205, 196, 0.2);
-      color: #4ecdc4;
+    .btn-ghost:hover { background: rgba(255,255,255,0.1); }
+    .btn-indigo {
+      background: linear-gradient(135deg, var(--indigo), #4f46e5);
+      color: #fff;
     }
-    .status-used {
-      background: rgba(255, 107, 107, 0.2);
-      color: #ff6b6b;
-    }
-    .status-expired {
-      background: rgba(255, 165, 0, 0.2);
-      color: #ffa500;
-    }
-    .days-remaining {
-      padding: 5px 12px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: bold;
-      margin-right: 8px;
-    }
-    .days-ok {
-      background: rgba(78, 205, 196, 0.2);
-      color: #4ecdc4;
-    }
-    .days-warning {
-      background: rgba(255, 165, 0, 0.2);
-      color: #ffa500;
-    }
-    .days-expired {
-      background: rgba(255, 107, 107, 0.2);
-      color: #ff6b6b;
-    }
-    .code-actions {
+    .btn-sm { padding: 7px 14px; font-size: 12px; border-radius: 6px; }
+    .btn-full { width: 100%; }
+
+    /* ── LAYOUT ── */
+    .hidden { display: none !important; }
+    .admin-layout {
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
+      min-height: 100vh;
     }
-    .code-actions button {
-      width: auto;
-      padding: 8px 15px;
-      font-size: 12px;
-      margin: 0;
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 28px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
     }
-    .new-code-form {
-      display: grid;
-      grid-template-columns: 1fr 1fr auto;
+    .sidebar-logo {
+      display: flex;
+      align-items: center;
       gap: 10px;
-      align-items: end;
+      padding: 0 6px 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
     }
-    .new-code-form input {
-      margin: 0;
+    .sidebar-logo-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--teal), #0c7a75);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
     }
-    .new-code-form button {
-      margin: 0;
-      height: 50px;
+    .sidebar-logo-text { font-size: 16px; font-weight: 700; color: var(--text); }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: background 0.15s, color 0.15s;
+      border: none;
+      background: none;
+      width: 100%;
+      font-family: 'Tajawal', sans-serif;
+      text-align: right;
     }
-    .settings-form {
+    .nav-item:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+    .nav-item.active { background: var(--teal-dim); color: var(--teal-light); }
+    .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+    .sidebar-spacer { flex: 1; }
+    .sidebar-logout {
+      margin-top: 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── MAIN ── */
+    .main {
+      flex: 1;
+      padding: 32px 28px;
+      max-width: 860px;
+      overflow-y: auto;
+    }
+    .page-header {
+      margin-bottom: 28px;
+    }
+    .page-header h2 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .page-header p {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      gap: 12px;
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* ── STATS ── */
+    .stats-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 18px;
+      text-align: center;
+    }
+    .stat-num {
+      font-size: 34px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 5px;
+    }
+    .stat-lbl { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+
+    /* ── BADGE ── */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .badge-teal { background: var(--teal-dim); color: var(--teal-light); }
+    .badge-amber { background: var(--amber-dim); color: var(--amber); }
+    .badge-red { background: var(--red-dim); color: var(--red); }
+    .badge-indigo { background: var(--indigo-dim); color: var(--indigo); }
+    .badge-green { background: var(--green-dim); color: var(--green); }
+    .badge-muted { background: rgba(255,255,255,0.06); color: var(--text-muted); }
+
+    /* ── DEVICE ITEM ── */
+    .device-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      margin-bottom: 10px;
+      transition: border-color 0.2s;
+    }
+    .device-item:hover { border-color: rgba(255,255,255,0.12); }
+    .device-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
       gap: 10px;
-      align-items: end;
+      margin-bottom: 10px;
     }
-    .settings-form input {
-      margin: 0;
+    .device-id {
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--text-sub);
+      word-break: break-all;
+      margin-bottom: 4px;
     }
-    .settings-form button {
-      margin: 0;
-      height: 50px;
+    .device-name { font-size: 14px; font-weight: 600; color: var(--text); }
+    .device-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+    .device-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
     }
-    .form-full {
-      grid-column: 1 / -1;
+
+    /* ── ANN ITEM ── */
+    .ann-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      margin-bottom: 10px;
     }
-    .settings-saved {
-      display: inline-block;
-      color: #4ecdc4;
-      font-size: 14px;
-      margin-right: 10px;
-      opacity: 0;
-      transition: opacity 0.3s;
+    .ann-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .ann-title { font-size: 14px; font-weight: 600; }
+    .ann-body { font-size: 13px; color: var(--text-sub); white-space: pre-wrap; margin-bottom: 8px; }
+    .ann-date { font-size: 11px; color: var(--text-muted); }
+    .ann-actions { display: flex; gap: 6px; margin-top: 10px; }
+
+    /* ── REVIEW TOGGLE ── */
+    .review-card {
+      background: linear-gradient(135deg, rgba(99,102,241,0.1), rgba(99,102,241,0.04));
+      border: 1px solid rgba(99,102,241,0.2);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
     }
-    .settings-saved.show {
-      opacity: 1;
+    .review-info h3 { font-size: 15px; font-weight: 700; color: #a5b4fc; margin-bottom: 4px; }
+    .review-info p { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+    .review-controls { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+
+    /* ── SEARCH ── */
+    .search-wrap { position: relative; margin-bottom: 16px; }
+    .search-wrap input { padding-right: 38px; }
+    .search-icon {
+      position: absolute;
+      right: 13px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 15px;
+      pointer-events: none;
     }
-    @media (max-width: 600px) {
-      .new-code-form {
-        grid-template-columns: 1fr;
-      }
-      .settings-form {
-        grid-template-columns: 1fr;
-      }
-      .code-item-header {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-    }
-    .loading {
-      text-align: center;
-      padding: 40px;
-      color: rgba(255,255,255,0.5);
-    }
-    .empty {
-      text-align: center;
-      padding: 40px;
-      color: rgba(255,255,255,0.5);
-    }
+
+    /* ── FORM GRID ── */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-full { grid-column: 1 / -1; }
+
+    /* ── TOAST ── */
     .toast {
       position: fixed;
-      bottom: 20px;
+      bottom: 24px;
       left: 50%;
-      transform: translateX(-50%);
-      background: #4ecdc4;
-      color: #1a1a2e;
-      padding: 15px 30px;
+      transform: translateX(-50%) translateY(0);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 13px 24px;
       border-radius: 10px;
-      font-weight: bold;
-      animation: slideUp 0.3s ease;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+      animation: toastIn 0.25s ease;
       z-index: 1000;
+      white-space: nowrap;
     }
-    @keyframes slideUp {
-      from {
-        opacity: 0;
-        transform: translateX(-50%) translateY(20px);
-      }
-      to {
-        opacity: 1;
-        transform: translateX(-50%) translateY(0);
-      }
+    @keyframes toastIn {
+      from { opacity:0; transform:translateX(-50%) translateY(12px); }
+      to   { opacity:1; transform:translateX(-50%) translateY(0); }
     }
-    .edit-modal-overlay {
+
+    /* ── MODAL ── */
+    .modal-overlay {
       position: fixed;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0,0,0,0.6);
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 100;
+      padding: 20px;
     }
-    .edit-modal {
-      background: #1a1a2e;
-      border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 20px;
-      padding: 30px;
-      width: 90%;
-      max-width: 500px;
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      width: 100%;
+      max-width: 460px;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.5);
     }
-    .edit-modal h3 {
-      color: #4ecdc4;
-      margin-bottom: 20px;
-      text-align: center;
-    }
-    .edit-modal .modal-actions {
-      display: flex;
-      gap: 10px;
-      margin-top: 10px;
-    }
-    .edit-modal .modal-actions button {
+    .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 20px; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .modal-actions .btn { flex: 1; }
+
+    /* ── RADIO TYPE ── */
+    .type-options { display: flex; gap: 10px; margin-bottom: 16px; }
+    .type-option {
       flex: 1;
+      background: var(--surface2);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-    .section-label {
+    .type-option input[type=radio] { accent-color: var(--teal); width: 16px; height: 16px; flex-shrink: 0; }
+    .type-option .type-label { font-size: 13px; font-weight: 600; }
+    .type-option .type-sub { font-size: 11px; color: var(--text-muted); }
+    .type-option.selected-annual { border-color: var(--teal); background: var(--teal-dim); }
+    .type-option.selected-lifetime { border-color: var(--amber); background: var(--amber-dim); }
+
+    /* ── EMPTY / LOADING ── */
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--text-muted);
       font-size: 13px;
-      color: rgba(255,255,255,0.5);
-      margin-bottom: 5px;
     }
+
+    /* ── DIVIDER ── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 700px) {
+      .admin-layout { flex-direction: column; }
+      .sidebar { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; padding: 12px; gap: 6px; }
+      .sidebar-logo { display: none; }
+      .sidebar-spacer { display: none; }
+      .sidebar-logout { border: none; padding: 0; margin: 0; }
+      .main { padding: 18px 14px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      .review-card { flex-direction: column; }
+    }
+
+    /* ── SECTION PAGES ── */
+    .section-page { display: none; }
+    .section-page.active { display: block; }
   </style>
 </head>
 <body>
-  <div id="login-page" class="login-container">
+
+<!-- ══ LOGIN ══ -->
+<div id="login-page" class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo">🧾</div>
     <h1>لوحة الإدارة</h1>
-    <input type="password" id="password-input" placeholder="كلمة المرور" onkeypress="if(event.key==='Enter')login()">
-    <button onclick="login()">دخول</button>
-    <p id="login-error" style="color: #ff6b6b; text-align: center; display: none;">كلمة المرور غير صحيحة</p>
+    <p>أدخل كلمة المرور للمتابعة</p>
+    <div class="field">
+      <input type="password" id="password-input" placeholder="كلمة المرور" onkeypress="if(event.key==='Enter')login()">
+    </div>
+    <p class="login-error" id="login-error">كلمة المرور غير صحيحة</p>
+    <button class="btn btn-primary btn-full" onclick="login()">دخول</button>
   </div>
+</div>
 
-  <div id="admin-page" class="container hidden">
-    <div class="header">
-      <h1>إدارة أكواد التفعيل</h1>
-      <button class="secondary" onclick="logout()">تسجيل الخروج</button>
+<!-- ══ ADMIN ══ -->
+<div id="admin-page" class="admin-layout hidden">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="sidebar-logo-icon">🧾</div>
+      <span class="sidebar-logo-text">محاسب</span>
+    </div>
+    <button class="nav-item active" onclick="showSection('devices', this)">
+      <span class="nav-icon">📱</span> الأجهزة
+    </button>
+    <button class="nav-item" onclick="showSection('announcements', this)">
+      <span class="nav-icon">📢</span> الإعلانات
+    </button>
+    <button class="nav-item" onclick="showSection('settings', this)">
+      <span class="nav-icon">⚙️</span> الإعدادات
+    </button>
+    <div class="sidebar-spacer"></div>
+    <div class="sidebar-logout">
+      <button class="nav-item" onclick="logout()">
+        <span class="nav-icon">🚪</span> تسجيل الخروج
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ── Devices Section ── -->
+    <div id="section-devices" class="section-page active">
+      <div class="page-header">
+        <h2>إدارة الأجهزة</h2>
+        <p>تفعيل وإدارة أجهزة المستخدمين</p>
+      </div>
+
+      <!-- Review Mode -->
+      <div class="review-card">
+        <div class="review-info">
+          <h3>وضع مراجعة Apple Store</h3>
+          <p>عند تفعيله: جميع المستخدمين يُعامَلون كمشتركين.<br>
+          فعّله قبل إرسال التطبيق لـ Apple، وأطفئه بعد الموافقة.</p>
+        </div>
+        <div class="review-controls">
+          <span id="review-mode-badge" class="badge badge-muted">جاري التحميل...</span>
+          <button id="review-mode-btn" class="btn btn-indigo btn-sm" onclick="toggleReviewMode()">...</button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-num" id="pending-count" style="color:var(--amber)">0</div>
+          <div class="stat-lbl">معلق</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="activated-count" style="color:var(--teal-light)">0</div>
+          <div class="stat-lbl">مفعّل</div>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="device-search" placeholder="ابحث بمعرف الجهاز أو اسم العميل..." oninput="renderDevices()">
+      </div>
+
+      <!-- Refresh -->
+      <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+        <button class="btn btn-ghost btn-sm" onclick="loadDevices()">تحديث ↻</button>
+      </div>
+
+      <!-- List -->
+      <ul id="device-list" style="list-style:none;">
+        <li class="empty-state">جاري التحميل...</li>
+      </ul>
     </div>
 
-    <!-- بطاقة وضع المراجعة (Apple Review Mode) -->
-    <div id="review-mode-card" class="card" style="border:2px solid #6366f1;background:rgba(99,102,241,0.08);margin-bottom:20px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+    <!-- ── Announcements Section ── -->
+    <div id="section-announcements" class="section-page">
+      <div class="page-header">
+        <h2>الإعلانات</h2>
+        <p>تظهر في شاشة "الإشعارات" داخل التطبيق</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div><div class="card-title">إعلان جديد</div></div>
+        </div>
+        <div class="field">
+          <label>عنوان الإعلان</label>
+          <input type="text" id="ann-title" placeholder="عنوان واضح ومختصر">
+        </div>
+        <div class="field">
+          <label>نص الإعلان</label>
+          <textarea id="ann-body" placeholder="اكتب تفاصيل الإعلان هنا..."></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="createAnnouncement()">نشر الإعلان</button>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+        <button class="btn btn-ghost btn-sm" onclick="loadAnnouncements()">تحديث ↻</button>
+      </div>
+
+      <ul id="announcements-list" style="list-style:none;">
+        <li class="empty-state">جاري التحميل...</li>
+      </ul>
+    </div>
+
+    <!-- ── Settings Section ── -->
+    <div id="section-settings" class="section-page">
+      <div class="page-header">
+        <h2>الإعدادات</h2>
+        <p>أرقام التواصل والأسعار التي تظهر للمستخدمين</p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">معلومات التواصل</div>
+            <div class="card-sub">تظهر في قسم "تواصل معنا" بالتطبيق</div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>رقم الواتساب</label>
+            <input type="text" id="settings-whatsapp" placeholder="9647701234567">
+          </div>
+          <div class="field">
+            <label>رقم الاتصال</label>
+            <input type="text" id="settings-phone" placeholder="07XXXXXXXXX">
+          </div>
+          <div class="field">
+            <label>رابط الفيسبوك</label>
+            <input type="text" id="settings-facebook" placeholder="https://facebook.com/...">
+          </div>
+          <div class="field">
+            <label>رابط الموقع</label>
+            <input type="text" id="settings-website" placeholder="https://...">
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <div class="card-header" style="margin-bottom:12px;">
+          <div>
+            <div class="card-title">أسعار الاشتراك</div>
+            <div class="card-sub">تظهر في نافذة التفعيل للمستخدمين</div>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>سعر الاشتراك السنوي</label>
+            <input type="text" id="settings-annual-price" placeholder="50,000 دينار">
+          </div>
+          <div class="field">
+            <label>سعر اشتراك مدى الحياة</label>
+            <input type="text" id="settings-lifetime-price" placeholder="150,000 دينار">
+          </div>
+        </div>
+        <button class="btn btn-primary" onclick="saveSettings()">حفظ الإعدادات</button>
+        <span id="settings-saved" style="display:inline-block;color:var(--teal-light);font-size:13px;margin-right:12px;opacity:0;transition:opacity 0.3s;">✓ تم الحفظ</span>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ══ ACTIVATE MODAL ══ -->
+<div id="activate-modal" class="modal-overlay hidden" onclick="if(event.target===this)closeActivateModal()">
+  <div class="modal">
+    <h3 style="color:var(--amber)">تفعيل الجهاز</h3>
+    <input type="hidden" id="activate-device-id">
+    <div class="field">
+      <label>اسم العميل (اختياري)</label>
+      <input type="text" id="activate-customer-name" placeholder="مثال: أبو علي">
+    </div>
+    <div class="field"><label>نوع الاشتراك</label></div>
+    <div class="type-options">
+      <label class="type-option" id="act-label-annual">
+        <input type="radio" name="act-sub-type" value="annual" checked onchange="highlightActivateType()">
         <div>
-          <h2 style="margin:0 0 6px;color:#818cf8;">وضع مراجعة Apple Store</h2>
-          <p style="margin:0;font-size:13px;color:rgba(255,255,255,0.6);">
-            عند تفعيله: جميع المستخدمين يُعامَلون كمشتركين — لا تظهر نافذة التفعيل أبداً.
-            <br>فعّله قبل إرسال التطبيق لـ Apple، وأطفئه بعد الموافقة.
-          </p>
+          <div class="type-label">سنوي</div>
+          <div class="type-sub">360 يوم</div>
         </div>
-        <div style="display:flex;align-items:center;gap:14px;">
-          <span id="review-mode-badge" style="font-size:13px;font-weight:700;padding:5px 14px;border-radius:20px;background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.5);">جاري التحميل...</span>
-          <button id="review-mode-btn" onclick="toggleReviewMode()" style="width:auto;padding:10px 24px;margin:0;font-size:14px;font-weight:700;">...</button>
+      </label>
+      <label class="type-option" id="act-label-lifetime">
+        <input type="radio" name="act-sub-type" value="lifetime" onchange="highlightActivateType()">
+        <div>
+          <div class="type-label">مدى الحياة</div>
+          <div class="type-sub">بدون انتهاء</div>
         </div>
-      </div>
+      </label>
     </div>
-
-
-    <div class="card">
-      <h2>أرقام التواصل والأسعار</h2>
-      <p class="section-label">أرقامك التي ستظهر للمستخدمين في قسم "تواصل معنا" بالتطبيق</p>
-      <div class="settings-form">
-        <input type="text" id="settings-whatsapp" placeholder="رقم الواتساب (مثال: 9647701234567)">
-        <input type="text" id="settings-phone" placeholder="رقم الاتصال">
-        <input type="text" id="settings-facebook" placeholder="رابط صفحة الفيسبوك">
-        <input type="text" id="settings-website" placeholder="رابط الموقع الإلكتروني">
-      </div>
-      <p class="section-label" style="margin-top:15px;">أسعار الاشتراك (ستظهر للمستخدم في نافذة التفعيل)</p>
-      <div class="settings-form">
-        <input type="text" id="settings-annual-price" placeholder="سعر الاشتراك السنوي (مثال: 50,000 دينار)">
-        <input type="text" id="settings-lifetime-price" placeholder="سعر الاشتراك مدى الحياة (مثال: 150,000 دينار)">
-        <button class="form-full" onclick="saveSettings()">حفظ الإعدادات</button>
-      </div>
-      <span class="settings-saved" id="settings-saved">تم الحفظ</span>
-    </div>
-
-    <!-- قسم الإعلانات -->
-    <div class="card" style="border:2px solid rgba(78,205,196,0.3);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-        <h2 style="margin:0;color:#4ecdc4;">الإعلانات والتنبيهات للمستخدمين</h2>
-        <button class="secondary" onclick="loadAnnouncements()" style="width:auto;padding:8px 20px;margin:0;font-size:13px;">تحديث</button>
-      </div>
-      <p class="section-label" style="margin-bottom:15px;">الإعلانات ستظهر في شاشة "الإشعارات والمستجدات" داخل التطبيق</p>
-      <div style="display:grid;gap:10px;margin-bottom:15px;">
-        <input type="text" id="ann-title" placeholder="عنوان الإعلان" style="margin:0;">
-        <textarea id="ann-body" placeholder="نص الإعلان..." style="background:rgba(255,255,255,0.1);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:12px;font-size:14px;resize:vertical;min-height:80px;font-family:inherit;width:100%;box-sizing:border-box;"></textarea>
-        <button onclick="createAnnouncement()" style="margin:0;">نشر الإعلان</button>
-      </div>
-      <ul class="code-list" id="announcements-list">
-        <li class="loading">جاري التحميل...</li>
-      </ul>
-    </div>
-
-    <!-- قسم طلبات التفعيل الجديد -->
-    <div class="card" style="border: 2px solid rgba(245,158,11,0.4);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
-        <h2 style="margin:0;color:#f59e0b;">طلبات التفعيل من الأجهزة</h2>
-        <button class="secondary" onclick="loadDevices()" style="width:auto;padding:8px 20px;margin:0;font-size:13px;">تحديث</button>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px;">
-        <div class="stat-card" style="background:rgba(245,158,11,0.1);">
-          <div class="stat-number" id="pending-count" style="color:#f59e0b;">0</div>
-          <div class="stat-label">معلق</div>
-        </div>
-        <div class="stat-card" style="background:rgba(78,205,196,0.1);">
-          <div class="stat-number" id="activated-count" style="color:#4ecdc4;">0</div>
-          <div class="stat-label">مفعل</div>
-        </div>
-      </div>
-      <div style="position:relative;margin-bottom:15px;">
-        <input
-          type="text"
-          id="device-search"
-          placeholder="🔍  ابحث بمعرف الجهاز أو اسم العميل..."
-          oninput="renderDevices()"
-          style="margin:0;padding-right:16px;padding-left:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:10px;color:#fff;font-size:14px;width:100%;box-sizing:border-box;"
-        >
-      </div>
-      <ul class="code-list" id="device-list">
-        <li class="loading">جاري التحميل...</li>
-      </ul>
-    </div>
-
-  </div>
-
-  <!-- نافذة التفعيل المحسّنة -->
-  <div id="activate-modal" class="edit-modal-overlay hidden" onclick="if(event.target===this)closeActivateModal()">
-    <div class="edit-modal">
-      <h3 style="color:#f59e0b;">تفعيل الجهاز</h3>
-      <input type="hidden" id="activate-device-id">
-      <input type="text" id="activate-customer-name" placeholder="اسم العميل (اختياري)" style="margin-bottom:10px;">
-      <p style="color:rgba(255,255,255,0.6);font-size:13px;margin-bottom:8px;">نوع الاشتراك:</p>
-      <div style="display:flex;gap:10px;margin-bottom:15px;">
-        <label style="flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;cursor:pointer;border:2px solid transparent;transition:border 0.2s;" id="act-label-annual">
-          <input type="radio" name="act-sub-type" value="annual" checked onchange="highlightActivateType()" style="width:18px;height:18px;margin:0;flex-shrink:0;">
-          <div>
-            <div style="font-weight:600;font-size:14px;">سنوي</div>
-            <div style="font-size:11px;opacity:0.6;">360 يوم</div>
-          </div>
-        </label>
-        <label style="flex:1;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,0.08);border-radius:10px;padding:12px;cursor:pointer;border:2px solid transparent;transition:border 0.2s;" id="act-label-lifetime">
-          <input type="radio" name="act-sub-type" value="lifetime" onchange="highlightActivateType()" style="width:18px;height:18px;margin:0;flex-shrink:0;">
-          <div>
-            <div style="font-weight:600;font-size:14px;">مدى الحياة</div>
-            <div style="font-size:11px;opacity:0.6;">بدون انتهاء</div>
-          </div>
-        </label>
-      </div>
-      <div class="modal-actions">
-        <button onclick="confirmActivate()" style="background:linear-gradient(135deg,#f59e0b,#d97706);">تفعيل الآن</button>
-        <button class="secondary" onclick="closeActivateModal()">إلغاء</button>
-      </div>
+    <div class="modal-actions">
+      <button class="btn btn-amber" onclick="confirmActivate()">تفعيل الآن</button>
+      <button class="btn btn-ghost" onclick="closeActivateModal()">إلغاء</button>
     </div>
   </div>
+</div>
 
-  <script>
-    let adminPassword = '';
-    let devices = [];
-    const SUBSCRIPTION_DAYS = 360;
+<script>
+  let adminPassword = '';
+  let devices = [];
+  let announcements = [];
+  let reviewModeActive = false;
+  const SUBSCRIPTION_DAYS = 360;
 
-    let reviewModeActive = false;
+  /* ── NAV ── */
+  function showSection(name, btn) {
+    document.querySelectorAll('.section-page').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    document.getElementById('section-' + name).classList.add('active');
+    if (btn) btn.classList.add('active');
+    if (name === 'announcements') loadAnnouncements();
+    if (name === 'settings') loadSettings();
+  }
 
-    function login() {
-      const password = document.getElementById('password-input').value;
-      adminPassword = password;
-      
-      fetch('/api/admin/devices', {
-        headers: { 'x-admin-password': password }
-      })
+  /* ── LOGIN ── */
+  function login() {
+    const password = document.getElementById('password-input').value;
+    adminPassword = password;
+    fetch('/api/admin/devices', { headers: { 'x-admin-password': password } })
       .then(res => {
         if (res.status === 401) {
           document.getElementById('login-error').style.display = 'block';
@@ -476,434 +746,406 @@
           document.getElementById('admin-page').classList.remove('hidden');
           devices = data;
           renderDevices();
-          loadSettings();
-          loadAnnouncements();
           loadReviewMode();
         }
       });
-    }
+  }
 
-    function loadReviewMode() {
-      fetch('/api/app-config')
-        .then(res => res.json())
-        .then(config => {
-          reviewModeActive = !!config.reviewMode;
-          updateReviewModeUI();
-        })
-        .catch(() => {
-          reviewModeActive = false;
-          updateReviewModeUI();
-        });
-    }
+  function logout() {
+    adminPassword = '';
+    devices = [];
+    announcements = [];
+    document.getElementById('login-page').classList.remove('hidden');
+    document.getElementById('admin-page').classList.add('hidden');
+    document.getElementById('password-input').value = '';
+    document.getElementById('login-error').style.display = 'none';
+  }
 
-    function updateReviewModeUI() {
-      const badge = document.getElementById('review-mode-badge');
-      const btn = document.getElementById('review-mode-btn');
-      if (reviewModeActive) {
-        badge.textContent = 'مفعّل';
-        badge.style.background = 'rgba(34,197,94,0.2)';
-        badge.style.color = '#4ade80';
-        btn.textContent = 'إيقاف وضع المراجعة';
-        btn.style.background = 'linear-gradient(135deg,#dc2626,#b91c1c)';
-      } else {
-        badge.textContent = 'متوقف';
-        badge.style.background = 'rgba(255,255,255,0.08)';
-        badge.style.color = 'rgba(255,255,255,0.4)';
-        btn.textContent = 'تفعيل وضع المراجعة';
-        btn.style.background = 'linear-gradient(135deg,#6366f1,#4f46e5)';
-      }
-    }
+  /* ── REVIEW MODE ── */
+  function loadReviewMode() {
+    fetch('/api/app-config')
+      .then(r => r.json())
+      .then(c => { reviewModeActive = !!c.reviewMode; updateReviewModeUI(); })
+      .catch(() => { reviewModeActive = false; updateReviewModeUI(); });
+  }
 
-    function toggleReviewMode() {
-      const newState = !reviewModeActive;
-      const msg = newState
-        ? 'تأكيد: سيُعامَل جميع المستخدمين كمشتركين. هل تريد تفعيل وضع المراجعة؟'
-        : 'تأكيد: سيعود النظام لوضعه الطبيعي. هل تريد إيقاف وضع المراجعة؟';
-      if (!confirm(msg)) return;
-      fetch('/api/admin/review-mode', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-        body: JSON.stringify({ enabled: newState })
-      })
-      .then(res => res.json())
-      .then(() => {
-        reviewModeActive = newState;
-        updateReviewModeUI();
-        showToast(newState ? 'تم تفعيل وضع المراجعة' : 'تم إيقاف وضع المراجعة');
-      });
+  function updateReviewModeUI() {
+    const badge = document.getElementById('review-mode-badge');
+    const btn = document.getElementById('review-mode-btn');
+    if (reviewModeActive) {
+      badge.textContent = 'مفعّل';
+      badge.className = 'badge badge-green';
+      btn.textContent = 'إيقاف وضع المراجعة';
+      btn.style.background = 'linear-gradient(135deg,#dc2626,#b91c1c)';
+    } else {
+      badge.textContent = 'متوقف';
+      badge.className = 'badge badge-muted';
+      btn.textContent = 'تفعيل وضع المراجعة';
+      btn.style.background = '';
     }
+  }
 
-    function loadDevices() {
-      fetch('/api/admin/devices', {
-        headers: { 'x-admin-password': adminPassword }
-      })
-      .then(res => res.json())
-      .then(data => {
-        devices = data;
-        renderDevices();
-      })
+  function toggleReviewMode() {
+    const newState = !reviewModeActive;
+    const msg = newState
+      ? 'سيُعامَل جميع المستخدمين كمشتركين. تفعيل وضع المراجعة؟'
+      : 'سيعود النظام لوضعه الطبيعي. إيقاف وضع المراجعة؟';
+    if (!confirm(msg)) return;
+    fetch('/api/admin/review-mode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+      body: JSON.stringify({ enabled: newState })
+    })
+    .then(r => r.json())
+    .then(() => {
+      reviewModeActive = newState;
+      updateReviewModeUI();
+      showToast(newState ? '✓ تم تفعيل وضع المراجعة' : '✓ تم إيقاف وضع المراجعة');
+    });
+  }
+
+  /* ── DEVICES ── */
+  function loadDevices() {
+    fetch('/api/admin/devices', { headers: { 'x-admin-password': adminPassword } })
+      .then(r => r.json())
+      .then(data => { devices = data; renderDevices(); })
       .catch(() => {
-        document.getElementById('device-list').innerHTML = '<li class="empty">تعذر تحميل الأجهزة</li>';
+        document.getElementById('device-list').innerHTML = '<li class="empty-state">تعذر تحميل الأجهزة</li>';
       });
+  }
+
+  function renderDevices() {
+    const list = document.getElementById('device-list');
+    const pending = devices.filter(d => d.status === 'pending').length;
+    const activated = devices.filter(d => d.status === 'activated').length;
+    document.getElementById('pending-count').textContent = pending;
+    document.getElementById('activated-count').textContent = activated;
+
+    const q = (document.getElementById('device-search')?.value || '').trim().toLowerCase();
+    const filtered = q
+      ? devices.filter(d =>
+          (d.device_id || '').toLowerCase().includes(q) ||
+          (d.customer_name || '').toLowerCase().includes(q))
+      : devices;
+
+    if (devices.length === 0) {
+      list.innerHTML = '<li class="empty-state">لا توجد طلبات تفعيل بعد.</li>';
+      return;
+    }
+    if (filtered.length === 0) {
+      list.innerHTML = '<li class="empty-state">لا توجد نتائج مطابقة للبحث.</li>';
+      return;
     }
 
-    function renderDevices() {
-      const list = document.getElementById('device-list');
-      const pending = devices.filter(d => d.status === 'pending').length;
-      const activated = devices.filter(d => d.status === 'activated').length;
-      document.getElementById('pending-count').textContent = pending;
-      document.getElementById('activated-count').textContent = activated;
+    list.innerHTML = filtered.map(dev => {
+      const isPending = dev.status === 'pending';
+      const statusBadge = isPending
+        ? '<span class="badge badge-amber">معلق</span>'
+        : '<span class="badge badge-teal">مفعّل</span>';
+      const subBadge = !isPending
+        ? (dev.subscription_type === 'lifetime'
+          ? '<span class="badge badge-amber">مدى الحياة</span>'
+          : '<span class="badge badge-teal" style="background:rgba(14,165,160,0.08)">سنوي</span>')
+        : '';
+      const regDate = new Date(dev.registered_at).toLocaleString('ar');
+      const actDate = dev.activated_at ? new Date(dev.activated_at).toLocaleString('ar') : null;
+      const limitVal = dev.transaction_limit === -1 ? '∞' : (dev.transaction_limit ?? 100);
 
-      const searchTerm = (document.getElementById('device-search')?.value || '').trim().toLowerCase();
-      const filtered = searchTerm
-        ? devices.filter(d =>
-            (d.device_id || '').toLowerCase().includes(searchTerm) ||
-            (d.customer_name || '').toLowerCase().includes(searchTerm)
-          )
-        : devices;
+      const annualActive = dev.subscription_type === 'annual' && !isPending;
+      const lifetimeActive = dev.subscription_type === 'lifetime' && !isPending;
 
-      if (devices.length === 0) {
-        list.innerHTML = '<li class="empty">لا توجد طلبات تفعيل بعد. سيظهر هنا معرف الجهاز عند فتح التطبيق.</li>';
-        return;
-      }
-
-      if (filtered.length === 0) {
-        list.innerHTML = '<li class="empty">لا توجد نتائج مطابقة للبحث.</li>';
-        return;
-      }
-
-      list.innerHTML = filtered.map(dev => {
-        const isPending = dev.status === 'pending';
-        const statusColor = isPending ? '#f59e0b' : '#4ecdc4';
-        const statusLabel = isPending ? 'معلق' : 'مفعل';
-        const subLabel = dev.subscription_type === 'lifetime' ? 'مدى الحياة' : 'سنوي';
-        const regDate = new Date(dev.registered_at).toLocaleString('ar');
-        const actDate = dev.activated_at ? new Date(dev.activated_at).toLocaleString('ar') : null;
-
-        return `
-          <li class="code-item" style="border-right: 4px solid ${statusColor};">
-            <div class="code-item-header">
-              <div class="code-info">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
-                  <span style="background:${statusColor}22;color:${statusColor};padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${statusLabel}</span>
-                  ${!isPending ? `<span style="background:#4ecdc422;color:#4ecdc4;padding:3px 8px;border-radius:20px;font-size:11px;">${subLabel}</span>` : ''}
-                </div>
-                <div style="font-family:monospace;font-size:12px;color:rgba(255,255,255,0.8);word-break:break-all;margin-bottom:4px;">
-                  📱 ${dev.device_id}
-                </div>
-                <div class="code-meta">
-                  ${dev.customer_name ? `👤 ${dev.customer_name}` : '<span style="opacity:0.5">بدون اسم عميل</span>'}
-                  ${dev.notes ? ` | ${dev.notes}` : ''}
-                  <br>تسجيل: ${regDate}
-                  ${actDate ? `<br>تفعيل: ${actDate}` : ''}
-                </div>
+      return `
+        <li class="device-item" style="border-right:3px solid ${isPending ? 'var(--amber)' : 'var(--teal)'};">
+          <div class="device-top">
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                ${statusBadge}${subBadge}
+              </div>
+              <div class="device-id">📱 ${dev.device_id}</div>
+              <div class="device-name">${dev.customer_name || '<span style="color:var(--text-muted);font-weight:400;font-size:13px;">بدون اسم عميل</span>'}</div>
+              <div class="device-meta">
+                تسجيل: ${regDate}
+                ${actDate ? ` &nbsp;|&nbsp; تفعيل: ${actDate}` : ''}
+                ${dev.notes ? ` &nbsp;|&nbsp; ${dev.notes}` : ''}
               </div>
             </div>
-            <div class="code-actions" style="margin-top:10px;">
-              ${isPending
-                ? `<button onclick="activateDevice(${dev.id})" style="width:auto;padding:8px 20px;margin:0;background:linear-gradient(135deg,#f59e0b,#d97706);">تفعيل الآن</button>`
-                : `<button class="secondary" onclick="deactivateDevice(${dev.id})" style="width:auto;padding:8px 18px;margin:0;">إلغاء التفعيل</button>`
-              }
-              <button class="info" onclick="editDevice(${dev.id})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">تعديل</button>
-              <button onclick="setSubscription(${dev.id}, 'annual')" style="width:auto;padding:8px 15px;margin:0;font-size:12px;background:${dev.subscription_type === 'annual' && !isPending ? 'linear-gradient(135deg,#4ecdc4,#44a08d)' : 'rgba(78,205,196,0.2)'};color:${dev.subscription_type === 'annual' && !isPending ? '#fff' : '#4ecdc4'};border:1px solid rgba(78,205,196,0.4);">سنوي ${dev.subscription_type === 'annual' && !isPending ? '✓' : ''}</button>
-              <button onclick="setSubscription(${dev.id}, 'lifetime')" style="width:auto;padding:8px 15px;margin:0;font-size:12px;background:${dev.subscription_type === 'lifetime' && !isPending ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'rgba(245,158,11,0.2)'};color:${dev.subscription_type === 'lifetime' && !isPending ? '#fff' : '#f59e0b'};border:1px solid rgba(245,158,11,0.4);">مدى الحياة ${dev.subscription_type === 'lifetime' && !isPending ? '✓' : ''}</button>
-              <button class="secondary" onclick="updateDeviceLimit(${dev.id}, ${dev.transaction_limit ?? 100})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;background:rgba(99,102,241,0.25);border:1px solid rgba(99,102,241,0.4);" title="الحد الحالي">الحد: ${dev.transaction_limit === -1 ? '∞' : (dev.transaction_limit ?? 100)}</button>
-              <button class="secondary" onclick="copyDeviceId('${dev.device_id}')" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">نسخ المعرف</button>
-              <button class="danger" onclick="deleteDevice(${dev.id})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">حذف</button>
-            </div>
-          </li>
-        `;
-      }).join('');
-    }
+          </div>
+          <div class="device-actions">
+            ${isPending
+              ? `<button class="btn btn-amber btn-sm" onclick="activateDevice(${dev.id})">تفعيل الآن</button>`
+              : `<button class="btn btn-ghost btn-sm" onclick="deactivateDevice(${dev.id})">إلغاء التفعيل</button>`
+            }
+            <button class="btn btn-ghost btn-sm" onclick="editDevice(${dev.id})" style="background:var(--indigo-dim);color:#a5b4fc;border-color:rgba(99,102,241,0.2);">تعديل</button>
+            <button class="btn btn-sm" onclick="setSubscription(${dev.id}, 'annual')"
+              style="background:${annualActive ? 'var(--teal-dim)' : 'rgba(255,255,255,0.05)'};color:${annualActive ? 'var(--teal-light)' : 'var(--text-muted)'};border:1px solid ${annualActive ? 'rgba(14,165,160,0.3)' : 'var(--border)'};">
+              سنوي${annualActive ? ' ✓' : ''}
+            </button>
+            <button class="btn btn-sm" onclick="setSubscription(${dev.id}, 'lifetime')"
+              style="background:${lifetimeActive ? 'var(--amber-dim)' : 'rgba(255,255,255,0.05)'};color:${lifetimeActive ? 'var(--amber)' : 'var(--text-muted)'};border:1px solid ${lifetimeActive ? 'rgba(245,158,11,0.3)' : 'var(--border)'};">
+              مدى الحياة${lifetimeActive ? ' ✓' : ''}
+            </button>
+            <button class="btn btn-ghost btn-sm" onclick="updateDeviceLimit(${dev.id}, ${dev.transaction_limit ?? 100})"
+              style="background:var(--indigo-dim);color:#a5b4fc;border-color:rgba(99,102,241,0.2);">
+              الحد: ${limitVal}
+            </button>
+            <button class="btn btn-ghost btn-sm" onclick="copyDeviceId('${dev.device_id}')">نسخ المعرف</button>
+            <button class="btn btn-red btn-sm" onclick="deleteDevice(${dev.id})">حذف</button>
+          </div>
+        </li>
+      `;
+    }).join('');
+  }
 
-    function activateDevice(id) {
-      const dev = devices.find(d => d.id === id);
-      document.getElementById('activate-device-id').value = id;
-      document.getElementById('activate-customer-name').value = dev?.customer_name || '';
-      document.querySelector('input[name="act-sub-type"][value="annual"]').checked = true;
-      highlightActivateType();
-      document.getElementById('activate-modal').classList.remove('hidden');
-    }
+  /* ── ACTIVATE ── */
+  function activateDevice(id) {
+    const dev = devices.find(d => d.id === id);
+    document.getElementById('activate-device-id').value = id;
+    document.getElementById('activate-customer-name').value = dev?.customer_name || '';
+    document.querySelector('input[name="act-sub-type"][value="annual"]').checked = true;
+    highlightActivateType();
+    document.getElementById('activate-modal').classList.remove('hidden');
+  }
 
-    function closeActivateModal() {
-      document.getElementById('activate-modal').classList.add('hidden');
-    }
+  function closeActivateModal() {
+    document.getElementById('activate-modal').classList.add('hidden');
+  }
 
-    function confirmActivate() {
-      const id = parseInt(document.getElementById('activate-device-id').value);
-      const customerName = document.getElementById('activate-customer-name').value;
-      const subType = document.querySelector('input[name="act-sub-type"]:checked')?.value || 'annual';
+  function confirmActivate() {
+    const id = parseInt(document.getElementById('activate-device-id').value);
+    const customerName = document.getElementById('activate-customer-name').value;
+    const subType = document.querySelector('input[name="act-sub-type"]:checked')?.value || 'annual';
+    fetch(`/api/admin/devices/${id}/activate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+      body: JSON.stringify({ customer_name: customerName || undefined, subscription_type: subType })
+    })
+    .then(r => r.json())
+    .then(updated => {
+      const idx = devices.findIndex(d => d.id === id);
+      if (idx !== -1) { devices[idx] = updated; renderDevices(); }
+      closeActivateModal();
+      showToast(`✓ تم التفعيل — ${subType === 'lifetime' ? 'مدى الحياة' : 'سنوي'}`);
+    });
+  }
 
-      fetch(`/api/admin/devices/${id}/activate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-        body: JSON.stringify({ customer_name: customerName || undefined, subscription_type: subType })
-      })
-      .then(res => res.json())
+  function highlightActivateType() {
+    const val = document.querySelector('input[name="act-sub-type"]:checked')?.value;
+    document.getElementById('act-label-annual').className = 'type-option' + (val === 'annual' ? ' selected-annual' : '');
+    document.getElementById('act-label-lifetime').className = 'type-option' + (val === 'lifetime' ? ' selected-lifetime' : '');
+  }
+
+  function deactivateDevice(id) {
+    if (!confirm('هل تريد إلغاء تفعيل هذا الجهاز؟')) return;
+    fetch(`/api/admin/devices/${id}/deactivate`, { method: 'POST', headers: { 'x-admin-password': adminPassword } })
+      .then(r => r.json())
       .then(updated => {
         const idx = devices.findIndex(d => d.id === id);
         if (idx !== -1) { devices[idx] = updated; renderDevices(); }
-        closeActivateModal();
-        showToast(`تم تفعيل الجهاز - ${subType === 'lifetime' ? 'مدى الحياة' : 'سنوي'}`);
+        showToast('تم إلغاء التفعيل');
       });
-    }
+  }
 
-    function highlightActivateType() {
-      const val = document.querySelector('input[name="act-sub-type"]:checked')?.value;
-      document.getElementById('act-label-annual').style.borderColor = val === 'annual' ? '#4ecdc4' : 'transparent';
-      document.getElementById('act-label-lifetime').style.borderColor = val === 'lifetime' ? '#f59e0b' : 'transparent';
-    }
+  function editDevice(id) {
+    const dev = devices.find(d => d.id === id);
+    if (!dev) return;
+    const customerName = prompt('اسم العميل:', dev.customer_name || '') ?? dev.customer_name;
+    const notes = prompt('ملاحظات:', dev.notes || '') ?? dev.notes;
+    fetch(`/api/admin/devices/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+      body: JSON.stringify({ customer_name: customerName, notes })
+    })
+    .then(r => r.json())
+    .then(updated => {
+      const idx = devices.findIndex(d => d.id === id);
+      if (idx !== -1) { devices[idx] = updated; renderDevices(); }
+      showToast('✓ تم تحديث البيانات');
+    });
+  }
 
-    function deactivateDevice(id) {
-      if (!confirm('هل تريد إلغاء تفعيل هذا الجهاز؟')) return;
-      fetch(`/api/admin/devices/${id}/deactivate`, {
-        method: 'POST',
-        headers: { 'x-admin-password': adminPassword }
-      })
-      .then(res => res.json())
-      .then(updated => {
-        const idx = devices.findIndex(d => d.id === id);
-        if (idx !== -1) { devices[idx] = updated; renderDevices(); }
-        showToast('تم إلغاء تفعيل الجهاز');
-      });
-    }
-
-    function editDevice(id) {
-      const dev = devices.find(d => d.id === id);
-      if (!dev) return;
-      const customerName = prompt('اسم العميل:', dev.customer_name || '') ?? dev.customer_name;
-      const notes = prompt('ملاحظات:', dev.notes || '') ?? dev.notes;
-      fetch(`/api/admin/devices/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-        body: JSON.stringify({ customer_name: customerName, notes })
-      })
-      .then(res => res.json())
-      .then(updated => {
-        const idx = devices.findIndex(d => d.id === id);
-        if (idx !== -1) { devices[idx] = updated; renderDevices(); }
-        showToast('تم تحديث البيانات');
-      });
-    }
-
-    function deleteDevice(id) {
-      if (!confirm('هل تريد حذف هذا السجل نهائياً؟')) return;
-      fetch(`/api/admin/devices/${id}`, {
-        method: 'DELETE',
-        headers: { 'x-admin-password': adminPassword }
-      })
+  function deleteDevice(id) {
+    if (!confirm('هل تريد حذف هذا السجل نهائياً؟')) return;
+    fetch(`/api/admin/devices/${id}`, { method: 'DELETE', headers: { 'x-admin-password': adminPassword } })
       .then(() => {
         devices = devices.filter(d => d.id !== id);
         renderDevices();
         showToast('تم حذف السجل');
       });
-    }
+  }
 
-    function copyDeviceId(deviceId) {
-      navigator.clipboard.writeText(deviceId);
-      showToast('تم نسخ معرف الجهاز');
-    }
+  function copyDeviceId(deviceId) {
+    navigator.clipboard.writeText(deviceId);
+    showToast('✓ تم نسخ معرف الجهاز');
+  }
 
-    function logout() {
-      adminPassword = '';
-      document.getElementById('login-page').classList.remove('hidden');
-      document.getElementById('admin-page').classList.add('hidden');
-      document.getElementById('password-input').value = '';
-    }
+  function setSubscription(id, type) {
+    const typeLabel = type === 'annual' ? 'سنوي (360 يوم)' : 'مدى الحياة';
+    if (!confirm(`تعيين الاشتراك كـ "${typeLabel}"؟`)) return;
+    fetch(`/api/admin/devices/${id}/subscription`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+      body: JSON.stringify({ subscription_type: type })
+    })
+    .then(r => r.json())
+    .then(updated => {
+      const idx = devices.findIndex(d => d.id === id);
+      if (idx !== -1) { devices[idx] = updated; renderDevices(); }
+      showToast(`✓ الاشتراك: ${typeLabel}`);
+    })
+    .catch(() => showToast('حدث خطأ'));
+  }
 
-    function showToast(message) {
-      const toast = document.createElement('div');
-      toast.className = 'toast';
-      toast.textContent = message;
-      document.body.appendChild(toast);
-      setTimeout(() => toast.remove(), 3000);
-    }
+  function updateDeviceLimit(id, currentLimit) {
+    const newLimit = prompt(`الحد الحالي: ${currentLimit === -1 ? 'غير محدود' : currentLimit}\nأدخل الحد الجديد (-1 = غير محدود):`, currentLimit);
+    if (newLimit === null) return;
+    const limit = parseInt(newLimit);
+    if (isNaN(limit)) { showToast('رقم غير صحيح'); return; }
+    fetch(`/api/admin/devices/${id}/limit`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+      body: JSON.stringify({ transaction_limit: limit })
+    })
+    .then(r => r.json())
+    .then(updated => {
+      const idx = devices.findIndex(d => d.id === id);
+      if (idx !== -1) { devices[idx] = updated; renderDevices(); }
+      showToast(`✓ الحد: ${limit === -1 ? 'غير محدود' : limit}`);
+    });
+  }
 
-    function loadSettings() {
-      fetch('/api/admin/settings', {
-        headers: { 'x-admin-password': adminPassword }
-      })
-      .then(res => res.json())
-      .then(settings => {
-        document.getElementById('settings-whatsapp').value = settings.whatsapp || '';
-        document.getElementById('settings-phone').value = settings.phone || '';
-        document.getElementById('settings-facebook').value = settings.facebook || '';
-        document.getElementById('settings-website').value = settings.website || '';
-        document.getElementById('settings-annual-price').value = settings.annual_price || '';
-        document.getElementById('settings-lifetime-price').value = settings.lifetime_price || '';
-      });
-    }
+  function getDaysRemaining(activated_at, subscription_type) {
+    if (!activated_at) return null;
+    if (subscription_type === 'lifetime') return Infinity;
+    const exp = new Date(new Date(activated_at).getTime() + SUBSCRIPTION_DAYS * 86400000);
+    return Math.ceil((exp - new Date()) / 86400000);
+  }
 
-    function saveSettings() {
-      const whatsapp = document.getElementById('settings-whatsapp').value;
-      const phone = document.getElementById('settings-phone').value;
-      const facebook = document.getElementById('settings-facebook').value;
-      const website = document.getElementById('settings-website').value;
-      const annual_price = document.getElementById('settings-annual-price').value;
-      const lifetime_price = document.getElementById('settings-lifetime-price').value;
-
-      fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-admin-password': adminPassword
-        },
-        body: JSON.stringify({ whatsapp, phone, facebook, website, annual_price, lifetime_price })
-      })
-      .then(res => res.json())
-      .then(() => {
-        const saved = document.getElementById('settings-saved');
-        saved.classList.add('show');
-        setTimeout(() => saved.classList.remove('show'), 2000);
-        showToast('تم حفظ الإعدادات');
-      });
-    }
-
-    // Announcements
-    let announcements = [];
-
-    function loadAnnouncements() {
-      fetch('/api/admin/announcements', {
-        headers: { 'x-admin-password': adminPassword }
-      })
-      .then(res => res.json())
-      .then(data => {
-        announcements = data;
-        renderAnnouncements();
-      })
+  /* ── ANNOUNCEMENTS ── */
+  function loadAnnouncements() {
+    fetch('/api/admin/announcements', { headers: { 'x-admin-password': adminPassword } })
+      .then(r => r.json())
+      .then(data => { announcements = data; renderAnnouncements(); })
       .catch(() => {
-        document.getElementById('announcements-list').innerHTML = '<li class="empty">تعذر تحميل الإعلانات</li>';
+        document.getElementById('announcements-list').innerHTML = '<li class="empty-state">تعذر تحميل الإعلانات</li>';
       });
-    }
+  }
 
-    function renderAnnouncements() {
-      const list = document.getElementById('announcements-list');
-      if (!announcements.length) {
-        list.innerHTML = '<li class="empty">لا توجد إعلانات بعد. أضف أول إعلان أعلاه.</li>';
-        return;
-      }
-      list.innerHTML = announcements.map(ann => {
-        const date = new Date(ann.created_at).toLocaleString('ar');
-        return `
-          <li class="code-item" style="border-right:4px solid ${ann.is_active ? '#4ecdc4' : '#6b7280'};">
-            <div class="code-info">
-              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
-                <span style="background:${ann.is_active ? '#4ecdc422' : 'rgba(255,255,255,0.08)'};color:${ann.is_active ? '#4ecdc4' : 'rgba(255,255,255,0.4)'};padding:3px 10px;border-radius:20px;font-size:12px;font-weight:700;">${ann.is_active ? 'نشط' : 'مخفي'}</span>
-                <strong style="font-size:15px;">${ann.title}</strong>
-              </div>
-              <div style="color:rgba(255,255,255,0.7);font-size:13px;margin-bottom:6px;white-space:pre-wrap;">${ann.body}</div>
-              <div class="code-meta">${date}</div>
-            </div>
-            <div class="code-actions" style="margin-top:10px;">
-              <button class="secondary" onclick="toggleAnnouncement(${ann.id}, ${!ann.is_active})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">${ann.is_active ? 'إخفاء' : 'تفعيل'}</button>
-              <button class="danger" onclick="deleteAnnouncement(${ann.id})" style="width:auto;padding:8px 15px;margin:0;font-size:12px;">حذف</button>
-            </div>
-          </li>
-        `;
-      }).join('');
+  function renderAnnouncements() {
+    const list = document.getElementById('announcements-list');
+    if (!announcements.length) {
+      list.innerHTML = '<li class="empty-state">لا توجد إعلانات. أضف أول إعلان أعلاه.</li>';
+      return;
     }
+    list.innerHTML = announcements.map(ann => {
+      const date = new Date(ann.created_at).toLocaleString('ar');
+      return `
+        <li class="ann-item" style="border-right:3px solid ${ann.is_active ? 'var(--teal)' : 'rgba(255,255,255,0.1)'};">
+          <div class="ann-top">
+            <span class="badge ${ann.is_active ? 'badge-teal' : 'badge-muted'}">${ann.is_active ? 'نشط' : 'مخفي'}</span>
+            <span class="ann-title">${ann.title}</span>
+          </div>
+          <div class="ann-body">${ann.body}</div>
+          <div class="ann-date">${date}</div>
+          <div class="ann-actions">
+            <button class="btn btn-ghost btn-sm" onclick="toggleAnnouncement(${ann.id}, ${!ann.is_active})">${ann.is_active ? 'إخفاء' : 'تفعيل'}</button>
+            <button class="btn btn-red btn-sm" onclick="deleteAnnouncement(${ann.id})">حذف</button>
+          </div>
+        </li>
+      `;
+    }).join('');
+  }
 
-    function createAnnouncement() {
-      const title = document.getElementById('ann-title').value.trim();
-      const body = document.getElementById('ann-body').value.trim();
-      if (!title || !body) { showToast('أدخل العنوان والنص'); return; }
-      fetch('/api/admin/announcements', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-        body: JSON.stringify({ title, body })
-      })
-      .then(res => res.json())
-      .then(ann => {
-        announcements.unshift(ann);
-        renderAnnouncements();
-        document.getElementById('ann-title').value = '';
-        document.getElementById('ann-body').value = '';
-        showToast('تم نشر الإعلان');
+  function createAnnouncement() {
+    const title = document.getElementById('ann-title').value.trim();
+    const body = document.getElementById('ann-body').value.trim();
+    if (!title || !body) { showToast('أدخل العنوان والنص'); return; }
+    fetch('/api/admin/announcements', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+      body: JSON.stringify({ title, body })
+    })
+    .then(r => r.json())
+    .then(ann => {
+      announcements.unshift(ann);
+      renderAnnouncements();
+      document.getElementById('ann-title').value = '';
+      document.getElementById('ann-body').value = '';
+      showToast('✓ تم نشر الإعلان');
+    });
+  }
+
+  function toggleAnnouncement(id, newActive) {
+    fetch(`/api/admin/announcements/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+      body: JSON.stringify({ is_active: newActive })
+    })
+    .then(r => r.json())
+    .then(updated => {
+      const idx = announcements.findIndex(a => a.id === id);
+      if (idx !== -1) { announcements[idx] = updated; renderAnnouncements(); }
+      showToast(newActive ? '✓ تم تفعيل الإعلان' : 'تم إخفاء الإعلان');
+    });
+  }
+
+  function deleteAnnouncement(id) {
+    if (!confirm('هل تريد حذف هذا الإعلان نهائياً؟')) return;
+    fetch(`/api/admin/announcements/${id}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-password': adminPassword }
+    })
+    .then(() => {
+      announcements = announcements.filter(a => a.id !== id);
+      renderAnnouncements();
+      showToast('تم حذف الإعلان');
+    });
+  }
+
+  /* ── SETTINGS ── */
+  function loadSettings() {
+    fetch('/api/admin/settings', { headers: { 'x-admin-password': adminPassword } })
+      .then(r => r.json())
+      .then(s => {
+        document.getElementById('settings-whatsapp').value = s.whatsapp || '';
+        document.getElementById('settings-phone').value = s.phone || '';
+        document.getElementById('settings-facebook').value = s.facebook || '';
+        document.getElementById('settings-website').value = s.website || '';
+        document.getElementById('settings-annual-price').value = s.annual_price || '';
+        document.getElementById('settings-lifetime-price').value = s.lifetime_price || '';
       });
-    }
+  }
 
-    function toggleAnnouncement(id, newActive) {
-      fetch(`/api/admin/announcements/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-        body: JSON.stringify({ is_active: newActive })
-      })
-      .then(res => res.json())
-      .then(updated => {
-        const idx = announcements.findIndex(a => a.id === id);
-        if (idx !== -1) { announcements[idx] = updated; renderAnnouncements(); }
-        showToast(newActive ? 'تم تفعيل الإعلان' : 'تم إخفاء الإعلان');
-      });
-    }
+  function saveSettings() {
+    const body = {
+      whatsapp: document.getElementById('settings-whatsapp').value,
+      phone: document.getElementById('settings-phone').value,
+      facebook: document.getElementById('settings-facebook').value,
+      website: document.getElementById('settings-website').value,
+      annual_price: document.getElementById('settings-annual-price').value,
+      lifetime_price: document.getElementById('settings-lifetime-price').value,
+    };
+    fetch('/api/admin/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
+      body: JSON.stringify(body)
+    })
+    .then(r => r.json())
+    .then(() => {
+      const el = document.getElementById('settings-saved');
+      el.style.opacity = '1';
+      setTimeout(() => el.style.opacity = '0', 2200);
+      showToast('✓ تم حفظ الإعدادات');
+    });
+  }
 
-    function deleteAnnouncement(id) {
-      if (!confirm('هل تريد حذف هذا الإعلان نهائياً؟')) return;
-      fetch(`/api/admin/announcements/${id}`, {
-        method: 'DELETE',
-        headers: { 'x-admin-password': adminPassword }
-      })
-      .then(() => {
-        announcements = announcements.filter(a => a.id !== id);
-        renderAnnouncements();
-        showToast('تم حذف الإعلان');
-      });
-    }
-
-    // Set subscription type (annual / lifetime) → auto sets limit to unlimited
-    function setSubscription(id, type) {
-      const typeLabel = type === 'annual' ? 'سنوي (360 يوم)' : 'مدى الحياة';
-      if (!confirm(`تعيين الاشتراك كـ "${typeLabel}" لهذا الجهاز؟\nسيصير الحد غير محدود تلقائياً.`)) return;
-      fetch(`/api/admin/devices/${id}/subscription`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-        body: JSON.stringify({ subscription_type: type })
-      })
-      .then(res => res.json())
-      .then(updated => {
-        const idx = devices.findIndex(d => d.id === id);
-        if (idx !== -1) { devices[idx] = updated; renderDevices(); }
-        showToast(`تم تعيين الاشتراك: ${typeLabel} — الحد: غير محدود`);
-      })
-      .catch(() => showToast('حدث خطأ، حاول مرة أخرى'));
-    }
-
-    // Device limit management
-    function updateDeviceLimit(id, currentLimit) {
-      const newLimit = prompt(`حد المعاملات الحالي: ${currentLimit === -1 ? 'غير محدود' : currentLimit}\nأدخل الحد الجديد (-1 = غير محدود):`, currentLimit);
-      if (newLimit === null) return;
-      const limit = parseInt(newLimit);
-      if (isNaN(limit)) { showToast('رقم غير صحيح'); return; }
-      fetch(`/api/admin/devices/${id}/limit`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-admin-password': adminPassword },
-        body: JSON.stringify({ transaction_limit: limit })
-      })
-      .then(res => res.json())
-      .then(updated => {
-        const idx = devices.findIndex(d => d.id === id);
-        if (idx !== -1) { devices[idx] = updated; renderDevices(); }
-        showToast(`تم تحديث الحد إلى: ${limit === -1 ? 'غير محدود' : limit}`);
-      });
-    }
-
-    function getDaysRemaining(activated_at, subscription_type) {
-      if (!activated_at) return null;
-      if (subscription_type === 'lifetime') return Infinity;
-      const activatedDate = new Date(activated_at);
-      const expiryDate = new Date(activatedDate.getTime() + SUBSCRIPTION_DAYS * 24 * 60 * 60 * 1000);
-      const now = new Date();
-      const diff = expiryDate.getTime() - now.getTime();
-      return Math.ceil(diff / (1000 * 60 * 60 * 24));
-    }
-
-    function getDaysClass(days) {
-      if (days === null) return '';
-      if (days === Infinity) return 'days-ok';
-      if (days <= 0) return 'days-expired';
-      if (days <= 30) return 'days-warning';
-      return 'days-ok';
-    }
-
-  </script>
+  /* ── TOAST ── */
+  function showToast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+  }
+</script>
 </body>
 </html>
