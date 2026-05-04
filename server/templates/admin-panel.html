@@ -393,7 +393,7 @@
         <h2 style="margin:0;color:#f59e0b;">طلبات التفعيل من الأجهزة</h2>
         <button class="secondary" onclick="loadDevices()" style="width:auto;padding:8px 20px;margin:0;font-size:13px;">تحديث</button>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:15px;">
         <div class="stat-card" style="background:rgba(245,158,11,0.1);">
           <div class="stat-number" id="pending-count" style="color:#f59e0b;">0</div>
           <div class="stat-label">معلق</div>
@@ -402,6 +402,15 @@
           <div class="stat-number" id="activated-count" style="color:#4ecdc4;">0</div>
           <div class="stat-label">مفعل</div>
         </div>
+      </div>
+      <div style="position:relative;margin-bottom:15px;">
+        <input
+          type="text"
+          id="device-search"
+          placeholder="🔍  ابحث بمعرف الجهاز أو اسم العميل..."
+          oninput="renderDevices()"
+          style="margin:0;padding-right:16px;padding-left:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);border-radius:10px;color:#fff;font-size:14px;width:100%;box-sizing:border-box;"
+        >
       </div>
       <ul class="code-list" id="device-list">
         <li class="loading">جاري التحميل...</li>
@@ -545,12 +554,25 @@
       document.getElementById('pending-count').textContent = pending;
       document.getElementById('activated-count').textContent = activated;
 
+      const searchTerm = (document.getElementById('device-search')?.value || '').trim().toLowerCase();
+      const filtered = searchTerm
+        ? devices.filter(d =>
+            (d.device_id || '').toLowerCase().includes(searchTerm) ||
+            (d.customer_name || '').toLowerCase().includes(searchTerm)
+          )
+        : devices;
+
       if (devices.length === 0) {
         list.innerHTML = '<li class="empty">لا توجد طلبات تفعيل بعد. سيظهر هنا معرف الجهاز عند فتح التطبيق.</li>';
         return;
       }
 
-      list.innerHTML = devices.map(dev => {
+      if (filtered.length === 0) {
+        list.innerHTML = '<li class="empty">لا توجد نتائج مطابقة للبحث.</li>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(dev => {
         const isPending = dev.status === 'pending';
         const statusColor = isPending ? '#f59e0b' : '#4ecdc4';
         const statusLabel = isPending ? 'معلق' : 'مفعل';
