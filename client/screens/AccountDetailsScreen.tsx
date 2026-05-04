@@ -1068,100 +1068,6 @@ export default function AccountDetailsScreen() {
 
   const renderHeader = () => (
     <View>
-      <View
-        style={[styles.accountCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
-      >
-        <View style={styles.accountCardRow}>
-          <View style={styles.accountBalanceSide}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              {selectedCurrencyBalance !== 0 ? (
-                <ThemedText type="small" style={{ color: selectedCurrencyBalance > 0 ? theme.success : theme.error, fontSize: 11 }}>
-                  {selectedCurrencyBalance > 0 ? "له" : "عليه"}
-                </ThemedText>
-              ) : null}
-              <ThemedText type="body" style={{ color: selectedCurrencyBalance >= 0 ? theme.success : theme.error, fontWeight: "700" }}>
-                {Math.abs(selectedCurrencyBalance).toLocaleString("en-US")} {getCurrencySymbol(selectedCurrency)}
-              </ThemedText>
-            </View>
-          </View>
-
-          <View style={styles.accountNameSide}>
-            <ThemedText type="body" style={{ fontWeight: "700" }} numberOfLines={1}>{account.name}</ThemedText>
-            <View style={{ flexDirection: "row", gap: 4 }}>
-              <View style={[styles.accountTypeBadge, { backgroundColor: getTypeColor() + "15" }]}>
-                <ThemedText type="small" style={{ color: getTypeColor(), fontSize: 10 }}>
-                  {getAccountTypeName(account.type, account.systemType)}
-                </ThemedText>
-              </View>
-              {account.isEssential ? (
-                <View style={[styles.accountTypeBadge, { backgroundColor: theme.warning + "15" }]}>
-                  <ThemedText type="small" style={{ color: theme.warning, fontSize: 10 }}>
-                    أساسي
-                  </ThemedText>
-                </View>
-              ) : null}
-            </View>
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.toolbarRow}>
-        <View style={styles.currencyChipsRow}>
-          {activeCurrencies.map((cur) => {
-            const isSelected = cur === selectedCurrency;
-            return (
-              <Pressable
-                key={cur}
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setSelectedCurrency(cur);
-                }}
-                style={[
-                  styles.currencyChipBtn,
-                  {
-                    backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
-                    borderColor: isSelected ? theme.primary : theme.border,
-                  },
-                ]}
-              >
-                <ThemedText
-                  type="small"
-                  style={{ color: isSelected ? "#FFFFFF" : theme.text, fontWeight: isSelected ? "700" : "400" }}
-                >
-                  {getCurrencySymbol(cur)} {cur}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
-        <View style={styles.toolbarActions}>
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setShowFilterModal(true);
-            }}
-            style={[styles.iconButton, { backgroundColor: hasActiveFilters ? theme.primary : theme.backgroundSecondary }]}
-          >
-            <Feather name="filter" size={16} color={hasActiveFilters ? "#FFFFFF" : theme.text} />
-          </Pressable>
-          <Pressable
-            onPress={printStatement}
-            style={[styles.iconButton, { backgroundColor: theme.primary }]}
-            testID="button-print"
-          >
-            <Feather name="printer" size={16} color="#FFFFFF" />
-          </Pressable>
-          <Pressable
-            onPress={sharePDF}
-            style={[styles.iconButton, { backgroundColor: theme.success }]}
-            testID="button-share-pdf"
-          >
-            <Feather name="share" size={16} color="#FFFFFF" />
-          </Pressable>
-        </View>
-      </View>
-
-
       {filteredStatements.length > 0 ? (
         <>
           <View style={styles.statementTitleRow}>
@@ -1170,7 +1076,7 @@ export default function AccountDetailsScreen() {
               {filteredStatements.filter(s => !s.isOpeningBalance).length} عملية
             </ThemedText>
           </View>
-          
+
           <View style={[styles.tableHeader, { backgroundColor: theme.primary }]}>
             <View style={styles.reconcileCol}>
               <Feather name="check-square" size={12} color="#FFFFFF" />
@@ -1307,6 +1213,79 @@ export default function AccountDetailsScreen() {
   return (
     <GradientBackground>
       <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+        {/* بطاقة الحساب */}
+        <View style={[styles.accountCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder, marginHorizontal: Spacing.sm, marginTop: Spacing.sm }]}>
+          <View style={styles.accountCardRow}>
+            <View style={styles.accountBalanceSide}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                {selectedCurrencyBalance !== 0 ? (
+                  <ThemedText type="small" style={{ color: selectedCurrencyBalance > 0 ? theme.success : theme.error, fontSize: 11 }}>
+                    {selectedCurrencyBalance > 0 ? "له" : "عليه"}
+                  </ThemedText>
+                ) : null}
+                <ThemedText type="body" style={{ color: selectedCurrencyBalance >= 0 ? theme.success : theme.error, fontWeight: "700" }}>
+                  {Math.abs(selectedCurrencyBalance).toLocaleString("en-US")} {getCurrencySymbol(selectedCurrency)}
+                </ThemedText>
+              </View>
+            </View>
+            <View style={styles.accountNameSide}>
+              <ThemedText type="body" style={{ fontWeight: "700" }} numberOfLines={1}>{account.name}</ThemedText>
+              <View style={{ flexDirection: "row", gap: 4 }}>
+                <View style={[styles.accountTypeBadge, { backgroundColor: getTypeColor() + "15" }]}>
+                  <ThemedText type="small" style={{ color: getTypeColor(), fontSize: 10 }}>
+                    {getAccountTypeName(account.type, account.systemType)}
+                  </ThemedText>
+                </View>
+                {account.isEssential ? (
+                  <View style={[styles.accountTypeBadge, { backgroundColor: theme.warning + "15" }]}>
+                    <ThemedText type="small" style={{ color: theme.warning, fontSize: 10 }}>أساسي</ThemedText>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* شريط العملات والأدوات */}
+        <View style={[styles.toolbarRow, { paddingHorizontal: Spacing.sm }]}>
+          <View style={styles.currencyChipsRow}>
+            {activeCurrencies.map((cur) => {
+              const isSelected = cur === selectedCurrency;
+              return (
+                <Pressable
+                  key={cur}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setSelectedCurrency(cur);
+                  }}
+                  style={[styles.currencyChipBtn, {
+                    backgroundColor: isSelected ? theme.primary : theme.backgroundSecondary,
+                    borderColor: isSelected ? theme.primary : theme.border,
+                  }]}
+                >
+                  <ThemedText type="small" style={{ color: isSelected ? "#FFFFFF" : theme.text, fontWeight: isSelected ? "700" : "400" }}>
+                    {getCurrencySymbol(cur)} {cur}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={styles.toolbarActions}>
+            <Pressable
+              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setShowFilterModal(true); }}
+              style={[styles.iconButton, { backgroundColor: hasActiveFilters ? theme.primary : theme.backgroundSecondary }]}
+            >
+              <Feather name="filter" size={16} color={hasActiveFilters ? "#FFFFFF" : theme.text} />
+            </Pressable>
+            <Pressable onPress={printStatement} style={[styles.iconButton, { backgroundColor: theme.primary }]} testID="button-print">
+              <Feather name="printer" size={16} color="#FFFFFF" />
+            </Pressable>
+            <Pressable onPress={sharePDF} style={[styles.iconButton, { backgroundColor: theme.success }]} testID="button-share-pdf">
+              <Feather name="share" size={16} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        </View>
+
         {/* شريط البحث خارج FlatList — يمنع اختفاء الكيبورد */}
         <View style={[styles.searchBarRow, {
           backgroundColor: theme.backgroundSecondary,
