@@ -64,6 +64,7 @@ export default function AccountManagementScreen({ navigation }: any) {
   const [lockedCurrencies, setLockedCurrencies] = useState<string[]>([]);
   const [activeCurrencies, setActiveCurrencies] = useState<string[]>(["USD", "IQD"]);
   const [deleteConfirm, setDeleteConfirm] = useState<Account | null>(null);
+  const [deleteError, setDeleteError] = useState<{ name: string; count: number } | null>(null);
 
   const loadAccounts = useCallback(async () => {
     const [acc, settings] = await Promise.all([getAccounts(), getSettings()]);
@@ -126,7 +127,7 @@ export default function AccountManagementScreen({ navigation }: any) {
   const requestDeleteAccount = async (account: Account) => {
     const txns = await getTransactionsForAccount(account.id);
     if (txns.length > 0) {
-      Alert.alert("لا يمكن الحذف", `الحساب "${account.name}" يحتوي على ${txns.length} قيد. احذف القيود أولاً ثم أعد المحاولة.`);
+      setDeleteError({ name: account.name, count: txns.length });
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -241,6 +242,27 @@ export default function AccountManagementScreen({ navigation }: any) {
           </View>
         }
       />
+
+      {/* نافذة خطأ: الحساب يحتوي على قيود */}
+      <Modal visible={deleteError !== null} animationType="fade" transparent>
+        <View style={styles.deleteOverlay}>
+          <View style={[styles.deleteDialog, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={[styles.deleteIconCircle, { backgroundColor: theme.warning + "20" }]}>
+              <Feather name="alert-triangle" size={28} color={theme.warning} />
+            </View>
+            <ThemedText type="h4" style={{ textAlign: "center", marginTop: Spacing.md }}>لا يمكن الحذف</ThemedText>
+            <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.sm }}>
+              {deleteError ? `الحساب "${deleteError.name}" يحتوي على ${deleteError.count} قيد. احذف القيود أولاً ثم أعد المحاولة.` : ""}
+            </ThemedText>
+            <Pressable
+              onPress={() => setDeleteError(null)}
+              style={[styles.deleteBtn, { backgroundColor: theme.primary, marginTop: Spacing.xl, width: "100%" }]}
+            >
+              <ThemedText type="body" style={{ color: "#FFFFFF", fontWeight: "700" }}>حسناً</ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       {/* نافذة تأكيد الحذف */}
       <Modal visible={deleteConfirm !== null} animationType="fade" transparent>
