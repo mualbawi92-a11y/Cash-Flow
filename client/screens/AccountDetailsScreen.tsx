@@ -1161,53 +1161,6 @@ export default function AccountDetailsScreen() {
         </View>
       </View>
 
-      {/* شريط البحث */}
-      <View style={[styles.searchBarRow, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-        <Feather name="search" size={16} color={searchQuery ? theme.primary : theme.textSecondary} />
-        <TextInput
-          style={[styles.searchInput, { color: theme.text }]}
-          placeholder="بحث في التفاصيل، التاريخ، المبلغ..."
-          placeholderTextColor={theme.textSecondary}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          textAlign="right"
-          returnKeyType="search"
-        />
-        {searchQuery.length > 0 ? (
-          <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
-            <Feather name="x-circle" size={16} color={theme.textSecondary} />
-          </Pressable>
-        ) : null}
-      </View>
-
-      {hasActiveFilters ? (
-        <View style={styles.activeFiltersRow}>
-          {startDate ? (
-            <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
-              <ThemedText type="small" style={{ color: theme.primary }}>
-                من {startDate.toLocaleDateString("en-GB")}
-              </ThemedText>
-            </View>
-          ) : null}
-          {endDate ? (
-            <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
-              <ThemedText type="small" style={{ color: theme.primary }}>
-                إلى {endDate.toLocaleDateString("en-GB")}
-              </ThemedText>
-            </View>
-          ) : null}
-          {selectedTypes.length > 0 ? (
-            <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
-              <ThemedText type="small" style={{ color: theme.primary }}>
-                {selectedTypes.length} نوع
-              </ThemedText>
-            </View>
-          ) : null}
-          <Pressable onPress={clearFilters}>
-            <ThemedText type="small" style={{ color: theme.error }}>مسح</ThemedText>
-          </Pressable>
-        </View>
-      ) : null}
 
       {filteredStatements.length > 0 ? (
         <>
@@ -1353,27 +1306,84 @@ export default function AccountDetailsScreen() {
 
   return (
     <GradientBackground>
-      <FlatList
-        style={[styles.list, { backgroundColor: "#FFFFFF" }]}
-        contentContainerStyle={{
-          paddingTop: Spacing.md,
-          paddingBottom: insets.bottom + Spacing.xl,
-          paddingHorizontal: Spacing.sm,
-          flexGrow: 1,
-          backgroundColor: "#FFFFFF",
-        }}
-        scrollIndicatorInsets={{ bottom: insets.bottom }}
-        data={filteredStatements}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={renderHeader}
-        ListEmptyComponent={renderEmpty}
-        renderItem={renderItem}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="none"
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
-        }
-      />
+      <View style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+        {/* شريط البحث خارج FlatList — يمنع اختفاء الكيبورد */}
+        <View style={[styles.searchBarRow, {
+          backgroundColor: theme.backgroundSecondary,
+          borderColor: theme.border,
+          marginHorizontal: Spacing.sm,
+          marginTop: Spacing.xs,
+          marginBottom: 0,
+        }]}>
+          <Feather name="search" size={16} color={searchQuery ? theme.primary : theme.textSecondary} />
+          <TextInput
+            style={[styles.searchInput, { color: theme.text }]}
+            placeholder="بحث في التفاصيل، التاريخ، المبلغ..."
+            placeholderTextColor={theme.textSecondary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            textAlign="right"
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 ? (
+            <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
+              <Feather name="x-circle" size={16} color={theme.textSecondary} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        {/* فلاتر نشطة */}
+        {hasActiveFilters ? (
+          <View style={[styles.activeFiltersRow, { paddingHorizontal: Spacing.sm }]}>
+            {startDate ? (
+              <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
+                <ThemedText type="small" style={{ color: theme.primary }}>
+                  من {startDate.toLocaleDateString("en-GB")}
+                </ThemedText>
+              </View>
+            ) : null}
+            {endDate ? (
+              <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
+                <ThemedText type="small" style={{ color: theme.primary }}>
+                  إلى {endDate.toLocaleDateString("en-GB")}
+                </ThemedText>
+              </View>
+            ) : null}
+            {selectedTypes.length > 0 ? (
+              <View style={[styles.filterTag, { backgroundColor: theme.primary + "20" }]}>
+                <ThemedText type="small" style={{ color: theme.primary }}>
+                  {selectedTypes.length} نوع
+                </ThemedText>
+              </View>
+            ) : null}
+            <Pressable onPress={clearFilters}>
+              <ThemedText type="small" style={{ color: theme.error }}>مسح</ThemedText>
+            </Pressable>
+          </View>
+        ) : null}
+
+        <FlatList
+          style={[styles.list, { backgroundColor: "#FFFFFF" }]}
+          contentContainerStyle={{
+            paddingTop: Spacing.sm,
+            paddingBottom: insets.bottom + Spacing.xl,
+            paddingHorizontal: Spacing.sm,
+            flexGrow: 1,
+            backgroundColor: "#FFFFFF",
+          }}
+          scrollIndicatorInsets={{ bottom: insets.bottom }}
+          data={filteredStatements}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={renderHeader}
+          ListEmptyComponent={renderEmpty}
+          renderItem={renderItem}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="none"
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
+          }
+        />
+      </View>
 
       <Modal
         visible={showFilterModal}
