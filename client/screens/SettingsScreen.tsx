@@ -493,7 +493,12 @@ export default function SettingsScreen() {
               onPress={() => {
                 if (!contactInfo.whatsapp) return;
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                const waNum = contactInfo.whatsapp.replace(/\D/g, "");
+                const rawNum = contactInfo.whatsapp.replace(/\D/g, "");
+                const waNum = rawNum.startsWith("964")
+                  ? rawNum
+                  : rawNum.startsWith("0")
+                  ? "964" + rawNum.slice(1)
+                  : "964" + rawNum;
                 const waMsg = deviceId
                   ? `مرحباً، أريد تفعيل البرنامج\nمعرف جهازي: ${deviceId}`
                   : "مرحباً، أريد تفعيل البرنامج";

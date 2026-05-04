@@ -80,8 +80,13 @@ export function SubscriptionModal({ visible, onClose, onActivated, isExpired, is
   };
 
   const handleWhatsApp = () => {
-    const num = contactInfo.whatsapp
-      ? contactInfo.whatsapp.replace(/^0/, "964")
+    const rawNum = contactInfo.whatsapp ? contactInfo.whatsapp.replace(/\D/g, "") : "";
+    const num = rawNum.startsWith("964")
+      ? rawNum
+      : rawNum.startsWith("0")
+      ? "964" + rawNum.slice(1)
+      : rawNum
+      ? "964" + rawNum
       : "9647700000000";
     const shortId = deviceId ? deviceId.slice(0, 16) : "";
     const msg = encodeURIComponent(
