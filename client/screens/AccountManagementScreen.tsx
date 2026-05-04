@@ -146,104 +146,113 @@ export default function AccountManagementScreen({ navigation }: any) {
     a.name.toLowerCase().includes(search.toLowerCase())
   );
 
-  return (
-    <GradientBackground>
-      <View style={[styles.searchRow, { paddingTop: headerHeight + Spacing.sm, paddingHorizontal: Spacing.lg }]}>
-        <View style={[styles.searchBox]}>
-          <Feather name="search" size={16} color="rgba(0,0,0,0.4)" />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="بحث عن حساب..."
-            placeholderTextColor="rgba(0,0,0,0.35)"
-            value={search}
-            onChangeText={setSearch}
-            textAlign="right"
-          />
+  const renderAccountItem = ({ item }: { item: Account }) => (
+    <View
+      style={[
+        styles.accountCard,
+        {
+          backgroundColor: item.isLocked ? theme.backgroundSecondary : "#FFFFFF",
+          borderColor: item.isLocked ? theme.warning : "rgba(0,0,0,0.08)",
+        },
+      ]}
+    >
+      <View style={styles.accountLeft}>
+        <View style={[styles.accountIcon, { backgroundColor: item.isLocked ? theme.warning + "20" : theme.primary + "15" }]}>
+          <Feather name={TYPE_ICONS[item.type] || "folder"} size={18} color={item.isLocked ? theme.warning : theme.primary} />
         </View>
-        <Pressable
-          onPress={() => navigation.navigate("NewAccount")}
-          style={[styles.addBtn, { backgroundColor: theme.primary }]}
-        >
-          <Feather name="plus" size={22} color="#FFFFFF" />
-        </Pressable>
-      </View>
-
-      <FlatList
-        data={filtered}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{
-          paddingHorizontal: Spacing.lg,
-          paddingTop: Spacing.md,
-          paddingBottom: insets.bottom + Spacing.xl + 80,
-        }}
-        renderItem={({ item }) => (
-          <View
-            style={[
-              styles.accountCard,
-              {
-                backgroundColor: item.isLocked ? theme.backgroundSecondary : "#FFFFFF",
-                borderColor: item.isLocked ? theme.warning : "rgba(0,0,0,0.08)",
-              },
-            ]}
-          >
-            <View style={styles.accountLeft}>
-              <View style={[styles.accountIcon, { backgroundColor: item.isLocked ? theme.warning + "20" : theme.primary + "15" }]}>
-                <Feather name={TYPE_ICONS[item.type] || "folder"} size={18} color={item.isLocked ? theme.warning : theme.primary} />
+        <View>
+          <View style={styles.nameRow}>
+            <ThemedText type="body" style={{ fontWeight: "600", color: "#1A1A1A" }}>{item.name}</ThemedText>
+            {item.isEssential ? (
+              <View style={[styles.badge, { backgroundColor: theme.primary + "20" }]}>
+                <ThemedText type="small" style={{ color: theme.primary, fontSize: 10 }}>أساسي</ThemedText>
               </View>
-              <View>
-                <View style={styles.nameRow}>
-                  <ThemedText type="body" style={{ fontWeight: "600", color: "#1A1A1A" }}>{item.name}</ThemedText>
-                  {item.isEssential ? (
-                    <View style={[styles.badge, { backgroundColor: theme.primary + "20" }]}>
-                      <ThemedText type="small" style={{ color: theme.primary, fontSize: 10 }}>أساسي</ThemedText>
-                    </View>
-                  ) : null}
-                  {item.isLocked ? (
-                    <View style={[styles.badge, { backgroundColor: theme.warning + "20" }]}>
-                      <Feather name="lock" size={10} color={theme.warning} />
-                    </View>
-                  ) : null}
-                </View>
-                <ThemedText type="small" style={{ color: "rgba(0,0,0,0.5)" }}>
-                  {getAccountTypeName(item.type)} - {item.currency}
-                </ThemedText>
+            ) : null}
+            {item.isLocked ? (
+              <View style={[styles.badge, { backgroundColor: theme.warning + "20" }]}>
+                <Feather name="lock" size={10} color={theme.warning} />
               </View>
-            </View>
-            <View style={styles.accountActions}>
-              <Pressable onPress={() => openEditAccount(item)} style={[styles.actionBtn, { backgroundColor: theme.primary + "15" }]}>
-                <Feather name="edit-2" size={15} color={theme.primary} />
-              </Pressable>
-              <Pressable
-                onPress={() => toggleAccountLock(item)}
-                style={[styles.actionBtn, { backgroundColor: item.isLocked ? theme.success + "15" : theme.warning + "15" }]}
-              >
-                <Feather name={item.isLocked ? "unlock" : "lock"} size={15} color={item.isLocked ? theme.success : theme.warning} />
-              </Pressable>
-              <Pressable
-                onPress={() => requestDeleteAccount(item)}
-                style={[styles.actionBtn, { backgroundColor: theme.error + "15" }]}
-              >
-                <Feather name="trash-2" size={15} color={theme.error} />
-              </Pressable>
-            </View>
-          </View>
-        )}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Feather name="users" size={48} color={theme.textSecondary} />
-            <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md }}>
-              {search ? "لا توجد نتائج" : "لا توجد حسابات"}
-            </ThemedText>
-            {!search ? (
-              <Button onPress={() => navigation.navigate("NewAccount")} style={{ marginTop: Spacing.lg }}>
-                إنشاء حساب جديد
-              </Button>
             ) : null}
           </View>
-        }
-      />
+          <ThemedText type="small" style={{ color: "rgba(0,0,0,0.5)" }}>
+            {getAccountTypeName(item.type)} - {item.currency}
+          </ThemedText>
+        </View>
+      </View>
+      <View style={styles.accountActions}>
+        <Pressable onPress={() => openEditAccount(item)} style={[styles.actionBtn, { backgroundColor: theme.primary + "15" }]}>
+          <Feather name="edit-2" size={15} color={theme.primary} />
+        </Pressable>
+        <Pressable
+          onPress={() => toggleAccountLock(item)}
+          style={[styles.actionBtn, { backgroundColor: item.isLocked ? theme.success + "15" : theme.warning + "15" }]}
+        >
+          <Feather name={item.isLocked ? "unlock" : "lock"} size={15} color={item.isLocked ? theme.success : theme.warning} />
+        </Pressable>
+        <Pressable
+          onPress={() => requestDeleteAccount(item)}
+          style={[styles.actionBtn, { backgroundColor: theme.error + "15" }]}
+        >
+          <Feather name="trash-2" size={15} color={theme.error} />
+        </Pressable>
+      </View>
+    </View>
+  );
 
-      {/* نافذة خطأ: الحساب يحتوي على قيود */}
+  return (
+    <GradientBackground>
+      <View style={{ flex: 1, backgroundColor: "#FFFFFF", marginTop: headerHeight }}>
+        <View style={[styles.searchRow, { paddingTop: Spacing.sm, paddingHorizontal: Spacing.lg, backgroundColor: "#FFFFFF" }]}>
+          <View style={[styles.searchBox, { backgroundColor: theme.backgroundSecondary, borderWidth: 1, borderColor: theme.border }]}>
+            <Feather name="search" size={16} color={search ? theme.primary : theme.textSecondary} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder="بحث عن حساب..."
+              placeholderTextColor={theme.textSecondary}
+              value={search}
+              onChangeText={setSearch}
+              textAlign="right"
+            />
+            {search.length > 0 ? (
+              <Pressable onPress={() => setSearch("")} hitSlop={8}>
+                <Feather name="x-circle" size={16} color={theme.textSecondary} />
+              </Pressable>
+            ) : null}
+          </View>
+          <Pressable
+            onPress={() => navigation.navigate("NewAccount")}
+            style={[styles.addBtn, { backgroundColor: theme.primary }]}
+          >
+            <Feather name="plus" size={22} color="#FFFFFF" />
+          </Pressable>
+        </View>
+
+        <FlatList
+          data={filtered}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{
+            paddingHorizontal: Spacing.lg,
+            paddingTop: Spacing.sm,
+            paddingBottom: insets.bottom + Spacing.xl + 80,
+            flexGrow: 1,
+          }}
+          renderItem={renderAccountItem}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Feather name="users" size={48} color={theme.textSecondary} />
+              <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md }}>
+                {search ? "لا توجد نتائج" : "لا توجد حسابات"}
+              </ThemedText>
+              {!search ? (
+                <Button onPress={() => navigation.navigate("NewAccount")} style={{ marginTop: Spacing.lg }}>
+                  إنشاء حساب جديد
+                </Button>
+              ) : null}
+            </View>
+          }
+        />
+      </View>
+
       <Modal visible={deleteError !== null} animationType="fade" transparent>
         <View style={styles.deleteOverlay}>
           <View style={[styles.deleteDialog, { backgroundColor: theme.backgroundDefault }]}>
@@ -264,7 +273,6 @@ export default function AccountManagementScreen({ navigation }: any) {
         </View>
       </Modal>
 
-      {/* نافذة تأكيد الحذف */}
       <Modal visible={deleteConfirm !== null} animationType="fade" transparent>
         <View style={styles.deleteOverlay}>
           <View style={[styles.deleteDialog, { backgroundColor: theme.backgroundDefault }]}>
@@ -301,7 +309,6 @@ export default function AccountManagementScreen({ navigation }: any) {
               <Feather name="x" size={22} color={theme.text} />
             </Pressable>
           </View>
-
           {editingAccount ? (
             <ScrollView contentContainerStyle={styles.editContent}>
               {[
@@ -322,7 +329,6 @@ export default function AccountManagementScreen({ navigation }: any) {
                   />
                 </View>
               ))}
-
               <View style={styles.inputGroup}>
                 <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>نوع الحساب</ThemedText>
                 <View style={styles.typeGrid}>
@@ -353,7 +359,6 @@ export default function AccountManagementScreen({ navigation }: any) {
                   })}
                 </View>
               </View>
-
               <View style={styles.inputGroup}>
                 <ThemedText type="small" style={[styles.inputLabel, { color: theme.textSecondary }]}>العملات</ThemedText>
                 <View style={styles.currencyGrid}>
@@ -376,14 +381,16 @@ export default function AccountManagementScreen({ navigation }: any) {
                         <ThemedText type="small" style={{ color: isSelected ? "#FFFFFF" : theme.text }}>
                           {curr?.symbol} {code}
                         </ThemedText>
-                        {isLocked ? <Feather name="lock" size={10} color={isSelected ? "#FFFFFF" : theme.warning} /> :
-                          isSelected ? <Feather name="check" size={10} color="#FFFFFF" /> : null}
+                        {isLocked ? (
+                          <Feather name="lock" size={10} color={isSelected ? "#FFFFFF" : theme.warning} />
+                        ) : isSelected ? (
+                          <Feather name="check" size={10} color="#FFFFFF" />
+                        ) : null}
                       </Pressable>
                     );
                   })}
                 </View>
               </View>
-
               <View style={[styles.inputGroup, { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" }]}>
                 <ThemedText type="body" style={{ fontWeight: "600" }}>حساب أساسي</ThemedText>
                 <Switch
@@ -393,7 +400,6 @@ export default function AccountManagementScreen({ navigation }: any) {
                   thumbColor="#FFFFFF"
                 />
               </View>
-
               <Button onPress={saveEditedAccount} style={{ marginTop: Spacing.lg }}>حفظ التغييرات</Button>
             </ScrollView>
           ) : null}
