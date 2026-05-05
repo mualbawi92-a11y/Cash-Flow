@@ -41,6 +41,8 @@ export default function NewNetworkTransferScreen() {
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   // نوع العمولة: محصلة / علينا / بدون
   const [commissionType, setCommissionType] = useState<CommissionType>("none");
+  // مبلغ العمولة (يدوي)
+  const [commissionAmount, setCommissionAmount] = useState("");
   // الحساب المدين (صندوق في حالة نقدي، أو حساب في حالة آجل)
   const [debitAccount, setDebitAccount] = useState<Account | null>(null);
 
@@ -171,16 +173,17 @@ export default function NewNetworkTransferScreen() {
         await updateAccountCurrencyBalance(creditAccountId, currency, amountNum);
       }
 
-      // قيد العمولة (إذا لم تكن "بدون")
-      if (commissionType !== "none" && commInfo.commission > 0) {
+      // قيد العمولة (إذا لم تكن "بدون" ومبلغها أكبر من صفر)
+      const commAmountNum = parseFloat(parseAmountInput(commissionAmount)) || 0;
+      if (commissionType !== "none" && commAmountNum > 0) {
         const commTypeVal = commissionType === "earned" ? "earned" : "paid";
         const commDesc = `عمولة حوالة شبكة (${commissionType === "earned" ? "محصلة" : "علينا"}) - ${senderName.trim()} → ${selectedAgent.name}`;
 
         await createCommissionFromTransaction(
           txId,
           commTypeVal,
-          commInfo.commission,
-          commInfo.commissionCurrency,
+          commAmountNum,
+          currency,
           commDesc,
           debitAccount.id,
           debitAccount.name,
@@ -190,8 +193,8 @@ export default function NewNetworkTransferScreen() {
 
       await recalculateAllBalances();
 
-      const commLabel = commissionType !== "none" && commInfo.commission > 0
-        ? `\nالعمولة: ${formatCurrency(commInfo.commission, commInfo.commissionCurrency)} (${commissionType === "earned" ? "محصلة" : "علينا"})`
+      const commLabel = commissionType !== "none" && commAmountNum > 0
+        ? `\nالعمولة: ${formatCurrency(commAmountNum, currency)} (${commissionType === "earned" ? "محصلة" : "علينا"})`
         : "";
 
       Alert.alert(
@@ -317,7 +320,17 @@ export default function NewNetworkTransferScreen() {
               {COMMISSION_TYPES.map((ct) => (
                 <Pressable
                   key={ct.code}
-                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCommissionType(ct.code as CommissionType); }}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setCommissionType(ct.code as CommissionType);
+                    if (ct.code !== "none" && commissionAmount === "") {
+                      // تعبئة تلقائية من الشريحة إن وجدت
+                      if (commInfo.commission > 0) {
+                        setCommissionAmount(String(commInfo.commission));
+                      }
+                    }
+                    if (ct.code === "none") setCommissionAmount("");
+                  }}
                   style={[
                     styles.modeBtn,
                     {
@@ -333,17 +346,16 @@ export default function NewNetworkTransferScreen() {
                 </Pressable>
               ))}
             </View>
-            {commissionType !== "none" && commInfo.commission > 0 ? (
-              <View style={[styles.commissionBox, {
-                backgroundColor: commissionType === "earned" ? theme.success + "12" : theme.error + "12",
-                borderColor: commissionType === "earned" ? theme.success + "40" : theme.error + "40",
-                marginTop: 6,
-              }]}>
-                <Feather name="percent" size={14} color={commissionType === "earned" ? theme.success : theme.error} />
-                <ThemedText type="small" style={{ color: commissionType === "earned" ? theme.success : theme.error }}>
-                  {formatCurrency(commInfo.commission, commInfo.commissionCurrency)}
-                </ThemedText>
-              </View>
+            {commissionType !== "none" ? (
+              <TextInput
+                style={[styles.textInput, { marginTop: 8 }]}
+                placeholder="مبلغ العمولة"
+                placeholderTextColor="rgba(0,0,0,0.35)"
+                value={commissionAmount}
+                onChangeText={(t) => setCommissionAmount(formatAmountInput(t))}
+                keyboardType="decimal-pad"
+                textAlign="right"
+              />
             ) : null}
           </View>
         ) : null}
