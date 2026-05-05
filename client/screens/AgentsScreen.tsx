@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, FlatList, Pressable, TextInput, Modal, Alert, ScrollView } from "react-native";
+import { View, StyleSheet, FlatList, Pressable, TextInput, Modal, Alert, ScrollView, Clipboard } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect } from "@react-navigation/native";
@@ -39,6 +39,14 @@ export default function AgentsScreen() {
   const [showModal, setShowModal] = useState(false);
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
   const [showMyIdModal, setShowMyIdModal] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyPeerId = (id: string) => {
+    Clipboard.setString(id);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [cities, setCities] = useState<string[]>([]);
@@ -250,7 +258,7 @@ export default function AgentsScreen() {
         ListHeaderComponent={
           <View>
             <Pressable
-              onPress={() => setShowMyIdModal(true)}
+              onPress={() => handleCopyPeerId(myPeerId)}
               style={[styles.myIdCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40" }]}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
@@ -260,7 +268,12 @@ export default function AgentsScreen() {
                   <ThemedText type="h4" style={{ color: theme.primary }}>{myPeerId}</ThemedText>
                 </View>
               </View>
-              <Feather name="copy" size={16} color={theme.primary} />
+              <View style={{ alignItems: "center", gap: 2 }}>
+                <Feather name={copied ? "check" : "copy"} size={18} color={copied ? "#22c55e" : theme.primary} />
+                <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.primary, fontSize: 10 }}>
+                  {copied ? "تم النسخ" : "نسخ"}
+                </ThemedText>
+              </View>
             </Pressable>
             <ThemedText type="h3" style={{ marginBottom: Spacing.md, marginTop: Spacing.lg }}>
               وكلاء الشبكة ({agents.length})
@@ -284,9 +297,18 @@ export default function AgentsScreen() {
         <View style={styles.modalOverlay}>
           <View style={[styles.myIdModalContent, { backgroundColor: theme.backgroundDefault }]}>
             <ThemedText type="h3" style={{ marginBottom: Spacing.md }}>معرفك في الشبكة</ThemedText>
-            <View style={[styles.peerIdBox, { backgroundColor: theme.backgroundSecondary }]}>
-              <ThemedText type="h2" style={{ color: theme.primary, letterSpacing: 2 }}>{myPeerId}</ThemedText>
-            </View>
+            <Pressable
+              onPress={() => handleCopyPeerId(myPeerId)}
+              style={[styles.peerIdBox, { backgroundColor: theme.backgroundSecondary }]}
+            >
+              <ThemedText type="h2" style={{ color: theme.primary, letterSpacing: 2, textAlign: "center" }}>{myPeerId}</ThemedText>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.xs, marginTop: Spacing.sm }}>
+                <Feather name={copied ? "check-circle" : "copy"} size={14} color={copied ? "#22c55e" : theme.textSecondary} />
+                <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.textSecondary }}>
+                  {copied ? "تم النسخ!" : "اضغط للنسخ"}
+                </ThemedText>
+              </View>
+            </Pressable>
             <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.sm }}>
               شارك هذا المعرف مع الوكلاء الآخرين ليتمكنوا من إرسال الحوالات إليك
             </ThemedText>
