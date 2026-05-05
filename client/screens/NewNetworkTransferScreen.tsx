@@ -308,38 +308,43 @@ export default function NewNetworkTransferScreen() {
           </Pressable>
         </View>
 
-        {/* الحساب المدين (من حساب — نقدية تدخل الصندوق) */}
-        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
-          {paymentMode === "cash" ? "الصندوق (نقدية تدخل) *" : "حساب المرسل (مدين) *"}
-        </ThemedText>
-        <Pressable
-          onPress={() => { setAccountSearch(""); setShowAccountModal(true); }}
-          style={[styles.selector, {
-            backgroundColor: "#F8FAFA",
-            borderColor: debitAccount ? (paymentMode === "cash" ? theme.success : theme.warning) : "#DDE5E3",
-          }]}
-        >
-          <View style={styles.selectorContent}>
-            <Feather
-              name={paymentMode === "cash" ? "dollar-sign" : "user"}
-              size={20}
-              color={debitAccount ? (paymentMode === "cash" ? theme.success : theme.warning) : theme.textSecondary}
-            />
-            {debitAccount ? (
-              <View style={{ flex: 1 }}>
-                <ThemedText type="body" style={{ color: "#1A1A1A" }}>{debitAccount.name}</ThemedText>
-                {debitAccount.accountNumber ? (
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{debitAccount.accountNumber}</ThemedText>
-                ) : null}
-              </View>
-            ) : (
-              <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>
-                {paymentMode === "cash" ? "اختر الصندوق..." : "اختر حساب المرسل..."}
+        {/* الحساب المدين — فقط في وضع آجل */}
+        {paymentMode === "cash" ? (
+          debitAccount ? (
+            <View style={[styles.accountInfoBox, { backgroundColor: theme.success + "10", borderColor: theme.success + "30" }]}>
+              <Feather name="dollar-sign" size={14} color={theme.success} />
+              <ThemedText type="small" style={{ color: theme.success, flex: 1, fontWeight: "700" }}>
+                تدخل على: {debitAccount.name}
               </ThemedText>
-            )}
-          </View>
-          <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
-        </Pressable>
+            </View>
+          ) : null
+        ) : (
+          <>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>حساب المرسل (مدين) *</ThemedText>
+            <Pressable
+              onPress={() => { setAccountSearch(""); setShowAccountModal(true); }}
+              style={[styles.selector, {
+                backgroundColor: "#F8FAFA",
+                borderColor: debitAccount ? theme.warning : "#DDE5E3",
+              }]}
+            >
+              <View style={styles.selectorContent}>
+                <Feather name="user" size={20} color={debitAccount ? theme.warning : theme.textSecondary} />
+                {debitAccount ? (
+                  <View style={{ flex: 1 }}>
+                    <ThemedText type="body" style={{ color: "#1A1A1A" }}>{debitAccount.name}</ThemedText>
+                    {debitAccount.accountNumber ? (
+                      <ThemedText type="small" style={{ color: theme.textSecondary }}>{debitAccount.accountNumber}</ThemedText>
+                    ) : null}
+                  </View>
+                ) : (
+                  <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>اختر حساب المرسل...</ThemedText>
+                )}
+              </View>
+              <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
+            </Pressable>
+          </>
+        )}
 
         {/* ملخص القيد */}
         {debitAccount && amountNum > 0 ? (
