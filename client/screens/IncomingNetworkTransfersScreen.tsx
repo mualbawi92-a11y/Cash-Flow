@@ -2,7 +2,7 @@ import React, { useState, useCallback } from "react";
 import { View, StyleSheet, FlatList, Pressable, RefreshControl, ActivityIndicator, Modal, TextInput, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
@@ -18,6 +18,7 @@ export default function IncomingNetworkTransfersScreen() {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
+  const navigation = useNavigation<any>();
 
   const [transfers, setTransfers] = useState<PeerTransfer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -184,6 +185,24 @@ export default function IncomingNetworkTransfersScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
         ListHeaderComponent={
           <View>
+            {/* أزرار الإجراءات السريعة */}
+            <View style={styles.actionRow}>
+              <Pressable
+                onPress={() => navigation.navigate("NewNetworkTransfer")}
+                style={[styles.actionButton, { backgroundColor: theme.primary }]}
+              >
+                <Feather name="send" size={16} color="#fff" />
+                <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>إرسال حوالة</ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={() => navigation.navigate("AgentsList")}
+                style={[styles.actionButton, { backgroundColor: theme.backgroundSecondary, borderWidth: 1, borderColor: theme.border }]}
+              >
+                <Feather name="users" size={16} color={theme.primary} />
+                <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>الوكلاء</ThemedText>
+              </Pressable>
+            </View>
+
             <View style={styles.filterRow}>
               {[
                 { key: "pending", label: "منتظرة" },
@@ -367,6 +386,8 @@ export default function IncomingNetworkTransfersScreen() {
 }
 
 const styles = StyleSheet.create({
+  actionRow: { flexDirection: "row", gap: Spacing.md, marginBottom: Spacing.lg },
+  actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg },
   filterRow: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
   filterBtn: { flex: 1, padding: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: Spacing["3xl"] },

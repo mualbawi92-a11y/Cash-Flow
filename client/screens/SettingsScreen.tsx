@@ -486,10 +486,22 @@ export default function SettingsScreen() {
 
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>شبكة الوكلاء</ThemedText>
         <SettingsItem
-          icon="wifi"
-          label="شبكة الوكلاء"
-          value="إدارة الوكلاء وإرسال/استلام الحوالات"
-          onPress={() => (navigation.getParent() || navigation).navigate("NetworkTab" as any)}
+          icon="users"
+          label="إدارة وكلاء الشبكة"
+          value="إضافة وكلاء وضبط شرائح العمولة"
+          onPress={() => {
+            const parent = navigation.getParent() || navigation;
+            parent.navigate("NetworkTab" as any, { screen: "AgentsList" } as any);
+          }}
+        />
+        <SettingsItem
+          icon="inbox"
+          label="تسليم الحوالات الواردة"
+          value="استعراض وتسليم حوالات الشبكة الواردة"
+          onPress={() => {
+            const parent = navigation.getParent() || navigation;
+            parent.navigate("NetworkTab" as any, { screen: "IncomingNetworkTransfers" } as any);
+          }}
         />
 
         {/* قسم التواصل - أيقونات شبكات التواصل الحقيقية */}
