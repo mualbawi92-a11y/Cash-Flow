@@ -312,10 +312,10 @@ export default function NewNetworkTransferScreen() {
 
         <CurrencyPicker value={currency} onChange={setCurrency} label="العملة" />
 
-        {/* العمولة */}
+        {/* عمولتي من الزبون المرسل */}
         {selectedAgent ? (
           <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>العمولة</ThemedText>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>عمولتي من المرسل</ThemedText>
             <View style={[styles.modeRow, { backgroundColor: theme.backgroundSecondary }]}>
               {COMMISSION_TYPES.map((ct) => (
                 <Pressable
@@ -323,12 +323,6 @@ export default function NewNetworkTransferScreen() {
                   onPress={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     setCommissionType(ct.code as CommissionType);
-                    if (ct.code !== "none" && commissionAmount === "") {
-                      // تعبئة تلقائية من الشريحة إن وجدت
-                      if (commInfo.commission > 0) {
-                        setCommissionAmount(String(commInfo.commission));
-                      }
-                    }
                     if (ct.code === "none") setCommissionAmount("");
                   }}
                   style={[
@@ -357,6 +351,21 @@ export default function NewNetworkTransferScreen() {
                 textAlign="right"
               />
             ) : null}
+          </View>
+        ) : null}
+
+        {/* عمولة الوكيل — من الشرائح (معلومة فقط) */}
+        {selectedAgent && amountNum > 0 ? (
+          <View style={[styles.agentCommBox, {
+            backgroundColor: theme.backgroundSecondary,
+            borderColor: theme.border,
+          }]}>
+            <Feather name="info" size={14} color={theme.textSecondary} />
+            <ThemedText type="small" style={{ color: theme.textSecondary, flex: 1 }}>
+              {commInfo.commission > 0
+                ? `عمولة الوكيل (من الشرائح): ${formatCurrency(commInfo.commission, commInfo.commissionCurrency)}`
+                : "لا توجد شريحة عمولة للوكيل على هذا المبلغ"}
+            </ThemedText>
           </View>
         ) : null}
 
@@ -656,6 +665,7 @@ const styles = StyleSheet.create({
   amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
   amountText: { fontSize: 26, fontWeight: "700", color: "#1A1A1A" },
   commissionBox: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
+  agentCommBox: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1, marginBottom: Spacing.md },
   inputSection: { marginBottom: Spacing.xs },
   textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A", backgroundColor: "#F8FAA" },
   notesInput: { minHeight: 80, height: undefined },
