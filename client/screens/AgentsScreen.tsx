@@ -12,11 +12,22 @@ import { FAB } from "@/components/FAB";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { Agent, CommissionTier, getAgents, saveAgent, deleteAgent, getOrCreatePeerId } from "@/lib/network";
-import { formatAmountInput, parseAmountInput, CURRENCIES } from "@/types/transaction";
+import { formatAmountInput, parseAmountInput, Account } from "@/types/transaction";
+import { getAccounts, getSettings } from "@/lib/storage";
 
 function generateId(): string {
   return Math.floor(1000000000 + Math.random() * 9000000000).toString();
 }
+
+const ACCOUNT_TYPE_LABELS: Record<string, string> = {
+  client: "عميل",
+  supplier: "مورد",
+  bank: "بنك",
+  cash: "صندوق",
+  expense: "مصروف",
+  revenue: "إيراد",
+  system: "نظام",
+};
 
 export default function AgentsScreen() {
   const insets = useSafeAreaInsets();
@@ -29,7 +40,14 @@ export default function AgentsScreen() {
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
   const [showMyIdModal, setShowMyIdModal] = useState(false);
 
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [cities, setCities] = useState<string[]>([]);
+  const [showAccountPicker, setShowAccountPicker] = useState(false);
+  const [showCityPicker, setShowCityPicker] = useState(false);
+  const [accountSearch, setAccountSearch] = useState("");
+
   const [name, setName] = useState("");
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [peerId, setPeerId] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
@@ -43,9 +61,16 @@ export default function AgentsScreen() {
   const [editTierIdx, setEditTierIdx] = useState<number | null>(null);
 
   const load = useCallback(async () => {
-    const [agentList, pid] = await Promise.all([getAgents(), getOrCreatePeerId()]);
+    const [agentList, pid, allAccounts, settings] = await Promise.all([
+      getAgents(),
+      getOrCreatePeerId(),
+      getAccounts(),
+      getSettings(),
+    ]);
     setAgents(agentList);
     setMyPeerId(pid);
+    setAccounts(allAccounts.filter((a) => a.type !== "system" && !a.isLocked));
+    setCities(settings.cities || []);
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -53,32 +78,44 @@ export default function AgentsScreen() {
   const openNew = () => {
     setEditingAgent(null);
     setName("");
+    setSelectedAccountId(null);
     setPeerId("");
     setPhone("");
     setCity("");
     setNotes("");
     setTiers([]);
+    setAccountSearch("");
     setShowModal(true);
   };
 
   const openEdit = (agent: Agent) => {
     setEditingAgent(agent);
     setName(agent.name);
+    setSelectedAccountId(agent.accountId || null);
     setPeerId(agent.peerId);
     setPhone(agent.phone || "");
     setCity(agent.city || "");
     setNotes(agent.notes || "");
     setTiers([...agent.commissionTiers]);
+    setAccountSearch("");
     setShowModal(true);
   };
 
+  const handleSelectAccount = (account: Account) => {
+    setSelectedAccountId(account.id);
+    setName(account.name);
+    setShowAccountPicker(false);
+    setAccountSearch("");
+  };
+
   const handleSave = async () => {
-    if (!name.trim()) { Alert.alert("خطأ", "أدخل اسم الوكيل"); return; }
+    if (!name.trim()) { Alert.alert("خطأ", "اختر اسم الوكيل / المكتب"); return; }
     if (!peerId.trim()) { Alert.alert("خطأ", "أدخل معرف الوكيل (Peer ID)"); return; }
 
     const agent: Agent = {
       id: editingAgent?.id || generateId(),
       name: name.trim(),
+      accountId: selectedAccountId || undefined,
       peerId: peerId.trim().toUpperCase(),
       phone: phone.trim() || undefined,
       city: city.trim() || undefined,
@@ -145,6 +182,10 @@ export default function AgentsScreen() {
     const newTiers = tiers.filter((_, i) => i !== idx);
     setTiers(newTiers);
   };
+
+  const filteredAccounts = accounts.filter((a) =>
+    a.name.toLowerCase().includes(accountSearch.toLowerCase())
+  );
 
   const renderAgent = ({ item }: { item: Agent }) => (
     <Pressable
@@ -232,6 +273,7 @@ export default function AgentsScreen() {
       />
       <FAB onPress={openNew} bottom={tabBarHeight + Spacing.lg} />
 
+      {/* مودال معرف المكتب */}
       <Modal visible={showMyIdModal} animationType="fade" transparent onRequestClose={() => setShowMyIdModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.myIdModalContent, { backgroundColor: theme.backgroundDefault }]}>
@@ -252,6 +294,104 @@ export default function AgentsScreen() {
         </View>
       </Modal>
 
+      {/* مودال اختيار الحساب */}
+      <Modal visible={showAccountPicker} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAccountPicker(false)}>
+        <View style={[styles.pickerModal, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.modalHeader, { paddingHorizontal: Spacing.lg, paddingTop: insets.top + Spacing.md }]}>
+            <ThemedText type="h3">اختر الحساب / المكتب</ThemedText>
+            <Pressable onPress={() => setShowAccountPicker(false)}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+          <View style={{ paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm }}>
+            <TextInput
+              style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+              placeholder="بحث عن الحساب..."
+              placeholderTextColor={theme.textSecondary}
+              value={accountSearch}
+              onChangeText={setAccountSearch}
+              textAlign="right"
+            />
+          </View>
+          <FlatList
+            data={filteredAccounts}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
+            ListEmptyComponent={
+              <View style={styles.emptyState}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
+                  لا توجد حسابات مطابقة
+                </ThemedText>
+              </View>
+            }
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => handleSelectAccount(item)}
+                style={[
+                  styles.pickerItem,
+                  {
+                    backgroundColor: selectedAccountId === item.id ? theme.primary + "20" : theme.backgroundDefault,
+                    borderColor: selectedAccountId === item.id ? theme.primary : theme.border,
+                  },
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="body" style={{ fontWeight: selectedAccountId === item.id ? "700" : "400" }}>
+                    {item.name}
+                  </ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                    {ACCOUNT_TYPE_LABELS[item.type] || item.type} · {item.currency}
+                  </ThemedText>
+                </View>
+                {selectedAccountId === item.id ? (
+                  <Feather name="check-circle" size={20} color={theme.primary} />
+                ) : null}
+              </Pressable>
+            )}
+          />
+        </View>
+      </Modal>
+
+      {/* مودال اختيار المدينة */}
+      <Modal visible={showCityPicker} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowCityPicker(false)}>
+        <View style={[styles.pickerModal, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={[styles.modalHeader, { paddingHorizontal: Spacing.lg, paddingTop: insets.top + Spacing.md }]}>
+            <ThemedText type="h3">اختر المدينة</ThemedText>
+            <Pressable onPress={() => setShowCityPicker(false)}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}>
+            {cities.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Feather name="map-pin" size={36} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.sm }}>
+                  لا توجد مدن مضافة{"\n"}أضف المدن من قسم الإعدادات
+                </ThemedText>
+              </View>
+            ) : (
+              cities.map((c) => (
+                <Pressable
+                  key={c}
+                  onPress={() => { setCity(c); setShowCityPicker(false); }}
+                  style={[
+                    styles.pickerItem,
+                    {
+                      backgroundColor: city === c ? theme.primary + "20" : theme.backgroundDefault,
+                      borderColor: city === c ? theme.primary : theme.border,
+                    },
+                  ]}
+                >
+                  <ThemedText type="body" style={{ fontWeight: city === c ? "700" : "400" }}>{c}</ThemedText>
+                  {city === c ? <Feather name="check-circle" size={20} color={theme.primary} /> : null}
+                </Pressable>
+              ))
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
+
+      {/* مودال إضافة/تعديل الوكيل */}
       <Modal visible={showModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowModal(false)}>
         <ScrollView style={[styles.formModal, { backgroundColor: theme.backgroundRoot }]} contentContainerStyle={{ padding: Spacing.lg, paddingBottom: insets.bottom + Spacing["3xl"] }}>
           <View style={styles.modalHeader}>
@@ -261,20 +401,71 @@ export default function AgentsScreen() {
             </Pressable>
           </View>
 
+          {/* اختيار الحساب */}
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>اسم الوكيل / المكتب *</ThemedText>
-          <TextInput style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]} placeholder="اسم المكتب أو الوكيل" placeholderTextColor={theme.textSecondary} value={name} onChangeText={setName} textAlign="right" />
+          <Pressable
+            onPress={() => setShowAccountPicker(true)}
+            style={[styles.selectorBtn, { backgroundColor: theme.backgroundSecondary, borderColor: name ? theme.primary : theme.border }]}
+          >
+            <View style={{ flex: 1 }}>
+              {name ? (
+                <ThemedText type="body" style={{ color: theme.text }}>{name}</ThemedText>
+              ) : (
+                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر من قائمة الحسابات...</ThemedText>
+              )}
+            </View>
+            <Feather name="chevron-down" size={18} color={theme.textSecondary} />
+          </Pressable>
 
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>معرف الوكيل (Peer ID) *</ThemedText>
-          <TextInput style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border, fontFamily: "monospace" }]} placeholder="PEER-XXXXXXXX" placeholderTextColor={theme.textSecondary} value={peerId} onChangeText={(t) => setPeerId(t.toUpperCase())} textAlign="right" autoCapitalize="characters" />
+          <TextInput
+            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border, fontFamily: "monospace" }]}
+            placeholder="PEER-XXXXXXXX"
+            placeholderTextColor={theme.textSecondary}
+            value={peerId}
+            onChangeText={(t) => setPeerId(t.toUpperCase())}
+            textAlign="right"
+            autoCapitalize="characters"
+          />
 
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>رقم الهاتف</ThemedText>
-          <TextInput style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]} placeholder="رقم الهاتف" placeholderTextColor={theme.textSecondary} value={phone} onChangeText={setPhone} textAlign="right" keyboardType="phone-pad" />
+          <TextInput
+            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+            placeholder="رقم الهاتف"
+            placeholderTextColor={theme.textSecondary}
+            value={phone}
+            onChangeText={setPhone}
+            textAlign="right"
+            keyboardType="phone-pad"
+          />
 
+          {/* اختيار المدينة */}
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>المدينة</ThemedText>
-          <TextInput style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]} placeholder="المدينة" placeholderTextColor={theme.textSecondary} value={city} onChangeText={setCity} textAlign="right" />
+          <Pressable
+            onPress={() => setShowCityPicker(true)}
+            style={[styles.selectorBtn, { backgroundColor: theme.backgroundSecondary, borderColor: city ? theme.primary : theme.border }]}
+          >
+            <View style={{ flex: 1 }}>
+              {city ? (
+                <ThemedText type="body" style={{ color: theme.text }}>{city}</ThemedText>
+              ) : (
+                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر المدينة...</ThemedText>
+              )}
+            </View>
+            <Feather name="map-pin" size={18} color={city ? theme.primary : theme.textSecondary} />
+          </Pressable>
 
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>ملاحظات</ThemedText>
-          <TextInput style={[styles.input, styles.notesInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]} placeholder="ملاحظات إضافية" placeholderTextColor={theme.textSecondary} value={notes} onChangeText={setNotes} textAlign="right" multiline numberOfLines={3} />
+          <TextInput
+            style={[styles.input, styles.notesInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+            placeholder="ملاحظات إضافية"
+            placeholderTextColor={theme.textSecondary}
+            value={notes}
+            onChangeText={setNotes}
+            textAlign="right"
+            multiline
+            numberOfLines={3}
+          />
 
           <View style={styles.tiersSection}>
             <View style={styles.tiersHeader}>
@@ -322,6 +513,7 @@ export default function AgentsScreen() {
         </ScrollView>
       </Modal>
 
+      {/* مودال شرائح العمولة */}
       <Modal visible={showTiersModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowTiersModal(false)}>
         <View style={[styles.tierFormModal, { backgroundColor: theme.backgroundRoot }]}>
           <View style={[styles.modalHeader, { paddingHorizontal: Spacing.lg, paddingTop: insets.top + Spacing.md }]}>
@@ -332,13 +524,37 @@ export default function AgentsScreen() {
           </View>
           <ScrollView contentContainerStyle={{ padding: Spacing.lg }}>
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>الحد الأدنى للمبلغ</ThemedText>
-            <TextInput style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]} placeholder="0" placeholderTextColor={theme.textSecondary} value={tierMin} onChangeText={(t) => setTierMin(formatAmountInput(t))} textAlign="right" keyboardType="decimal-pad" />
+            <TextInput
+              style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+              placeholder="0"
+              placeholderTextColor={theme.textSecondary}
+              value={tierMin}
+              onChangeText={(t) => setTierMin(formatAmountInput(t))}
+              textAlign="right"
+              keyboardType="decimal-pad"
+            />
 
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>الحد الأقصى للمبلغ (0 = بلا حد)</ThemedText>
-            <TextInput style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]} placeholder="0 = بلا حد أقصى" placeholderTextColor={theme.textSecondary} value={tierMax} onChangeText={(t) => setTierMax(formatAmountInput(t))} textAlign="right" keyboardType="decimal-pad" />
+            <TextInput
+              style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+              placeholder="0 = بلا حد أقصى"
+              placeholderTextColor={theme.textSecondary}
+              value={tierMax}
+              onChangeText={(t) => setTierMax(formatAmountInput(t))}
+              textAlign="right"
+              keyboardType="decimal-pad"
+            />
 
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>مبلغ العمولة *</ThemedText>
-            <TextInput style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]} placeholder="مبلغ العمولة" placeholderTextColor={theme.textSecondary} value={tierComm} onChangeText={(t) => setTierComm(formatAmountInput(t))} textAlign="right" keyboardType="decimal-pad" />
+            <TextInput
+              style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+              placeholder="مبلغ العمولة"
+              placeholderTextColor={theme.textSecondary}
+              value={tierComm}
+              onChangeText={(t) => setTierComm(formatAmountInput(t))}
+              textAlign="right"
+              keyboardType="decimal-pad"
+            />
 
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>عملة العمولة</ThemedText>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.md }}>
@@ -376,9 +592,12 @@ const styles = StyleSheet.create({
   peerIdBox: { padding: Spacing.lg, borderRadius: BorderRadius.lg, marginBottom: Spacing.sm },
   closeBtn: { paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, marginTop: Spacing.lg },
   formModal: { flex: 1 },
+  pickerModal: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.lg },
   label: { marginBottom: 4, marginTop: Spacing.sm },
   input: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, marginBottom: Spacing.xs, height: 44 },
+  selectorBtn: { flexDirection: "row", alignItems: "center", borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, height: 44, marginBottom: Spacing.xs },
+  pickerItem: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.sm },
   notesInput: { minHeight: 80, height: undefined },
   tiersSection: { marginTop: Spacing.lg },
   tiersHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.md },

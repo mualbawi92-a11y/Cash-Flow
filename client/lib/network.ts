@@ -14,6 +14,7 @@ export interface CommissionTier {
 export interface Agent {
   id: string;
   name: string;
+  accountId?: string;
   peerId: string;
   phone?: string;
   city?: string;
