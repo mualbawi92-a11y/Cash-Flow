@@ -12,10 +12,12 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer } from "@/lib/network";
-import { formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { getSettings, getSystemAccount, generateId, saveTransaction, updateAccountCurrencyBalance, recalculateAllBalances } from "@/lib/storage";
+import { Account, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
+import { getSettings, getAccounts, getSystemAccount, generateId, saveTransaction, updateAccountCurrencyBalance, recalculateAllBalances } from "@/lib/storage";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useSubscription } from "@/hooks/useSubscription";
+
+type PaymentMode = "cash" | "deferred";
 
 export default function NewNetworkTransferScreen() {
   const insets = useSafeAreaInsets();
@@ -23,6 +25,7 @@ export default function NewNetworkTransferScreen() {
   const navigation = useNavigation();
 
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [allAccounts, setAllAccounts] = useState<Account[]>([]);
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("USD");
@@ -33,30 +36,71 @@ export default function NewNetworkTransferScreen() {
   const [notes, setNotes] = useState("");
   const [cities, setCities] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // وضع الدفع: نقدي أو آجل
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
+  // الحساب المدين (صندوق في حالة نقدي، أو حساب في حالة آجل)
+  const [debitAccount, setDebitAccount] = useState<Account | null>(null);
+
+  // مودالات
   const [showAgentModal, setShowAgentModal] = useState(false);
   const [showCityModal, setShowCityModal] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [accountSearch, setAccountSearch] = useState("");
+
   const [myPeerId, setMyPeerId] = useState("");
   const [officeName, setOfficeName] = useState("");
 
   const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
 
   const amountNum = parseFloat(parseAmountInput(amount)) || 0;
-  const commInfo = selectedAgent ? calculateAgentCommission(selectedAgent, amountNum, currency) : { commission: 0, commissionCurrency: currency };
+  const commInfo = selectedAgent
+    ? calculateAgentCommission(selectedAgent, amountNum, currency)
+    : { commission: 0, commissionCurrency: currency };
+
+  // حساب الوكيل (الدائن — المبلغ يطلع على الشبكة)
+  const agentAccount = selectedAgent?.accountId
+    ? allAccounts.find((a) => a.id === selectedAgent.accountId) || null
+    : null;
 
   useEffect(() => {
     const load = async () => {
-      const [agentList, pid, settings] = await Promise.all([
+      const [agentList, pid, settings, accounts] = await Promise.all([
         getAgents(),
         getOrCreatePeerId(),
         getSettings(),
+        getAccounts(),
       ]);
       setAgents(agentList);
       setMyPeerId(pid);
       setOfficeName(settings.company.name || "مكتبي");
       setCities(settings.cities || []);
+      setAllAccounts(accounts);
+
+      // اختيار أول صندوق/نقدية كحساب افتراضي
+      const cashAcc = accounts.find((a) => a.type === "cash" || a.systemType === "cash_box");
+      if (cashAcc) setDebitAccount(cashAcc);
     };
     load();
   }, []);
+
+  // عند تغيير الوكيل: إذا كان للوكيل حساب، اعرض ذلك
+  useEffect(() => {
+    if (selectedAgent?.accountId) {
+      const acc = allAccounts.find((a) => a.id === selectedAgent.accountId);
+      // لا نغيّر debitAccount تلقائياً — فقط نعرض معلومة حساب الوكيل
+    }
+  }, [selectedAgent, allAccounts]);
+
+  const filteredAccounts = allAccounts.filter((a) => {
+    if (a.systemType === "pending_incoming") return false;
+    const q = accountSearch.toLowerCase();
+    return (
+      !q ||
+      a.name.toLowerCase().includes(q) ||
+      (a.accountNumber?.toLowerCase().includes(q) ?? false)
+    );
+  });
 
   const handleSubmit = async () => {
     const allowed = await checkAndIncrement();
@@ -66,11 +110,13 @@ export default function NewNetworkTransferScreen() {
     if (amountNum <= 0) { Alert.alert("خطأ", "أدخل مبلغاً صحيحاً"); return; }
     if (!senderName.trim()) { Alert.alert("خطأ", "أدخل اسم المرسل"); return; }
     if (!beneficiaryName.trim()) { Alert.alert("خطأ", "أدخل اسم المستفيد"); return; }
+    if (!debitAccount) { Alert.alert("خطأ", "اختر الحساب المدين (صندوق أو حساب المرسل)"); return; }
 
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
     try {
+      // إرسال الحوالة عبر الشبكة
       const networkTransfer = await sendNetworkTransfer({
         fromPeerId: myPeerId,
         toPeerId: selectedAgent.peerId,
@@ -87,8 +133,13 @@ export default function NewNetworkTransferScreen() {
         status: "pending",
       });
 
-      const pendingAccount = await getSystemAccount("pending_incoming");
+      const txNotes = `حوالة شبكة إلى ${selectedAgent.name} (${selectedAgent.peerId})${notes.trim() ? " - " + notes.trim() : ""}`;
 
+      // حساب الوكيل الدائن
+      const creditAccountId = agentAccount?.id || selectedAgent.accountId;
+      const creditAccountName = agentAccount?.name || selectedAgent.name;
+
+      // حفظ المعاملة مع معلومات القيد
       const txId = generateId();
       await saveTransaction({
         id: txId,
@@ -97,23 +148,32 @@ export default function NewNetworkTransferScreen() {
         currency,
         senderName: senderName.trim(),
         beneficiaryName: beneficiaryName.trim(),
-        toAccountId: pendingAccount?.id,
-        toAccountName: pendingAccount?.name,
+        // الحساب المدين (من حساب)
+        accountId: debitAccount.id,
+        accountName: debitAccount.name,
+        // الحساب الدائن (حساب الوكيل / الشبكة)
+        toAccountId: creditAccountId,
+        toAccountName: creditAccountName,
         receivingCity: receivingCity.trim() || undefined,
-        notes: `حوالة شبكة إلى ${selectedAgent.name} (${selectedAgent.peerId})${notes.trim() ? " - " + notes.trim() : ""}`,
+        notes: txNotes,
         status: "completed",
         createdAt: new Date().toISOString(),
       });
 
-      if (pendingAccount) {
-        await updateAccountCurrencyBalance(pendingAccount.id, currency, amountNum);
+      // تحديث أرصدة الحسابات
+      // مدين: الصندوق أو الحساب المختار (يزيد رصيده — نقدية تدخل)
+      await updateAccountCurrencyBalance(debitAccount.id, currency, amountNum);
+
+      // دائن: حساب الوكيل (يزيد رصيده — مبلغ عليه/يطلع على الشبكة)
+      if (creditAccountId) {
+        await updateAccountCurrencyBalance(creditAccountId, currency, amountNum);
       }
 
       await recalculateAllBalances();
 
       Alert.alert(
         "تم الإرسال",
-        `تم إرسال الحوالة إلى ${selectedAgent.name} بنجاح\n\nالمبلغ: ${formatCurrency(amountNum, currency)}\nالمستفيد: ${beneficiaryName.trim()}`,
+        `تم إرسال الحوالة إلى ${selectedAgent.name} بنجاح\n\nالمبلغ: ${formatCurrency(amountNum, currency)}\nالمستفيد: ${beneficiaryName.trim()}\nمن حساب: ${debitAccount.name}`,
         [{ text: "حسناً", onPress: () => navigation.goBack() }]
       );
     } catch (e: any) {
@@ -133,6 +193,7 @@ export default function NewNetworkTransferScreen() {
           paddingHorizontal: Spacing.lg,
         }}
       >
+        {/* بانر الشبكة */}
         <View style={[styles.networkBanner, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "30" }]}>
           <Feather name="wifi" size={20} color={theme.primary} />
           <ThemedText type="small" style={{ color: theme.primary, flex: 1 }}>
@@ -140,6 +201,7 @@ export default function NewNetworkTransferScreen() {
           </ThemedText>
         </View>
 
+        {/* اختيار الوكيل */}
         <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>الوكيل المستلم *</ThemedText>
         <Pressable
           onPress={() => setShowAgentModal(true)}
@@ -148,7 +210,7 @@ export default function NewNetworkTransferScreen() {
           <View style={styles.selectorContent}>
             <Feather name="users" size={20} color={selectedAgent ? theme.primary : theme.textSecondary} />
             {selectedAgent ? (
-              <View>
+              <View style={{ flex: 1 }}>
                 <ThemedText type="body" style={{ color: "#1A1A1A" }}>{selectedAgent.name}</ThemedText>
                 <ThemedText type="small" style={{ color: theme.textSecondary }}>{selectedAgent.peerId}</ThemedText>
               </View>
@@ -159,6 +221,22 @@ export default function NewNetworkTransferScreen() {
           <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
         </Pressable>
 
+        {/* حساب الوكيل (الجانب الدائن — يطلع على الشبكة) */}
+        {selectedAgent ? (
+          <View style={[styles.accountInfoBox, {
+            backgroundColor: agentAccount ? theme.primary + "10" : theme.warning + "10",
+            borderColor: agentAccount ? theme.primary + "30" : theme.warning + "30",
+          }]}>
+            <Feather name="trending-up" size={14} color={agentAccount ? theme.primary : theme.warning} />
+            <ThemedText type="small" style={{ color: agentAccount ? theme.primary : theme.warning, flex: 1 }}>
+              {agentAccount
+                ? `يطلع على: ${agentAccount.name}`
+                : "الوكيل بدون حساب مرتبط - لن يتأثر رصيد حساب"}
+            </ThemedText>
+          </View>
+        ) : null}
+
+        {/* المبلغ */}
         <View style={styles.amountSection}>
           <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>المبلغ</ThemedText>
           <View style={[styles.amountInput, { backgroundColor: "#F8FAFA" }]}>
@@ -176,8 +254,12 @@ export default function NewNetworkTransferScreen() {
 
         <CurrencyPicker value={currency} onChange={setCurrency} label="العملة" />
 
+        {/* العمولة */}
         {selectedAgent && amountNum > 0 ? (
-          <View style={[styles.commissionBox, { backgroundColor: commInfo.commission > 0 ? theme.warning + "15" : theme.backgroundSecondary, borderColor: commInfo.commission > 0 ? theme.warning + "40" : theme.border }]}>
+          <View style={[styles.commissionBox, {
+            backgroundColor: commInfo.commission > 0 ? theme.warning + "15" : theme.backgroundSecondary,
+            borderColor: commInfo.commission > 0 ? theme.warning + "40" : theme.border,
+          }]}>
             <Feather name="percent" size={16} color={commInfo.commission > 0 ? theme.warning : theme.textSecondary} />
             <ThemedText type="small" style={{ color: commInfo.commission > 0 ? theme.warning : theme.textSecondary }}>
               {commInfo.commission > 0
@@ -186,6 +268,109 @@ export default function NewNetworkTransferScreen() {
             </ThemedText>
           </View>
         ) : null}
+
+        {/* ─── القيد المحاسبي ─── */}
+        <View style={[styles.sectionHeader, { borderColor: theme.border }]}>
+          <Feather name="book" size={15} color={theme.primary} />
+          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>القيد المحاسبي</ThemedText>
+        </View>
+
+        {/* وضع الدفع */}
+        <View style={[styles.modeRow, { backgroundColor: theme.backgroundSecondary }]}>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setPaymentMode("cash");
+              // إعادة اختيار أول صندوق
+              const cashAcc = allAccounts.find((a) => a.type === "cash" || a.systemType === "cash_box");
+              if (cashAcc) setDebitAccount(cashAcc);
+              else setDebitAccount(null);
+            }}
+            style={[styles.modeBtn, paymentMode === "cash" && { backgroundColor: theme.success }]}
+          >
+            <Feather name="dollar-sign" size={15} color={paymentMode === "cash" ? "#fff" : theme.textSecondary} />
+            <ThemedText type="small" style={{ color: paymentMode === "cash" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
+              نقدي
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setPaymentMode("deferred");
+              setDebitAccount(null);
+            }}
+            style={[styles.modeBtn, paymentMode === "deferred" && { backgroundColor: theme.warning }]}
+          >
+            <Feather name="user" size={15} color={paymentMode === "deferred" ? "#fff" : theme.textSecondary} />
+            <ThemedText type="small" style={{ color: paymentMode === "deferred" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
+              آجل / حساب
+            </ThemedText>
+          </Pressable>
+        </View>
+
+        {/* الحساب المدين (من حساب — نقدية تدخل الصندوق) */}
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>
+          {paymentMode === "cash" ? "الصندوق (نقدية تدخل) *" : "حساب المرسل (مدين) *"}
+        </ThemedText>
+        <Pressable
+          onPress={() => { setAccountSearch(""); setShowAccountModal(true); }}
+          style={[styles.selector, {
+            backgroundColor: "#F8FAFA",
+            borderColor: debitAccount ? (paymentMode === "cash" ? theme.success : theme.warning) : "#DDE5E3",
+          }]}
+        >
+          <View style={styles.selectorContent}>
+            <Feather
+              name={paymentMode === "cash" ? "dollar-sign" : "user"}
+              size={20}
+              color={debitAccount ? (paymentMode === "cash" ? theme.success : theme.warning) : theme.textSecondary}
+            />
+            {debitAccount ? (
+              <View style={{ flex: 1 }}>
+                <ThemedText type="body" style={{ color: "#1A1A1A" }}>{debitAccount.name}</ThemedText>
+                {debitAccount.accountNumber ? (
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{debitAccount.accountNumber}</ThemedText>
+                ) : null}
+              </View>
+            ) : (
+              <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>
+                {paymentMode === "cash" ? "اختر الصندوق..." : "اختر حساب المرسل..."}
+              </ThemedText>
+            )}
+          </View>
+          <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
+        </Pressable>
+
+        {/* ملخص القيد */}
+        {debitAccount && amountNum > 0 ? (
+          <View style={[styles.entryBox, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+            <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginBottom: Spacing.sm, fontWeight: "700" }}>
+              ملخص القيد المحاسبي
+            </ThemedText>
+            <View style={styles.entryRow}>
+              <View style={[styles.entryBadge, { backgroundColor: theme.success + "20" }]}>
+                <ThemedText type="small" style={{ color: theme.success, fontWeight: "700" }}>مدين</ThemedText>
+              </View>
+              <ThemedText type="small" style={{ flex: 1, textAlign: "right" }}>{debitAccount.name}</ThemedText>
+              <ThemedText type="small" style={{ color: theme.success, fontWeight: "700" }}>{formatCurrency(amountNum, currency)}</ThemedText>
+            </View>
+            <View style={styles.entryRow}>
+              <View style={[styles.entryBadge, { backgroundColor: theme.error + "20" }]}>
+                <ThemedText type="small" style={{ color: theme.error, fontWeight: "700" }}>دائن</ThemedText>
+              </View>
+              <ThemedText type="small" style={{ flex: 1, textAlign: "right" }}>
+                {agentAccount?.name || selectedAgent?.name || "حساب الوكيل"}
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.error, fontWeight: "700" }}>{formatCurrency(amountNum, currency)}</ThemedText>
+            </View>
+          </View>
+        ) : null}
+
+        {/* ─── بيانات الحوالة ─── */}
+        <View style={[styles.sectionHeader, { borderColor: theme.border, marginTop: Spacing.md }]}>
+          <Feather name="send" size={15} color={theme.primary} />
+          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>بيانات الحوالة</ThemedText>
+        </View>
 
         <View style={styles.inputSection}>
           <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>اسم المرسل *</ThemedText>
@@ -287,6 +472,7 @@ export default function NewNetworkTransferScreen() {
         ) : null}
       </KeyboardAwareScrollViewCompat>
 
+      {/* مودال اختيار الوكيل */}
       <Modal visible={showAgentModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAgentModal(false)}>
         <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: insets.top + Spacing.lg }]}>
           <View style={[styles.modalHeader, { paddingHorizontal: Spacing.lg }]}>
@@ -313,7 +499,10 @@ export default function NewNetworkTransferScreen() {
                   setSelectedAgent(item);
                   setShowAgentModal(false);
                 }}
-                style={[styles.agentItem, { backgroundColor: selectedAgent?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: selectedAgent?.id === item.id ? theme.primary : theme.border }]}
+                style={[styles.agentItem, {
+                  backgroundColor: selectedAgent?.id === item.id ? theme.primary + "15" : theme.backgroundDefault,
+                  borderColor: selectedAgent?.id === item.id ? theme.primary : theme.border,
+                }]}
               >
                 <View style={[styles.agentIconSmall, { backgroundColor: theme.primary + "20" }]}>
                   <Feather name="users" size={18} color={theme.primary} />
@@ -322,6 +511,11 @@ export default function NewNetworkTransferScreen() {
                   <ThemedText type="h4">{item.name}</ThemedText>
                   <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.peerId}</ThemedText>
                   {item.city ? <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.city}</ThemedText> : null}
+                  {item.accountId ? (
+                    <ThemedText type="small" style={{ color: theme.primary }}>
+                      حساب: {allAccounts.find((a) => a.id === item.accountId)?.name || item.accountId}
+                    </ThemedText>
+                  ) : null}
                 </View>
                 {selectedAgent?.id === item.id ? <Feather name="check" size={20} color={theme.primary} /> : null}
               </Pressable>
@@ -330,6 +524,63 @@ export default function NewNetworkTransferScreen() {
         </View>
       </Modal>
 
+      {/* مودال اختيار الحساب المدين */}
+      <Modal visible={showAccountModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAccountModal(false)}>
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: insets.top + Spacing.lg }]}>
+          <View style={[styles.modalHeader, { paddingHorizontal: Spacing.lg }]}>
+            <ThemedText type="h3">{paymentMode === "cash" ? "اختر الصندوق" : "اختر حساب المرسل"}</ThemedText>
+            <Pressable onPress={() => setShowAccountModal(false)}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+          <View style={[styles.searchContainer, { borderColor: theme.border, backgroundColor: theme.backgroundSecondary }]}>
+            <Feather name="search" size={16} color={theme.textSecondary} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder="بحث..."
+              placeholderTextColor={theme.textSecondary}
+              value={accountSearch}
+              onChangeText={setAccountSearch}
+              textAlign="right"
+            />
+          </View>
+          <FlatList
+            data={paymentMode === "cash"
+              ? filteredAccounts.filter((a) => a.type === "cash" || a.systemType === "cash_box" || a.type === "system")
+              : filteredAccounts}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
+            ListEmptyComponent={
+              <View style={styles.emptyModal}>
+                <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center" }}>لا توجد حسابات</ThemedText>
+              </View>
+            }
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setDebitAccount(item);
+                  setShowAccountModal(false);
+                }}
+                style={[styles.agentItem, {
+                  backgroundColor: debitAccount?.id === item.id ? theme.success + "15" : theme.backgroundDefault,
+                  borderColor: debitAccount?.id === item.id ? theme.success : theme.border,
+                }]}
+              >
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="h4">{item.name}</ThemedText>
+                  {item.accountNumber ? (
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.accountNumber}</ThemedText>
+                  ) : null}
+                </View>
+                {debitAccount?.id === item.id ? <Feather name="check" size={20} color={theme.success} /> : null}
+              </Pressable>
+            )}
+          />
+        </View>
+      </Modal>
+
+      {/* مودال اختيار المدينة */}
       <Modal visible={showCityModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowCityModal(false)}>
         <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: insets.top + Spacing.lg }]}>
           <View style={[styles.modalHeader, { paddingHorizontal: Spacing.lg }]}>
@@ -345,7 +596,10 @@ export default function NewNetworkTransferScreen() {
             renderItem={({ item }) => (
               <Pressable
                 onPress={() => { setReceivingCity(item); setShowCityModal(false); }}
-                style={[styles.agentItem, { backgroundColor: receivingCity === item ? theme.primary + "15" : theme.backgroundDefault, borderColor: receivingCity === item ? theme.primary : theme.border }]}
+                style={[styles.agentItem, {
+                  backgroundColor: receivingCity === item ? theme.primary + "15" : theme.backgroundDefault,
+                  borderColor: receivingCity === item ? theme.primary : theme.border,
+                }]}
               >
                 <Feather name="map-pin" size={18} color={receivingCity === item ? theme.primary : theme.textSecondary} />
                 <ThemedText type="body">{item}</ThemedText>
@@ -355,7 +609,15 @@ export default function NewNetworkTransferScreen() {
         </View>
       </Modal>
 
-      <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} isTrialExceeded={status.isTrialExceeded} isExpired={status.isExpired} operationCount={status.operationCount} trialLimit={status.trialLimit} />
+      <SubscriptionModal
+        visible={showModal}
+        onClose={closeModal}
+        onActivated={refresh}
+        isTrialExceeded={status.isTrialExceeded}
+        isExpired={status.isExpired}
+        operationCount={status.operationCount}
+        trialLimit={status.trialLimit}
+      />
     </GradientBackground>
   );
 }
@@ -366,12 +628,19 @@ const styles = StyleSheet.create({
   label: { marginBottom: 4, marginTop: Spacing.xs },
   selector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.xs, minHeight: 48 },
   selectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md, flex: 1 },
+  accountInfoBox: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1, marginBottom: Spacing.md },
+  sectionHeader: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, borderBottomWidth: 1, paddingBottom: Spacing.sm, marginBottom: Spacing.md },
+  modeRow: { flexDirection: "row", borderRadius: BorderRadius.lg, padding: 4, marginBottom: Spacing.md },
+  modeBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: Spacing.md, borderRadius: BorderRadius.md },
+  entryBox: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.md, marginBottom: Spacing.md, gap: Spacing.sm },
+  entryRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  entryBadge: { paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: BorderRadius.sm, minWidth: 42, alignItems: "center" },
   amountSection: { marginBottom: Spacing.xs },
   amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
   amountText: { fontSize: 26, fontWeight: "700", color: "#1A1A1A" },
   commissionBox: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
   inputSection: { marginBottom: Spacing.xs },
-  textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A", backgroundColor: "#F8FAFA" },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A", backgroundColor: "#F8FAA" },
   notesInput: { minHeight: 80, height: undefined },
   submitBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.lg, marginTop: Spacing.lg },
   noAgentsBanner: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginTop: Spacing.md },
@@ -380,4 +649,6 @@ const styles = StyleSheet.create({
   agentItem: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.sm },
   agentIconSmall: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   emptyModal: { padding: Spacing.xl, alignItems: "center" },
+  searchContainer: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginHorizontal: Spacing.lg, marginBottom: Spacing.md, paddingHorizontal: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, height: 44 },
+  searchInput: { flex: 1, fontSize: 14 },
 });
