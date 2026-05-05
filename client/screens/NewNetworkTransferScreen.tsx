@@ -13,7 +13,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer } from "@/lib/network";
 import { Account, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { getSettings, getAccounts, getSystemAccount, generateId, saveTransaction, updateAccountCurrencyBalance, recalculateAllBalances } from "@/lib/storage";
+import { getSettings, getAccounts, getSystemAccount, generateId, saveTransaction, updateAccountCurrencyBalance, recalculateAllBalances, createCommissionFromTransaction } from "@/lib/storage";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useSubscription } from "@/hooks/useSubscription";
 
@@ -172,11 +172,44 @@ export default function NewNetworkTransferScreen() {
         await updateAccountCurrencyBalance(creditAccountId, currency, amountNum);
       }
 
+      // قيد العمولة المحصلة من المرسل
+      if (commInfo.commission > 0) {
+        // حساب العمولة: نقدي → الصندوق، آجل → حساب المرسل
+        const commClientAccountId =
+          commissionMode === "cash"
+            ? allAccounts.find((a) => a.type === "cash" || a.systemType === "cash_box")?.id
+            : debitAccount.id;
+        const commClientAccountName =
+          commissionMode === "cash"
+            ? allAccounts.find((a) => a.type === "cash" || a.systemType === "cash_box")?.name
+            : debitAccount.name;
+
+        const commDesc =
+          commissionMode === "cash"
+            ? `عمولة حوالة شبكة نقدي - ${senderName.trim()} → ${selectedAgent.name}`
+            : `عمولة حوالة شبكة آجل - ${senderName.trim()} → ${selectedAgent.name}`;
+
+        await createCommissionFromTransaction(
+          txId,
+          "earned",
+          commInfo.commission,
+          commInfo.commissionCurrency,
+          commDesc,
+          commClientAccountId,
+          commClientAccountName,
+          new Date().toISOString()
+        );
+      }
+
       await recalculateAllBalances();
+
+      const commLabel = commInfo.commission > 0
+        ? `\nالعمولة: ${formatCurrency(commInfo.commission, commInfo.commissionCurrency)} (${commissionMode === "cash" ? "نقدي" : "آجل"})`
+        : "";
 
       Alert.alert(
         "تم الإرسال",
-        `تم إرسال الحوالة إلى ${selectedAgent.name} بنجاح\n\nالمبلغ: ${formatCurrency(amountNum, currency)}\nالمستفيد: ${beneficiaryName.trim()}\nمن حساب: ${debitAccount.name}`,
+        `تم إرسال الحوالة إلى ${selectedAgent.name} بنجاح\n\nالمبلغ: ${formatCurrency(amountNum, currency)}\nالمستفيد: ${beneficiaryName.trim()}\nمن حساب: ${debitAccount.name}${commLabel}`,
         [{ text: "حسناً", onPress: () => navigation.goBack() }]
       );
     } catch (e: any) {
