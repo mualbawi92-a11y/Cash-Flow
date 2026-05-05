@@ -12,13 +12,12 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer } from "@/lib/network";
-import { Account, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
+import { Account, CommissionType, COMMISSION_TYPES, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { getSettings, getAccounts, getSystemAccount, generateId, saveTransaction, updateAccountCurrencyBalance, recalculateAllBalances, createCommissionFromTransaction } from "@/lib/storage";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useSubscription } from "@/hooks/useSubscription";
 
 type PaymentMode = "cash" | "deferred";
-type CommissionMode = "cash" | "deferred";
 
 export default function NewNetworkTransferScreen() {
   const insets = useSafeAreaInsets();
@@ -40,8 +39,8 @@ export default function NewNetworkTransferScreen() {
 
   // وضع الدفع: نقدي أو آجل
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
-  // وضع العمولة: نقدي أو آجل
-  const [commissionMode, setCommissionMode] = useState<CommissionMode>("cash");
+  // نوع العمولة: محصلة / علينا / بدون
+  const [commissionType, setCommissionType] = useState<CommissionType>("none");
   // الحساب المدين (صندوق في حالة نقدي، أو حساب في حالة آجل)
   const [debitAccount, setDebitAccount] = useState<Account | null>(null);
 
@@ -172,39 +171,27 @@ export default function NewNetworkTransferScreen() {
         await updateAccountCurrencyBalance(creditAccountId, currency, amountNum);
       }
 
-      // قيد العمولة المحصلة من المرسل
-      if (commInfo.commission > 0) {
-        // حساب العمولة: نقدي → الصندوق، آجل → حساب المرسل
-        const commClientAccountId =
-          commissionMode === "cash"
-            ? allAccounts.find((a) => a.type === "cash" || a.systemType === "cash_box")?.id
-            : debitAccount.id;
-        const commClientAccountName =
-          commissionMode === "cash"
-            ? allAccounts.find((a) => a.type === "cash" || a.systemType === "cash_box")?.name
-            : debitAccount.name;
-
-        const commDesc =
-          commissionMode === "cash"
-            ? `عمولة حوالة شبكة نقدي - ${senderName.trim()} → ${selectedAgent.name}`
-            : `عمولة حوالة شبكة آجل - ${senderName.trim()} → ${selectedAgent.name}`;
+      // قيد العمولة (إذا لم تكن "بدون")
+      if (commissionType !== "none" && commInfo.commission > 0) {
+        const commTypeVal = commissionType === "earned" ? "earned" : "paid";
+        const commDesc = `عمولة حوالة شبكة (${commissionType === "earned" ? "محصلة" : "علينا"}) - ${senderName.trim()} → ${selectedAgent.name}`;
 
         await createCommissionFromTransaction(
           txId,
-          "earned",
+          commTypeVal,
           commInfo.commission,
           commInfo.commissionCurrency,
           commDesc,
-          commClientAccountId,
-          commClientAccountName,
+          debitAccount.id,
+          debitAccount.name,
           new Date().toISOString()
         );
       }
 
       await recalculateAllBalances();
 
-      const commLabel = commInfo.commission > 0
-        ? `\nالعمولة: ${formatCurrency(commInfo.commission, commInfo.commissionCurrency)} (${commissionMode === "cash" ? "نقدي" : "آجل"})`
+      const commLabel = commissionType !== "none" && commInfo.commission > 0
+        ? `\nالعمولة: ${formatCurrency(commInfo.commission, commInfo.commissionCurrency)} (${commissionType === "earned" ? "محصلة" : "علينا"})`
         : "";
 
       Alert.alert(
@@ -323,42 +310,42 @@ export default function NewNetworkTransferScreen() {
         <CurrencyPicker value={currency} onChange={setCurrency} label="العملة" />
 
         {/* العمولة */}
-        {selectedAgent && amountNum > 0 ? (
-          <>
-            <View style={[styles.commissionBox, {
-              backgroundColor: commInfo.commission > 0 ? theme.warning + "15" : theme.backgroundSecondary,
-              borderColor: commInfo.commission > 0 ? theme.warning + "40" : theme.border,
-            }]}>
-              <Feather name="percent" size={16} color={commInfo.commission > 0 ? theme.warning : theme.textSecondary} />
-              <ThemedText type="small" style={{ color: commInfo.commission > 0 ? theme.warning : theme.textSecondary }}>
-                {commInfo.commission > 0
-                  ? `العمولة: ${formatCurrency(commInfo.commission, commInfo.commissionCurrency)}`
-                  : "لا توجد عمولة على هذا المبلغ"}
-              </ThemedText>
+        {selectedAgent ? (
+          <View style={styles.inputSection}>
+            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>العمولة</ThemedText>
+            <View style={[styles.modeRow, { backgroundColor: theme.backgroundSecondary }]}>
+              {COMMISSION_TYPES.map((ct) => (
+                <Pressable
+                  key={ct.code}
+                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCommissionType(ct.code as CommissionType); }}
+                  style={[
+                    styles.modeBtn,
+                    {
+                      backgroundColor: commissionType === ct.code
+                        ? (ct.code === "earned" ? theme.success : ct.code === "paid" ? theme.error : theme.primary)
+                        : "transparent",
+                    },
+                  ]}
+                >
+                  <ThemedText type="small" style={{ color: commissionType === ct.code ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
+                    {ct.name}
+                  </ThemedText>
+                </Pressable>
+              ))}
             </View>
-            {commInfo.commission > 0 ? (
-              <View style={[styles.modeRow, { backgroundColor: theme.backgroundSecondary, marginTop: 6 }]}>
-                <Pressable
-                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCommissionMode("cash"); }}
-                  style={[styles.modeBtn, commissionMode === "cash" && { backgroundColor: theme.success }]}
-                >
-                  <Feather name="dollar-sign" size={14} color={commissionMode === "cash" ? "#fff" : theme.textSecondary} />
-                  <ThemedText type="small" style={{ color: commissionMode === "cash" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
-                    عمولة نقدي
-                  </ThemedText>
-                </Pressable>
-                <Pressable
-                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCommissionMode("deferred"); }}
-                  style={[styles.modeBtn, commissionMode === "deferred" && { backgroundColor: theme.warning }]}
-                >
-                  <Feather name="user" size={14} color={commissionMode === "deferred" ? "#fff" : theme.textSecondary} />
-                  <ThemedText type="small" style={{ color: commissionMode === "deferred" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
-                    عمولة آجل
-                  </ThemedText>
-                </Pressable>
+            {commissionType !== "none" && commInfo.commission > 0 ? (
+              <View style={[styles.commissionBox, {
+                backgroundColor: commissionType === "earned" ? theme.success + "12" : theme.error + "12",
+                borderColor: commissionType === "earned" ? theme.success + "40" : theme.error + "40",
+                marginTop: 6,
+              }]}>
+                <Feather name="percent" size={14} color={commissionType === "earned" ? theme.success : theme.error} />
+                <ThemedText type="small" style={{ color: commissionType === "earned" ? theme.success : theme.error }}>
+                  {formatCurrency(commInfo.commission, commInfo.commissionCurrency)}
+                </ThemedText>
               </View>
             ) : null}
-          </>
+          </View>
         ) : null}
 
         {/* الحساب المدين — فقط في وضع آجل */}
