@@ -312,47 +312,45 @@ export default function NewNetworkTransferScreen() {
 
         <CurrencyPicker value={currency} onChange={setCurrency} label="العملة" />
 
-        {/* عمولتي من الزبون المرسل */}
-        {selectedAgent ? (
-          <View style={styles.inputSection}>
-            <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>عمولتي من المرسل</ThemedText>
-            <View style={[styles.modeRow, { backgroundColor: theme.backgroundSecondary }]}>
-              {COMMISSION_TYPES.map((ct) => (
-                <Pressable
-                  key={ct.code}
-                  onPress={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    setCommissionType(ct.code as CommissionType);
-                    if (ct.code === "none") setCommissionAmount("");
-                  }}
-                  style={[
-                    styles.modeBtn,
-                    {
-                      backgroundColor: commissionType === ct.code
-                        ? (ct.code === "earned" ? theme.success : ct.code === "paid" ? theme.error : theme.primary)
-                        : "transparent",
-                    },
-                  ]}
-                >
-                  <ThemedText type="small" style={{ color: commissionType === ct.code ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
-                    {ct.name}
-                  </ThemedText>
-                </Pressable>
-              ))}
-            </View>
-            {commissionType !== "none" ? (
-              <TextInput
-                style={[styles.textInput, { marginTop: 8 }]}
-                placeholder="مبلغ العمولة"
-                placeholderTextColor="rgba(0,0,0,0.35)"
-                value={commissionAmount}
-                onChangeText={(t) => setCommissionAmount(formatAmountInput(t))}
-                keyboardType="decimal-pad"
-                textAlign="right"
-              />
-            ) : null}
+        {/* عمولتي من الزبون المرسل — تظهر دائماً */}
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>عمولتي من المرسل</ThemedText>
+          <View style={[styles.modeRow, { backgroundColor: theme.backgroundSecondary }]}>
+            {COMMISSION_TYPES.map((ct) => (
+              <Pressable
+                key={ct.code}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setCommissionType(ct.code as CommissionType);
+                  if (ct.code === "none") setCommissionAmount("");
+                }}
+                style={[
+                  styles.modeBtn,
+                  {
+                    backgroundColor: commissionType === ct.code
+                      ? (ct.code === "earned" ? theme.success : ct.code === "paid" ? theme.error : theme.primary)
+                      : "transparent",
+                  },
+                ]}
+              >
+                <ThemedText type="small" style={{ color: commissionType === ct.code ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
+                  {ct.name}
+                </ThemedText>
+              </Pressable>
+            ))}
           </View>
-        ) : null}
+          {commissionType !== "none" ? (
+            <TextInput
+              style={[styles.textInput, { marginTop: 8 }]}
+              placeholder="مبلغ العمولة"
+              placeholderTextColor="rgba(0,0,0,0.35)"
+              value={commissionAmount}
+              onChangeText={(t) => setCommissionAmount(formatAmountInput(t))}
+              keyboardType="decimal-pad"
+              textAlign="right"
+            />
+          ) : null}
+        </View>
 
         {/* عمولة الوكيل — من الشرائح (معلومة فقط) */}
         {selectedAgent && amountNum > 0 ? (
