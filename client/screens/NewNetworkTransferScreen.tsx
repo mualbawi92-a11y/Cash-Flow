@@ -18,6 +18,7 @@ import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useSubscription } from "@/hooks/useSubscription";
 
 type PaymentMode = "cash" | "deferred";
+type CommissionMode = "cash" | "deferred";
 
 export default function NewNetworkTransferScreen() {
   const insets = useSafeAreaInsets();
@@ -39,6 +40,8 @@ export default function NewNetworkTransferScreen() {
 
   // وضع الدفع: نقدي أو آجل
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
+  // وضع العمولة: نقدي أو آجل
+  const [commissionMode, setCommissionMode] = useState<CommissionMode>("cash");
   // الحساب المدين (صندوق في حالة نقدي، أو حساب في حالة آجل)
   const [debitAccount, setDebitAccount] = useState<Account | null>(null);
 
@@ -288,17 +291,41 @@ export default function NewNetworkTransferScreen() {
 
         {/* العمولة */}
         {selectedAgent && amountNum > 0 ? (
-          <View style={[styles.commissionBox, {
-            backgroundColor: commInfo.commission > 0 ? theme.warning + "15" : theme.backgroundSecondary,
-            borderColor: commInfo.commission > 0 ? theme.warning + "40" : theme.border,
-          }]}>
-            <Feather name="percent" size={16} color={commInfo.commission > 0 ? theme.warning : theme.textSecondary} />
-            <ThemedText type="small" style={{ color: commInfo.commission > 0 ? theme.warning : theme.textSecondary }}>
-              {commInfo.commission > 0
-                ? `العمولة: ${formatCurrency(commInfo.commission, commInfo.commissionCurrency)}`
-                : "لا توجد عمولة على هذا المبلغ"}
-            </ThemedText>
-          </View>
+          <>
+            <View style={[styles.commissionBox, {
+              backgroundColor: commInfo.commission > 0 ? theme.warning + "15" : theme.backgroundSecondary,
+              borderColor: commInfo.commission > 0 ? theme.warning + "40" : theme.border,
+            }]}>
+              <Feather name="percent" size={16} color={commInfo.commission > 0 ? theme.warning : theme.textSecondary} />
+              <ThemedText type="small" style={{ color: commInfo.commission > 0 ? theme.warning : theme.textSecondary }}>
+                {commInfo.commission > 0
+                  ? `العمولة: ${formatCurrency(commInfo.commission, commInfo.commissionCurrency)}`
+                  : "لا توجد عمولة على هذا المبلغ"}
+              </ThemedText>
+            </View>
+            {commInfo.commission > 0 ? (
+              <View style={[styles.modeRow, { backgroundColor: theme.backgroundSecondary, marginTop: 6 }]}>
+                <Pressable
+                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCommissionMode("cash"); }}
+                  style={[styles.modeBtn, commissionMode === "cash" && { backgroundColor: theme.success }]}
+                >
+                  <Feather name="dollar-sign" size={14} color={commissionMode === "cash" ? "#fff" : theme.textSecondary} />
+                  <ThemedText type="small" style={{ color: commissionMode === "cash" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
+                    عمولة نقدي
+                  </ThemedText>
+                </Pressable>
+                <Pressable
+                  onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setCommissionMode("deferred"); }}
+                  style={[styles.modeBtn, commissionMode === "deferred" && { backgroundColor: theme.warning }]}
+                >
+                  <Feather name="user" size={14} color={commissionMode === "deferred" ? "#fff" : theme.textSecondary} />
+                  <ThemedText type="small" style={{ color: commissionMode === "deferred" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
+                    عمولة آجل
+                  </ThemedText>
+                </Pressable>
+              </View>
+            ) : null}
+          </>
         ) : null}
 
         {/* الحساب المدين — فقط في وضع آجل */}

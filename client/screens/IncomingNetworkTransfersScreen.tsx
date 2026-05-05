@@ -17,6 +17,7 @@ import { getTransactions, getSystemAccount, generateId, saveTransaction, updateA
 type SourceTab = "network" | "local";
 type StatusFilter = "pending" | "delivered" | "all";
 
+
 export default function IncomingNetworkTransfersScreen() {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
@@ -25,8 +26,10 @@ export default function IncomingNetworkTransfersScreen() {
 
   // بيانات حوالات الشبكة
   const [networkTransfers, setNetworkTransfers] = useState<PeerTransfer[]>([]);
-  // بيانات الحوالات الصادرة المحلية
+  // بيانات الحوالات الواردة المحلية
   const [localTransfers, setLocalTransfers] = useState<Transaction[]>([]);
+  // بحث
+  const [searchText, setSearchText] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -49,8 +52,8 @@ export default function IncomingNetworkTransfersScreen() {
         getTransactions(),
       ]);
       setNetworkTransfers(networkList);
-      // الحوالات الصادرة المحلية من هذا الجهاز
-      const local = allTxns.filter((t) => t.type === "outgoing_transfer");
+      // الحوالات الواردة المحلية (type: transfer)
+      const local = allTxns.filter((t) => t.type === "transfer");
       setLocalTransfers(local);
     } catch (e) {
       console.error("Error loading delivery transfers:", e);
@@ -158,10 +161,31 @@ export default function IncomingNetworkTransfersScreen() {
     return true;
   });
 
-  // فلترة الحوالات المحلية حسب التاريخ (الأحدث أولاً)
-  const filteredLocal = [...localTransfers].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
+  // فلترة حوالات الشبكة بالبحث
+  const filteredNetworkSearch = filteredNetwork.filter((t) => {
+    if (!searchText.trim()) return true;
+    const q = searchText.trim().toLowerCase();
+    return (
+      t.senderName?.toLowerCase().includes(q) ||
+      t.beneficiaryName?.toLowerCase().includes(q) ||
+      t.id?.toLowerCase().includes(q)
+    );
+  });
+
+  // فلترة الحوالات المحلية الواردة حسب التاريخ + البحث
+  const filteredLocal = [...localTransfers]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .filter((t) => {
+      if (!searchText.trim()) return true;
+      const q = searchText.trim().toLowerCase();
+      return (
+        (t.senderName || "").toLowerCase().includes(q) ||
+        (t.beneficiaryName || "").toLowerCase().includes(q) ||
+        (t.recipient || "").toLowerCase().includes(q) ||
+        (t.accountName || "").toLowerCase().includes(q) ||
+        t.id.toLowerCase().includes(q)
+      );
+    });
 
   const statusColor = (status: string) => {
     switch (status) {
@@ -266,9 +290,9 @@ export default function IncomingNetworkTransfersScreen() {
       style={[styles.card, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
     >
       <View style={styles.cardHeader}>
-        <View style={[styles.sourceTag, { backgroundColor: theme.warning + "20" }]}>
-          <Feather name="arrow-up-right" size={12} color={theme.warning} />
-          <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700" }}>صادرة محلية</ThemedText>
+        <View style={[styles.sourceTag, { backgroundColor: theme.success + "20" }]}>
+          <Feather name="arrow-down-left" size={12} color={theme.success} />
+          <ThemedText type="small" style={{ color: theme.success, fontWeight: "700" }}>واردة محلية</ThemedText>
         </View>
         <ThemedText type="small" style={{ color: theme.textSecondary }}>
           {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
@@ -280,14 +304,14 @@ export default function IncomingNetworkTransfersScreen() {
             <ThemedText type="small" style={{ color: theme.textSecondary }}>المرسل</ThemedText>
             <ThemedText type="h4">{item.senderName || item.accountName || "—"}</ThemedText>
           </View>
-          <Feather name="arrow-left" size={20} color={theme.warning} />
+          <Feather name="arrow-left" size={20} color={theme.success} />
           <View style={[styles.nameBlock, { alignItems: "flex-end" }]}>
             <ThemedText type="small" style={{ color: theme.textSecondary }}>المستفيد</ThemedText>
             <ThemedText type="h4">{item.beneficiaryName || item.recipient || "—"}</ThemedText>
           </View>
         </View>
-        <View style={[styles.amountBox, { backgroundColor: theme.warning + "15" }]}>
-          <ThemedText type="h2" style={{ color: theme.warning }}>
+        <View style={[styles.amountBox, { backgroundColor: theme.success + "15" }]}>
+          <ThemedText type="h2" style={{ color: theme.success }}>
             {formatCurrency(item.amount, item.currency)}
           </ThemedText>
         </View>
@@ -301,6 +325,9 @@ export default function IncomingNetworkTransfersScreen() {
             {item.notes}
           </ThemedText>
         ) : null}
+        <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right", opacity: 0.6 }}>
+          #{item.id.slice(-6)}
+        </ThemedText>
       </View>
       <View style={[styles.actions, { justifyContent: "flex-end" }]}>
         <View style={[styles.actionBtn, { backgroundColor: theme.backgroundSecondary, flex: 0, paddingHorizontal: Spacing.lg }]}>
@@ -311,7 +338,7 @@ export default function IncomingNetworkTransfersScreen() {
     </Pressable>
   );
 
-  const listData = sourceTab === "network" ? filteredNetwork : filteredLocal;
+  const listData = sourceTab === "network" ? filteredNetworkSearch : filteredLocal;
 
   return (
     <GradientBackground>
@@ -328,28 +355,10 @@ export default function IncomingNetworkTransfersScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
         ListHeaderComponent={
           <View>
-            {/* أزرار الإجراءات السريعة */}
-            <View style={styles.actionRow}>
-              <Pressable
-                onPress={() => navigation.navigate("NewNetworkTransfer")}
-                style={[styles.topActionBtn, { backgroundColor: theme.primary }]}
-              >
-                <Feather name="send" size={15} color="#fff" />
-                <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>إرسال حوالة</ThemedText>
-              </Pressable>
-              <Pressable
-                onPress={() => navigation.navigate("AgentsList")}
-                style={[styles.topActionBtn, { backgroundColor: theme.backgroundSecondary, borderWidth: 1, borderColor: theme.border }]}
-              >
-                <Feather name="users" size={15} color={theme.primary} />
-                <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>الوكلاء</ThemedText>
-              </Pressable>
-            </View>
-
             {/* تبويبات المصدر */}
             <View style={[styles.sourceTabs, { backgroundColor: theme.backgroundSecondary }]}>
               <Pressable
-                onPress={() => setSourceTab("network")}
+                onPress={() => { setSourceTab("network"); setSearchText(""); }}
                 style={[styles.sourceTab, sourceTab === "network" && { backgroundColor: theme.primary }]}
               >
                 <Feather name="wifi" size={14} color={sourceTab === "network" ? "#fff" : theme.textSecondary} />
@@ -363,12 +372,12 @@ export default function IncomingNetworkTransfersScreen() {
                 ) : null}
               </Pressable>
               <Pressable
-                onPress={() => setSourceTab("local")}
-                style={[styles.sourceTab, sourceTab === "local" && { backgroundColor: theme.warning }]}
+                onPress={() => { setSourceTab("local"); setSearchText(""); }}
+                style={[styles.sourceTab, sourceTab === "local" && { backgroundColor: theme.success }]}
               >
-                <Feather name="arrow-up-right" size={14} color={sourceTab === "local" ? "#fff" : theme.textSecondary} />
+                <Feather name="arrow-down-left" size={14} color={sourceTab === "local" ? "#fff" : theme.textSecondary} />
                 <ThemedText type="small" style={{ color: sourceTab === "local" ? "#fff" : theme.textSecondary, fontWeight: "600" }}>
-                  صادرة محلية
+                  واردة محلية
                 </ThemedText>
                 {localTransfers.length > 0 ? (
                   <View style={[styles.badge, { backgroundColor: sourceTab === "local" ? "#ffffff40" : theme.textSecondary }]}>
@@ -376,6 +385,25 @@ export default function IncomingNetworkTransfersScreen() {
                   </View>
                 ) : null}
               </Pressable>
+            </View>
+
+            {/* شريط البحث */}
+            <View style={[styles.searchBar, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+              <Feather name="search" size={16} color={theme.textSecondary} />
+              <TextInput
+                style={[styles.searchInput, { color: theme.text }]}
+                placeholder="بحث بالاسم أو رقم الحوالة..."
+                placeholderTextColor={theme.textSecondary}
+                value={searchText}
+                onChangeText={setSearchText}
+                textAlign="right"
+                returnKeyType="search"
+              />
+              {searchText.length > 0 ? (
+                <Pressable onPress={() => setSearchText("")}>
+                  <Feather name="x" size={16} color={theme.textSecondary} />
+                </Pressable>
+              ) : null}
             </View>
 
             {/* فلتر الحالة — للشبكة فقط */}
@@ -406,11 +434,11 @@ export default function IncomingNetworkTransfersScreen() {
         }
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Feather name={sourceTab === "network" ? "inbox" : "arrow-up-right"} size={48} color={theme.textSecondary} />
+            <Feather name={sourceTab === "network" ? "inbox" : "arrow-down-left"} size={48} color={theme.textSecondary} />
             <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md, textAlign: "center" }}>
               {sourceTab === "network"
                 ? "لا توجد حوالات واردة من الشبكة"
-                : "لا توجد حوالات صادرة محلية"}
+                : "لا توجد حوالات واردة محلية"}
             </ThemedText>
           </View>
         }
@@ -510,8 +538,8 @@ export default function IncomingNetworkTransfersScreen() {
 }
 
 const styles = StyleSheet.create({
-  actionRow: { flexDirection: "row", gap: Spacing.md, marginBottom: Spacing.lg },
-  topActionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg },
+  searchBar: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, marginBottom: Spacing.md },
+  searchInput: { flex: 1, fontSize: 14, paddingVertical: 4 },
   sourceTabs: { flexDirection: "row", borderRadius: BorderRadius.lg, padding: 4, marginBottom: Spacing.md },
   sourceTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: Spacing.md, borderRadius: BorderRadius.md },
   badge: { minWidth: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
