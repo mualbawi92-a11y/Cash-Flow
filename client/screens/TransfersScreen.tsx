@@ -15,12 +15,14 @@ import { StatCard } from "@/components/StatCard";
 import { DatePickerField } from "@/components/DatePickerField";
 import { Transaction, formatCurrency, CURRENCIES } from "@/types/transaction";
 import { getTransactions } from "@/lib/storage";
+import { getAgents, Agent } from "@/lib/network";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type FilterType = "all" | "incoming" | "outgoing" | "network";
 
 export default function TransfersScreen() {
   const insets = useSafeAreaInsets();
@@ -29,9 +31,10 @@ export default function TransfersScreen() {
   const navigation = useNavigation<NavigationProp>();
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [networkAgents, setNetworkAgents] = useState<Agent[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<"all" | "incoming" | "outgoing">("all");
+  const [filter, setFilter] = useState<FilterType>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFrom, setDateFrom] = useState<Date>(() => {
     const d = new Date();
@@ -43,9 +46,12 @@ export default function TransfersScreen() {
   const [currencyFilter, setCurrencyFilter] = useState<string>("all");
 
   const loadData = useCallback(async () => {
-    const txns = await getTransactions();
-    const transfers = txns.filter((t) => t.type === "transfer" || t.type === "outgoing_transfer");
+    const [txns, agents] = await Promise.all([getTransactions(), getAgents()]);
+    const transfers = txns.filter(
+      (t) => t.type === "transfer" || t.type === "outgoing_transfer" || t.type === "network_outgoing"
+    );
     setTransactions(transfers);
+    setNetworkAgents(agents);
     setLoading(false);
   }, []);
 
@@ -62,7 +68,8 @@ export default function TransfersScreen() {
       const matchesFilter =
         filter === "all" ||
         (filter === "incoming" && t.type === "transfer") ||
-        (filter === "outgoing" && t.type === "outgoing_transfer");
+        (filter === "outgoing" && t.type === "outgoing_transfer") ||
+        (filter === "network" && t.type === "network_outgoing");
       if (!matchesFilter) return false;
 
       const txDate = new Date(t.createdAt);
@@ -81,20 +88,37 @@ export default function TransfersScreen() {
         if (
           !t.recipient?.toLowerCase().includes(q) &&
           !t.accountName?.toLowerCase().includes(q) &&
+          !t.beneficiaryName?.toLowerCase().includes(q) &&
+          !t.senderName?.toLowerCase().includes(q) &&
           !t.notes?.toLowerCase().includes(q)
         ) return false;
       }
+
+      // عند تبويب "صادرة شبكة" — فقط ما ذهب لوكلاء موجودين في الشبكة
+      if (filter === "network" && networkAgents.length > 0) {
+        const agentNames = networkAgents.map((a) => a.name.toLowerCase());
+        const matchesAgent = agentNames.some((n) => t.notes?.toLowerCase().includes(n));
+        // نعرض كل network_outgoing حتى لو لم يُطابق وكيل حالي (ربما حُذف)
+        // لكن نضع إشارة لاحقاً
+      }
+
       return true;
     });
-  }, [transactions, filter, dateFrom, dateTo, currencyFilter, searchQuery]);
+  }, [transactions, filter, dateFrom, dateTo, currencyFilter, searchQuery, networkAgents]);
 
-  const incomingTotal = filteredTransactions
-    .filter((t) => t.type === "transfer" && t.status === "completed")
-    .reduce((sum, t) => sum + t.amount, 0);
+  const incomingTotal = useMemo(() =>
+    filteredTransactions
+      .filter((t) => t.type === "transfer" && t.status === "completed")
+      .reduce((sum, t) => sum + t.amount, 0),
+    [filteredTransactions]
+  );
 
-  const outgoingTotal = filteredTransactions
-    .filter((t) => t.type === "outgoing_transfer" && t.status === "completed")
-    .reduce((sum, t) => sum + t.amount, 0);
+  const outgoingTotal = useMemo(() =>
+    filteredTransactions
+      .filter((t) => (t.type === "outgoing_transfer" || t.type === "network_outgoing") && t.status === "completed")
+      .reduce((sum, t) => sum + t.amount, 0),
+    [filteredTransactions]
+  );
 
   const handleTransactionPress = (transaction: Transaction) => {
     navigation.navigate("TransactionDetails", { transaction });
@@ -104,6 +128,13 @@ export default function TransfersScreen() {
     const codes = new Set(transactions.map((t) => t.currency));
     return CURRENCIES.filter((c) => codes.has(c.code));
   }, [transactions]);
+
+  const FILTER_TABS: { key: FilterType; label: string; icon: string }[] = [
+    { key: "all", label: "الكل", icon: "layers" },
+    { key: "incoming", label: "واردة", icon: "arrow-down-left" },
+    { key: "outgoing", label: "صادرة", icon: "arrow-up-right" },
+    { key: "network", label: "صادرة شبكة", icon: "wifi" },
+  ];
 
   const renderHeader = () => (
     <View>
@@ -149,26 +180,36 @@ export default function TransfersScreen() {
         </ScrollView>
       ) : null}
 
-      <View style={styles.filterRow}>
-        {[
-          { key: "all", label: "الكل" },
-          { key: "incoming", label: "واردة" },
-          { key: "outgoing", label: "صادرة" },
-        ].map((item) => (
+      {/* تبويبات الفلتر */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.md }}>
+        {FILTER_TABS.map((tab) => (
           <Pressable
-            key={item.key}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setFilter(item.key as typeof filter);
-            }}
-            style={[styles.filterButton, { backgroundColor: filter === item.key ? theme.primary : theme.backgroundSecondary }]}
+            key={tab.key}
+            onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setFilter(tab.key); }}
+            style={[
+              styles.filterButton,
+              {
+                backgroundColor: filter === tab.key ? theme.primary : theme.backgroundSecondary,
+                marginLeft: Spacing.sm,
+              },
+            ]}
           >
-            <ThemedText type="small" style={{ color: filter === item.key ? "#FFFFFF" : theme.textSecondary }}>
-              {item.label}
+            <Feather name={tab.icon as any} size={14} color={filter === tab.key ? "#fff" : theme.textSecondary} />
+            <ThemedText type="small" style={{ color: filter === tab.key ? "#FFFFFF" : theme.textSecondary }}>
+              {tab.label}
             </ThemedText>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
+
+      {filter === "network" && networkAgents.length > 0 ? (
+        <View style={[styles.agentsBanner, { backgroundColor: theme.primary + "10", borderColor: theme.primary + "30" }]}>
+          <Feather name="users" size={14} color={theme.primary} />
+          <ThemedText type="small" style={{ color: theme.primary, flex: 1 }}>
+            {networkAgents.length} وكيل في الشبكة · الحوالات المرسلة عبر الوكلاء
+          </ThemedText>
+        </View>
+      ) : null}
 
       <View style={styles.resultRow}>
         <ThemedText type="body" style={{ color: theme.textSecondary }}>{filteredTransactions.length} حوالة</ThemedText>
@@ -180,7 +221,7 @@ export default function TransfersScreen() {
     <EmptyState
       image={require("../../assets/images/empty-transfers.png")}
       title="لا توجد حوالات"
-      description="لا توجد حوالات في الفترة المحددة"
+      description={filter === "network" ? "لا توجد حوالات شبكة في الفترة المحددة" : "لا توجد حوالات في الفترة المحددة"}
     />
   );
 
@@ -214,7 +255,10 @@ export default function TransfersScreen() {
         )}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
       />
-      <FAB onPress={() => navigation.navigate("NewTransfer")} bottom={tabBarHeight + Spacing.lg} />
+      <FAB
+        onPress={() => filter === "network" ? navigation.navigate("NewNetworkTransfer") : navigation.navigate("NewTransfer")}
+        bottom={tabBarHeight + Spacing.lg}
+      />
     </GradientBackground>
   );
 }
@@ -230,8 +274,8 @@ const styles = StyleSheet.create({
   currencyFilterRow: { marginBottom: Spacing.md, maxHeight: 36 },
   currencyFilterContent: { gap: Spacing.sm },
   currencyButton: { paddingVertical: Spacing.sm, paddingHorizontal: Spacing.lg, borderRadius: BorderRadius.lg, alignItems: "center" },
-  filterRow: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
-  filterButton: { flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center" },
+  filterButton: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: Spacing.md, paddingHorizontal: Spacing.lg, borderRadius: BorderRadius.lg },
+  agentsBanner: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.md, borderWidth: 1, marginBottom: Spacing.sm },
   resultRow: { flexDirection: "row", justifyContent: "flex-end", marginBottom: Spacing.md },
   sectionTitle: { marginBottom: Spacing.md },
 });

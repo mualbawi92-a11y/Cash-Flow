@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { View, StyleSheet, FlatList, Pressable, RefreshControl, ActivityIndicator, Modal, TextInput, Alert } from "react-native";
+import { View, StyleSheet, FlatList, Pressable, RefreshControl, ActivityIndicator, Modal, TextInput, Alert, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -11,8 +11,11 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { PeerTransfer, getIncomingTransfers, generateOTP, confirmDelivery, cancelNetworkTransfer, getOrCreatePeerId } from "@/lib/network";
-import { formatCurrency } from "@/types/transaction";
-import { getSystemAccount, generateId, saveTransaction, updateAccountCurrencyBalance, recalculateAllBalances } from "@/lib/storage";
+import { Transaction, formatCurrency } from "@/types/transaction";
+import { getTransactions, getSystemAccount, generateId, saveTransaction, updateAccountCurrencyBalance, recalculateAllBalances } from "@/lib/storage";
+
+type SourceTab = "network" | "local";
+type StatusFilter = "pending" | "delivered" | "all";
 
 export default function IncomingNetworkTransfersScreen() {
   const insets = useSafeAreaInsets();
@@ -20,23 +23,37 @@ export default function IncomingNetworkTransfersScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation<any>();
 
-  const [transfers, setTransfers] = useState<PeerTransfer[]>([]);
+  // بيانات حوالات الشبكة
+  const [networkTransfers, setNetworkTransfers] = useState<PeerTransfer[]>([]);
+  // بيانات الحوالات الصادرة المحلية
+  const [localTransfers, setLocalTransfers] = useState<Transaction[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  const [sourceTab, setSourceTab] = useState<SourceTab>("network");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("pending");
+
+  // حالة مودال التسليم (خاص بحوالات الشبكة)
   const [selectedTransfer, setSelectedTransfer] = useState<PeerTransfer | null>(null);
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
   const [otp, setOtp] = useState("");
   const [generatedOtp, setGeneratedOtp] = useState<{ otp: string; expiry: string } | null>(null);
   const [delivering, setDelivering] = useState(false);
-  const [filter, setFilter] = useState<"pending" | "delivered" | "all">("pending");
 
   const load = useCallback(async () => {
     try {
       const myId = await getOrCreatePeerId();
-      const list = await getIncomingTransfers(myId);
-      setTransfers(list);
+      const [networkList, allTxns] = await Promise.all([
+        getIncomingTransfers(myId),
+        getTransactions(),
+      ]);
+      setNetworkTransfers(networkList);
+      // الحوالات الصادرة المحلية من هذا الجهاز
+      const local = allTxns.filter((t) => t.type === "outgoing_transfer");
+      setLocalTransfers(local);
     } catch (e) {
-      console.error("Error loading incoming transfers:", e);
+      console.error("Error loading delivery transfers:", e);
     } finally {
       setLoading(false);
     }
@@ -116,7 +133,7 @@ export default function IncomingNetworkTransfersScreen() {
     }
   };
 
-  const handleCancel = (transfer: PeerTransfer) => {
+  const handleCancelNetwork = (transfer: PeerTransfer) => {
     Alert.alert("إلغاء الحوالة", "هل تريد إلغاء هذه الحوالة؟", [
       { text: "لا", style: "cancel" },
       {
@@ -134,11 +151,17 @@ export default function IncomingNetworkTransfersScreen() {
     ]);
   };
 
-  const filtered = transfers.filter((t) => {
-    if (filter === "pending") return t.status === "pending" || t.status === "otp_generated";
-    if (filter === "delivered") return t.status === "delivered";
+  // فلترة حوالات الشبكة
+  const filteredNetwork = networkTransfers.filter((t) => {
+    if (statusFilter === "pending") return t.status === "pending" || t.status === "otp_generated";
+    if (statusFilter === "delivered") return t.status === "delivered";
     return true;
   });
+
+  // فلترة الحوالات المحلية حسب التاريخ (الأحدث أولاً)
+  const filteredLocal = [...localTransfers].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
 
   const statusColor = (status: string) => {
     switch (status) {
@@ -160,6 +183,8 @@ export default function IncomingNetworkTransfersScreen() {
     }
   };
 
+  const networkCount = networkTransfers.filter((t) => t.status === "pending" || t.status === "otp_generated").length;
+
   if (loading) {
     return (
       <GradientBackground>
@@ -169,6 +194,124 @@ export default function IncomingNetworkTransfersScreen() {
       </GradientBackground>
     );
   }
+
+  const renderNetworkCard = (item: PeerTransfer) => (
+    <View key={item.id} style={[styles.card, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+      <View style={styles.cardHeader}>
+        <View style={[styles.statusBadge, { backgroundColor: statusColor(item.status) + "20" }]}>
+          <ThemedText type="small" style={{ color: statusColor(item.status), fontWeight: "700" }}>
+            {statusLabel(item.status)}
+          </ThemedText>
+        </View>
+        <ThemedText type="small" style={{ color: theme.textSecondary }}>
+          {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
+        </ThemedText>
+      </View>
+      <View style={styles.cardBody}>
+        <View style={styles.nameRow}>
+          <View style={styles.nameBlock}>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>المرسل</ThemedText>
+            <ThemedText type="h4">{item.senderName}</ThemedText>
+          </View>
+          <Feather name="arrow-left" size={20} color={theme.primary} />
+          <View style={[styles.nameBlock, { alignItems: "flex-end" }]}>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>المستفيد</ThemedText>
+            <ThemedText type="h4">{item.beneficiaryName}</ThemedText>
+          </View>
+        </View>
+        <View style={[styles.amountBox, { backgroundColor: theme.primary + "15" }]}>
+          <ThemedText type="h2" style={{ color: theme.primary }}>
+            {formatCurrency(item.amount, item.currency)}
+          </ThemedText>
+          {item.commission > 0 ? (
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              عمولة: {formatCurrency(item.commission, item.commissionCurrency)}
+            </ThemedText>
+          ) : null}
+        </View>
+        <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right" }}>
+          من: {item.fromOfficeName}
+        </ThemedText>
+        {item.receivingCity ? (
+          <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right" }}>
+            مدينة الاستلام: {item.receivingCity}
+          </ThemedText>
+        ) : null}
+      </View>
+      {(item.status === "pending" || item.status === "otp_generated") ? (
+        <View style={styles.actions}>
+          <Pressable
+            onPress={() => openDelivery(item)}
+            style={[styles.actionBtn, { backgroundColor: theme.primary }]}
+          >
+            <Feather name="check-circle" size={16} color="#fff" />
+            <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>تسليم</ThemedText>
+          </Pressable>
+          <Pressable
+            onPress={() => handleCancelNetwork(item)}
+            style={[styles.actionBtn, { backgroundColor: theme.error + "20" }]}
+          >
+            <Feather name="x" size={16} color={theme.error} />
+            <ThemedText type="small" style={{ color: theme.error }}>إلغاء</ThemedText>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  const renderLocalCard = (item: Transaction) => (
+    <Pressable
+      key={item.id}
+      onPress={() => navigation.navigate("TransactionDetails", { transaction: item })}
+      style={[styles.card, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+    >
+      <View style={styles.cardHeader}>
+        <View style={[styles.sourceTag, { backgroundColor: theme.warning + "20" }]}>
+          <Feather name="arrow-up-right" size={12} color={theme.warning} />
+          <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700" }}>صادرة محلية</ThemedText>
+        </View>
+        <ThemedText type="small" style={{ color: theme.textSecondary }}>
+          {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
+        </ThemedText>
+      </View>
+      <View style={styles.cardBody}>
+        <View style={styles.nameRow}>
+          <View style={styles.nameBlock}>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>المرسل</ThemedText>
+            <ThemedText type="h4">{item.senderName || item.accountName || "—"}</ThemedText>
+          </View>
+          <Feather name="arrow-left" size={20} color={theme.warning} />
+          <View style={[styles.nameBlock, { alignItems: "flex-end" }]}>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>المستفيد</ThemedText>
+            <ThemedText type="h4">{item.beneficiaryName || item.recipient || "—"}</ThemedText>
+          </View>
+        </View>
+        <View style={[styles.amountBox, { backgroundColor: theme.warning + "15" }]}>
+          <ThemedText type="h2" style={{ color: theme.warning }}>
+            {formatCurrency(item.amount, item.currency)}
+          </ThemedText>
+        </View>
+        {item.receivingCity ? (
+          <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right" }}>
+            مدينة الاستلام: {item.receivingCity}
+          </ThemedText>
+        ) : null}
+        {item.notes ? (
+          <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right" }} numberOfLines={1}>
+            {item.notes}
+          </ThemedText>
+        ) : null}
+      </View>
+      <View style={[styles.actions, { justifyContent: "flex-end" }]}>
+        <View style={[styles.actionBtn, { backgroundColor: theme.backgroundSecondary, flex: 0, paddingHorizontal: Spacing.lg }]}>
+          <Feather name="eye" size={14} color={theme.textSecondary} />
+          <ThemedText type="small" style={{ color: theme.textSecondary }}>عرض التفاصيل</ThemedText>
+        </View>
+      </View>
+    </Pressable>
+  );
+
+  const listData = sourceTab === "network" ? filteredNetwork : filteredLocal;
 
   return (
     <GradientBackground>
@@ -180,7 +323,7 @@ export default function IncomingNetworkTransfersScreen() {
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,
         }}
-        data={filtered}
+        data={listData as any[]}
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
         ListHeaderComponent={
@@ -189,115 +332,96 @@ export default function IncomingNetworkTransfersScreen() {
             <View style={styles.actionRow}>
               <Pressable
                 onPress={() => navigation.navigate("NewNetworkTransfer")}
-                style={[styles.actionButton, { backgroundColor: theme.primary }]}
+                style={[styles.topActionBtn, { backgroundColor: theme.primary }]}
               >
-                <Feather name="send" size={16} color="#fff" />
+                <Feather name="send" size={15} color="#fff" />
                 <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>إرسال حوالة</ThemedText>
               </Pressable>
               <Pressable
                 onPress={() => navigation.navigate("AgentsList")}
-                style={[styles.actionButton, { backgroundColor: theme.backgroundSecondary, borderWidth: 1, borderColor: theme.border }]}
+                style={[styles.topActionBtn, { backgroundColor: theme.backgroundSecondary, borderWidth: 1, borderColor: theme.border }]}
               >
-                <Feather name="users" size={16} color={theme.primary} />
+                <Feather name="users" size={15} color={theme.primary} />
                 <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>الوكلاء</ThemedText>
               </Pressable>
             </View>
 
-            <View style={styles.filterRow}>
-              {[
-                { key: "pending", label: "منتظرة" },
-                { key: "delivered", label: "مُسلَّمة" },
-                { key: "all", label: "الكل" },
-              ].map((item) => (
-                <Pressable
-                  key={item.key}
-                  onPress={() => setFilter(item.key as typeof filter)}
-                  style={[styles.filterBtn, { backgroundColor: filter === item.key ? theme.primary : theme.backgroundSecondary }]}
-                >
-                  <ThemedText type="small" style={{ color: filter === item.key ? "#fff" : theme.textSecondary }}>
-                    {item.label}
-                  </ThemedText>
-                </Pressable>
-              ))}
+            {/* تبويبات المصدر */}
+            <View style={[styles.sourceTabs, { backgroundColor: theme.backgroundSecondary }]}>
+              <Pressable
+                onPress={() => setSourceTab("network")}
+                style={[styles.sourceTab, sourceTab === "network" && { backgroundColor: theme.primary }]}
+              >
+                <Feather name="wifi" size={14} color={sourceTab === "network" ? "#fff" : theme.textSecondary} />
+                <ThemedText type="small" style={{ color: sourceTab === "network" ? "#fff" : theme.textSecondary, fontWeight: "600" }}>
+                  واردة من الشبكة
+                </ThemedText>
+                {networkCount > 0 ? (
+                  <View style={[styles.badge, { backgroundColor: sourceTab === "network" ? "#ffffff40" : theme.error }]}>
+                    <ThemedText type="small" style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>{networkCount}</ThemedText>
+                  </View>
+                ) : null}
+              </Pressable>
+              <Pressable
+                onPress={() => setSourceTab("local")}
+                style={[styles.sourceTab, sourceTab === "local" && { backgroundColor: theme.warning }]}
+              >
+                <Feather name="arrow-up-right" size={14} color={sourceTab === "local" ? "#fff" : theme.textSecondary} />
+                <ThemedText type="small" style={{ color: sourceTab === "local" ? "#fff" : theme.textSecondary, fontWeight: "600" }}>
+                  صادرة محلية
+                </ThemedText>
+                {localTransfers.length > 0 ? (
+                  <View style={[styles.badge, { backgroundColor: sourceTab === "local" ? "#ffffff40" : theme.textSecondary }]}>
+                    <ThemedText type="small" style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>{localTransfers.length}</ThemedText>
+                  </View>
+                ) : null}
+              </Pressable>
             </View>
+
+            {/* فلتر الحالة — للشبكة فقط */}
+            {sourceTab === "network" ? (
+              <View style={styles.filterRow}>
+                {[
+                  { key: "pending" as StatusFilter, label: "منتظرة" },
+                  { key: "delivered" as StatusFilter, label: "مُسلَّمة" },
+                  { key: "all" as StatusFilter, label: "الكل" },
+                ].map((item) => (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => setStatusFilter(item.key)}
+                    style={[styles.filterBtn, { backgroundColor: statusFilter === item.key ? theme.primary : theme.backgroundSecondary }]}
+                  >
+                    <ThemedText type="small" style={{ color: statusFilter === item.key ? "#fff" : theme.textSecondary }}>
+                      {item.label}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+
             <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right", marginBottom: Spacing.md }}>
-              {filtered.length} حوالة
+              {listData.length} حوالة
             </ThemedText>
           </View>
         }
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Feather name="inbox" size={48} color={theme.textSecondary} />
+            <Feather name={sourceTab === "network" ? "inbox" : "arrow-up-right"} size={48} color={theme.textSecondary} />
             <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md, textAlign: "center" }}>
-              لا توجد حوالات واردة من الشبكة
+              {sourceTab === "network"
+                ? "لا توجد حوالات واردة من الشبكة"
+                : "لا توجد حوالات صادرة محلية"}
             </ThemedText>
           </View>
         }
-        renderItem={({ item }) => (
-          <View style={[styles.card, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
-            <View style={styles.cardHeader}>
-              <View style={[styles.statusBadge, { backgroundColor: statusColor(item.status) + "20" }]}>
-                <ThemedText type="small" style={{ color: statusColor(item.status), fontWeight: "700" }}>
-                  {statusLabel(item.status)}
-                </ThemedText>
-              </View>
-              <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
-              </ThemedText>
-            </View>
-            <View style={styles.cardBody}>
-              <View style={styles.nameRow}>
-                <View style={styles.nameBlock}>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>المرسل</ThemedText>
-                  <ThemedText type="h4">{item.senderName}</ThemedText>
-                </View>
-                <Feather name="arrow-left" size={20} color={theme.primary} />
-                <View style={styles.nameBlock}>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>المستفيد</ThemedText>
-                  <ThemedText type="h4">{item.beneficiaryName}</ThemedText>
-                </View>
-              </View>
-              <View style={[styles.amountBox, { backgroundColor: theme.primary + "15" }]}>
-                <ThemedText type="h2" style={{ color: theme.primary }}>
-                  {formatCurrency(item.amount, item.currency)}
-                </ThemedText>
-                {item.commission > 0 ? (
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                    عمولة: {formatCurrency(item.commission, item.commissionCurrency)}
-                  </ThemedText>
-                ) : null}
-              </View>
-              <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right" }}>
-                من: {item.fromOfficeName}
-              </ThemedText>
-              {item.receivingCity ? (
-                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right" }}>
-                  مدينة الاستلام: {item.receivingCity}
-                </ThemedText>
-              ) : null}
-            </View>
-            {(item.status === "pending" || item.status === "otp_generated") ? (
-              <View style={styles.actions}>
-                <Pressable
-                  onPress={() => openDelivery(item)}
-                  style={[styles.actionBtn, { backgroundColor: theme.primary }]}
-                >
-                  <Feather name="check-circle" size={16} color="#fff" />
-                  <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>تسليم</ThemedText>
-                </Pressable>
-                <Pressable
-                  onPress={() => handleCancel(item)}
-                  style={[styles.actionBtn, { backgroundColor: theme.error + "20" }]}
-                >
-                  <Feather name="x" size={16} color={theme.error} />
-                  <ThemedText type="small" style={{ color: theme.error }}>إلغاء</ThemedText>
-                </Pressable>
-              </View>
-            ) : null}
-          </View>
-        )}
+        renderItem={({ item }) =>
+          sourceTab === "network"
+            ? renderNetworkCard(item as PeerTransfer)
+            : renderLocalCard(item as Transaction)
+        }
       />
 
+      {/* مودال تسليم حوالات الشبكة */}
       <Modal visible={showDeliveryModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowDeliveryModal(false)}>
         <View style={[styles.deliveryModal, { backgroundColor: theme.backgroundRoot, paddingTop: insets.top + Spacing.lg }]}>
           <View style={[styles.modalHeader, { paddingHorizontal: Spacing.lg }]}>
@@ -308,7 +432,7 @@ export default function IncomingNetworkTransfersScreen() {
           </View>
 
           {selectedTransfer ? (
-            <View style={{ padding: Spacing.lg }}>
+            <ScrollView contentContainerStyle={{ padding: Spacing.lg }} keyboardShouldPersistTaps="handled">
               <View style={[styles.deliveryInfo, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText type="h4" style={{ textAlign: "center", marginBottom: Spacing.sm }}>
                   {selectedTransfer.beneficiaryName}
@@ -377,7 +501,7 @@ export default function IncomingNetworkTransfersScreen() {
                   {delivering ? "جاري التأكيد..." : "تأكيد التسليم"}
                 </ThemedText>
               </Pressable>
-            </View>
+            </ScrollView>
           ) : null}
         </View>
       </Modal>
@@ -387,13 +511,17 @@ export default function IncomingNetworkTransfersScreen() {
 
 const styles = StyleSheet.create({
   actionRow: { flexDirection: "row", gap: Spacing.md, marginBottom: Spacing.lg },
-  actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg },
+  topActionBtn: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg },
+  sourceTabs: { flexDirection: "row", borderRadius: BorderRadius.lg, padding: 4, marginBottom: Spacing.md },
+  sourceTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: Spacing.md, borderRadius: BorderRadius.md },
+  badge: { minWidth: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   filterRow: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
   filterBtn: { flex: 1, padding: Spacing.md, borderRadius: BorderRadius.lg, alignItems: "center" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: Spacing["3xl"] },
   card: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg, marginBottom: Spacing.md },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.md },
   statusBadge: { paddingHorizontal: Spacing.md, paddingVertical: 4, borderRadius: BorderRadius.md },
+  sourceTag: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: 4, borderRadius: BorderRadius.md },
   cardBody: { gap: Spacing.sm },
   nameRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   nameBlock: { flex: 1 },
