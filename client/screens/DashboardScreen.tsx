@@ -37,6 +37,7 @@ const QUICK_ACTIONS = [
   { key: "transfer", label: "حوالات", icon: "navigation" as const, screen: "TransfersTab" as const, isTab: true },
   { key: "deposit", label: "إيداع", icon: "credit-card" as const, screen: "BankDepositsTab" as const, isTab: true },
   { key: "journal", label: "قيد مزدوج", icon: "book-open" as const, screen: "JournalEntriesTab" as const, isTab: true },
+  { key: "network", label: "شبكة الوكلاء", icon: "wifi" as const, screen: "NetworkTab" as const, isTab: true },
   { key: "accounting", label: "قيد محاسبي", icon: "clipboard" as const, screen: "NewAccountingEntry" as const, isTab: false },
   { key: "exchange", label: "صيرفة", icon: "refresh-cw" as const, screen: "CurrencyExchangeList" as const, isTab: false },
   { key: "receipt", label: "قبض", icon: "arrow-down-circle" as const, screen: "CashReceiptsList" as const, isTab: false },

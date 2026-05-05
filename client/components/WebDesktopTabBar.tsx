@@ -36,6 +36,7 @@ const TAB_ITEMS: TabItem[] = [
   { name: "TransfersTab", icon: "send", label: "الحوالات" },
   { name: "BankDepositsTab", icon: "credit-card", label: "الإيداعات البنكية" },
   { name: "JournalEntriesTab", icon: "book-open", label: "القيود" },
+  { name: "NetworkTab", icon: "wifi", label: "شبكة الوكلاء" },
   { name: "SettingsTab", icon: "settings", label: "الإعدادات" },
 ];
 

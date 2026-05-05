@@ -1,4 +1,4 @@
-export type TransactionType = "transfer" | "exchange" | "receipt" | "payment" | "outgoing_transfer" | "bank_deposit" | "journal_entry" | "accounting_entry" | "currency_exchange";
+export type TransactionType = "transfer" | "exchange" | "receipt" | "payment" | "outgoing_transfer" | "bank_deposit" | "journal_entry" | "accounting_entry" | "currency_exchange" | "network_outgoing" | "network_incoming";
 export type TransactionStatus = "pending" | "completed" | "cancelled";
 export type CommissionType = "earned" | "paid" | "none";
 
@@ -48,7 +48,7 @@ export interface Account {
   id: string;
   name: string;
   type: "client" | "supplier" | "bank" | "cash" | "expense" | "revenue" | "system";
-  systemType?: "commission_earned" | "commission_paid" | "exchange_diff" | "cash_box" | "currency_trading";
+  systemType?: "commission_earned" | "commission_paid" | "exchange_diff" | "cash_box" | "currency_trading" | "pending_incoming";
   currency: string;
   currencies?: string[];
   balance: number;
@@ -202,6 +202,7 @@ export const SYSTEM_ACCOUNTS = [
   { id: "sys_exchange_diff", name: "فروقات صرف العملات", type: "system", systemType: "exchange_diff" },
   { id: "sys_currency_trading", name: "بيع و شراء العملات", type: "system", systemType: "currency_trading" },
   { id: "sys_cash_box", name: "الصندوق الرئيسي", type: "system", systemType: "cash_box" },
+  { id: "sys_pending_incoming", name: "حوالات واردة لم تُسلّم", type: "system", systemType: "pending_incoming" },
 ];
 
 export const COMMISSION_TYPES = [
@@ -266,6 +267,7 @@ export function getAccountTypeName(type: string, systemType?: string): string {
       case "exchange_diff": return "فروقات صرف";
       case "cash_box": return "الصندوق الرئيسي";
       case "currency_trading": return "بيع وشراء العملات";
+      case "pending_incoming": return "حوالات واردة لم تُسلّم";
       default: return "حساب نظام";
     }
   }
@@ -284,6 +286,8 @@ export function getTransactionTypeName(type: TransactionType): string {
     case "payment": return "صرف";
     case "exchange": return "صرف عملات";
     case "currency_exchange": return "بيع/شراء عملات";
+    case "network_outgoing": return "حوالة شبكة صادرة";
+    case "network_incoming": return "حوالة شبكة واردة";
     default: return "معاملة";
   }
 }

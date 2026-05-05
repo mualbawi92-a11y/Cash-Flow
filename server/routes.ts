@@ -33,6 +33,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       is_active BOOLEAN DEFAULT TRUE
     )`);
     await pool.query(`ALTER TABLE device_activations ADD COLUMN IF NOT EXISTS transaction_limit INTEGER DEFAULT 100`);
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS peer_transfers (
+      id TEXT PRIMARY KEY,
+      from_peer_id TEXT NOT NULL,
+      to_peer_id TEXT NOT NULL,
+      from_office_name TEXT NOT NULL,
+      sender_name TEXT NOT NULL,
+      beneficiary_name TEXT NOT NULL,
+      beneficiary_phone TEXT,
+      amount NUMERIC NOT NULL,
+      currency TEXT NOT NULL,
+      receiving_city TEXT,
+      notes TEXT,
+      commission NUMERIC DEFAULT 0,
+      commission_currency TEXT DEFAULT 'USD',
+      otp TEXT,
+      otp_expiry TIMESTAMP,
+      status TEXT DEFAULT 'pending',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      delivered_at TIMESTAMP
+    )`);
   } catch (e) { console.error("DB init error:", e); }
 
   // Admin password for accessing admin panel
@@ -705,6 +726,154 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error parsing balance sheet:", error);
       res.status(500).json({ error: "Failed to parse balance sheet", details: error.message });
+    }
+  });
+
+  // ─── شبكة الوكلاء P2P ──────────────────────────────────────────────────────
+
+  function generateTransferId(): string {
+    return "TRF-" + Math.floor(100000000 + Math.random() * 900000000).toString();
+  }
+
+  function generateOTPCode(): string {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  }
+
+  app.post("/api/network/transfers", async (req: Request, res: Response) => {
+    try {
+      const { fromPeerId, toPeerId, fromOfficeName, senderName, beneficiaryName, beneficiaryPhone, amount, currency, receivingCity, notes, commission, commissionCurrency } = req.body;
+      if (!fromPeerId || !toPeerId || !senderName || !beneficiaryName || !amount || !currency) {
+        return res.status(400).json({ error: "بيانات غير مكتملة" });
+      }
+      const id = generateTransferId();
+      const result = await pool.query(
+        `INSERT INTO peer_transfers (id, from_peer_id, to_peer_id, from_office_name, sender_name, beneficiary_name, beneficiary_phone, amount, currency, receiving_city, notes, commission, commission_currency, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending') RETURNING *`,
+        [id, fromPeerId, toPeerId, fromOfficeName, senderName, beneficiaryName, beneficiaryPhone || null, amount, currency, receivingCity || null, notes || null, commission || 0, commissionCurrency || currency]
+      );
+      const row = result.rows[0];
+      res.json({
+        id: row.id, fromPeerId: row.from_peer_id, toPeerId: row.to_peer_id, fromOfficeName: row.from_office_name,
+        senderName: row.sender_name, beneficiaryName: row.beneficiary_name, beneficiaryPhone: row.beneficiary_phone,
+        amount: parseFloat(row.amount), currency: row.currency, receivingCity: row.receiving_city, notes: row.notes,
+        commission: parseFloat(row.commission), commissionCurrency: row.commission_currency,
+        status: row.status, createdAt: row.created_at,
+      });
+    } catch (error: any) {
+      console.error("Error creating network transfer:", error);
+      res.status(500).json({ error: "فشل إنشاء الحوالة", details: error.message });
+    }
+  });
+
+  app.get("/api/network/transfers/incoming/:peerId", async (req: Request, res: Response) => {
+    try {
+      const { peerId } = req.params;
+      const result = await pool.query(
+        "SELECT * FROM peer_transfers WHERE to_peer_id = $1 ORDER BY created_at DESC",
+        [peerId]
+      );
+      const rows = result.rows.map((row: any) => ({
+        id: row.id, fromPeerId: row.from_peer_id, toPeerId: row.to_peer_id, fromOfficeName: row.from_office_name,
+        senderName: row.sender_name, beneficiaryName: row.beneficiary_name, beneficiaryPhone: row.beneficiary_phone,
+        amount: parseFloat(row.amount), currency: row.currency, receivingCity: row.receiving_city, notes: row.notes,
+        commission: parseFloat(row.commission), commissionCurrency: row.commission_currency,
+        otp: row.otp, otpExpiry: row.otp_expiry, status: row.status,
+        createdAt: row.created_at, deliveredAt: row.delivered_at,
+      }));
+      res.json(rows);
+    } catch (error: any) {
+      console.error("Error fetching incoming transfers:", error);
+      res.status(500).json({ error: "فشل جلب الحوالات" });
+    }
+  });
+
+  app.get("/api/network/transfers/outgoing/:peerId", async (req: Request, res: Response) => {
+    try {
+      const { peerId } = req.params;
+      const result = await pool.query(
+        "SELECT * FROM peer_transfers WHERE from_peer_id = $1 ORDER BY created_at DESC",
+        [peerId]
+      );
+      const rows = result.rows.map((row: any) => ({
+        id: row.id, fromPeerId: row.from_peer_id, toPeerId: row.to_peer_id, fromOfficeName: row.from_office_name,
+        senderName: row.sender_name, beneficiaryName: row.beneficiary_name, beneficiaryPhone: row.beneficiary_phone,
+        amount: parseFloat(row.amount), currency: row.currency, receivingCity: row.receiving_city, notes: row.notes,
+        commission: parseFloat(row.commission), commissionCurrency: row.commission_currency,
+        otp: row.otp, otpExpiry: row.otp_expiry, status: row.status,
+        createdAt: row.created_at, deliveredAt: row.delivered_at,
+      }));
+      res.json(rows);
+    } catch (error: any) {
+      console.error("Error fetching outgoing transfers:", error);
+      res.status(500).json({ error: "فشل جلب الحوالات" });
+    }
+  });
+
+  app.post("/api/network/transfers/:id/otp", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const check = await pool.query("SELECT * FROM peer_transfers WHERE id = $1", [id]);
+      if (check.rows.length === 0) return res.status(404).json({ error: "الحوالة غير موجودة" });
+      if (check.rows[0].status === "delivered") return res.status(400).json({ error: "الحوالة مُسلَّمة مسبقاً" });
+      if (check.rows[0].status === "cancelled") return res.status(400).json({ error: "الحوالة ملغية" });
+
+      const otp = generateOTPCode();
+      const expiry = new Date(Date.now() + 30 * 60 * 1000);
+      await pool.query(
+        "UPDATE peer_transfers SET otp = $1, otp_expiry = $2, status = 'otp_generated' WHERE id = $3",
+        [otp, expiry, id]
+      );
+      res.json({ otp, expiry: expiry.toISOString() });
+    } catch (error: any) {
+      console.error("Error generating OTP:", error);
+      res.status(500).json({ error: "فشل توليد الرمز" });
+    }
+  });
+
+  app.post("/api/network/transfers/:id/deliver", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { otp } = req.body;
+      if (!otp) return res.status(400).json({ error: "الرمز مطلوب" });
+
+      const check = await pool.query("SELECT * FROM peer_transfers WHERE id = $1", [id]);
+      if (check.rows.length === 0) return res.status(404).json({ error: "الحوالة غير موجودة" });
+      const transfer = check.rows[0];
+      if (transfer.status === "delivered") return res.status(400).json({ error: "الحوالة مُسلَّمة مسبقاً" });
+      if (transfer.status === "cancelled") return res.status(400).json({ error: "الحوالة ملغية" });
+      if (transfer.otp !== otp) return res.status(400).json({ error: "الرمز غير صحيح" });
+      if (transfer.otp_expiry && new Date(transfer.otp_expiry) < new Date()) return res.status(400).json({ error: "انتهت صلاحية الرمز - ولّد رمزاً جديداً" });
+
+      const deliveredAt = new Date();
+      const result = await pool.query(
+        "UPDATE peer_transfers SET status = 'delivered', delivered_at = $1 WHERE id = $2 RETURNING *",
+        [deliveredAt, id]
+      );
+      const row = result.rows[0];
+      res.json({
+        id: row.id, fromPeerId: row.from_peer_id, toPeerId: row.to_peer_id, fromOfficeName: row.from_office_name,
+        senderName: row.sender_name, beneficiaryName: row.beneficiary_name,
+        amount: parseFloat(row.amount), currency: row.currency, receivingCity: row.receiving_city,
+        commission: parseFloat(row.commission), commissionCurrency: row.commission_currency,
+        otp: row.otp, status: row.status, createdAt: row.created_at, deliveredAt: row.delivered_at,
+      });
+    } catch (error: any) {
+      console.error("Error delivering transfer:", error);
+      res.status(500).json({ error: "فشل تأكيد التسليم", details: error.message });
+    }
+  });
+
+  app.post("/api/network/transfers/:id/cancel", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const check = await pool.query("SELECT status FROM peer_transfers WHERE id = $1", [id]);
+      if (check.rows.length === 0) return res.status(404).json({ error: "الحوالة غير موجودة" });
+      if (check.rows[0].status === "delivered") return res.status(400).json({ error: "لا يمكن إلغاء حوالة مُسلَّمة" });
+      await pool.query("UPDATE peer_transfers SET status = 'cancelled' WHERE id = $1", [id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      console.error("Error cancelling transfer:", error);
+      res.status(500).json({ error: "فشل الإلغاء" });
     }
   });
 

@@ -1,0 +1,383 @@
+import React, { useState, useEffect } from "react";
+import { View, StyleSheet, TextInput, Pressable, Alert, FlatList, Modal, ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { ThemedText } from "@/components/ThemedText";
+import { CurrencyPicker } from "@/components/CurrencyPicker";
+import { GradientBackground } from "@/components/GradientBackground";
+import { useTheme } from "@/hooks/useTheme";
+import { Spacing, BorderRadius } from "@/constants/theme";
+import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer } from "@/lib/network";
+import { formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
+import { getSettings, getSystemAccount, generateId, saveTransaction, updateAccountCurrencyBalance, recalculateAllBalances } from "@/lib/storage";
+import { SubscriptionModal } from "@/components/SubscriptionModal";
+import { useSubscription } from "@/hooks/useSubscription";
+
+export default function NewNetworkTransferScreen() {
+  const insets = useSafeAreaInsets();
+  const { theme } = useTheme();
+  const navigation = useNavigation();
+
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
+  const [amount, setAmount] = useState("");
+  const [currency, setCurrency] = useState("USD");
+  const [senderName, setSenderName] = useState("");
+  const [beneficiaryName, setBeneficiaryName] = useState("");
+  const [beneficiaryPhone, setBeneficiaryPhone] = useState("");
+  const [receivingCity, setReceivingCity] = useState("");
+  const [notes, setNotes] = useState("");
+  const [cities, setCities] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [showAgentModal, setShowAgentModal] = useState(false);
+  const [showCityModal, setShowCityModal] = useState(false);
+  const [myPeerId, setMyPeerId] = useState("");
+  const [officeName, setOfficeName] = useState("");
+
+  const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
+
+  const amountNum = parseFloat(parseAmountInput(amount)) || 0;
+  const commInfo = selectedAgent ? calculateAgentCommission(selectedAgent, amountNum, currency) : { commission: 0, commissionCurrency: currency };
+
+  useEffect(() => {
+    const load = async () => {
+      const [agentList, pid, settings] = await Promise.all([
+        getAgents(),
+        getOrCreatePeerId(),
+        getSettings(),
+      ]);
+      setAgents(agentList);
+      setMyPeerId(pid);
+      setOfficeName(settings.company.name || "مكتبي");
+      setCities(settings.cities || []);
+    };
+    load();
+  }, []);
+
+  const handleSubmit = async () => {
+    const allowed = await checkAndIncrement();
+    if (!allowed) return;
+
+    if (!selectedAgent) { Alert.alert("خطأ", "اختر الوكيل المستلم"); return; }
+    if (amountNum <= 0) { Alert.alert("خطأ", "أدخل مبلغاً صحيحاً"); return; }
+    if (!senderName.trim()) { Alert.alert("خطأ", "أدخل اسم المرسل"); return; }
+    if (!beneficiaryName.trim()) { Alert.alert("خطأ", "أدخل اسم المستفيد"); return; }
+
+    setLoading(true);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+    try {
+      const networkTransfer = await sendNetworkTransfer({
+        fromPeerId: myPeerId,
+        toPeerId: selectedAgent.peerId,
+        fromOfficeName: officeName,
+        senderName: senderName.trim(),
+        beneficiaryName: beneficiaryName.trim(),
+        beneficiaryPhone: beneficiaryPhone.trim() || undefined,
+        amount: amountNum,
+        currency,
+        receivingCity: receivingCity.trim() || undefined,
+        notes: notes.trim() || undefined,
+        commission: commInfo.commission,
+        commissionCurrency: commInfo.commissionCurrency,
+        status: "pending",
+      });
+
+      const pendingAccount = await getSystemAccount("pending_incoming");
+
+      const txId = generateId();
+      await saveTransaction({
+        id: txId,
+        type: "network_outgoing",
+        amount: amountNum,
+        currency,
+        senderName: senderName.trim(),
+        beneficiaryName: beneficiaryName.trim(),
+        toAccountId: pendingAccount?.id,
+        toAccountName: pendingAccount?.name,
+        receivingCity: receivingCity.trim() || undefined,
+        notes: `حوالة شبكة إلى ${selectedAgent.name} (${selectedAgent.peerId})${notes.trim() ? " - " + notes.trim() : ""}`,
+        status: "completed",
+        createdAt: new Date().toISOString(),
+      });
+
+      if (pendingAccount) {
+        await updateAccountCurrencyBalance(pendingAccount.id, currency, amountNum);
+      }
+
+      await recalculateAllBalances();
+
+      Alert.alert(
+        "تم الإرسال",
+        `تم إرسال الحوالة إلى ${selectedAgent.name} بنجاح\n\nالمبلغ: ${formatCurrency(amountNum, currency)}\nالمستفيد: ${beneficiaryName.trim()}`,
+        [{ text: "حسناً", onPress: () => navigation.goBack() }]
+      );
+    } catch (e: any) {
+      Alert.alert("خطأ في الإرسال", e.message || "فشل إرسال الحوالة - تحقق من الاتصال بالإنترنت");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <GradientBackground>
+      <KeyboardAwareScrollViewCompat
+        style={styles.container}
+        contentContainerStyle={{
+          paddingTop: Spacing.lg,
+          paddingBottom: insets.bottom + Spacing.xl,
+          paddingHorizontal: Spacing.lg,
+        }}
+      >
+        <View style={[styles.networkBanner, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "30" }]}>
+          <Feather name="wifi" size={20} color={theme.primary} />
+          <ThemedText type="small" style={{ color: theme.primary, flex: 1 }}>
+            حوالة عبر شبكة الوكلاء - ستصل فوراً إلى المكتب المستلم
+          </ThemedText>
+        </View>
+
+        <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>الوكيل المستلم *</ThemedText>
+        <Pressable
+          onPress={() => setShowAgentModal(true)}
+          style={[styles.selector, { backgroundColor: "#F8FAFA", borderColor: selectedAgent ? theme.primary : "#DDE5E3" }]}
+        >
+          <View style={styles.selectorContent}>
+            <Feather name="users" size={20} color={selectedAgent ? theme.primary : theme.textSecondary} />
+            {selectedAgent ? (
+              <View>
+                <ThemedText type="body" style={{ color: "#1A1A1A" }}>{selectedAgent.name}</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>{selectedAgent.peerId}</ThemedText>
+              </View>
+            ) : (
+              <ThemedText type="body" style={{ color: "rgba(0,0,0,0.35)" }}>اختر الوكيل المستلم...</ThemedText>
+            )}
+          </View>
+          <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
+        </Pressable>
+
+        <View style={styles.amountSection}>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>المبلغ</ThemedText>
+          <View style={[styles.amountInput, { backgroundColor: "#F8FAFA" }]}>
+            <TextInput
+              style={styles.amountText}
+              placeholder="0.00"
+              placeholderTextColor="rgba(0,0,0,0.35)"
+              keyboardType="decimal-pad"
+              value={amount}
+              onChangeText={(t) => setAmount(formatAmountInput(t))}
+              textAlign="right"
+            />
+          </View>
+        </View>
+
+        <CurrencyPicker value={currency} onChange={setCurrency} label="العملة" />
+
+        {selectedAgent && amountNum > 0 ? (
+          <View style={[styles.commissionBox, { backgroundColor: commInfo.commission > 0 ? theme.warning + "15" : theme.backgroundSecondary, borderColor: commInfo.commission > 0 ? theme.warning + "40" : theme.border }]}>
+            <Feather name="percent" size={16} color={commInfo.commission > 0 ? theme.warning : theme.textSecondary} />
+            <ThemedText type="small" style={{ color: commInfo.commission > 0 ? theme.warning : theme.textSecondary }}>
+              {commInfo.commission > 0
+                ? `العمولة: ${formatCurrency(commInfo.commission, commInfo.commissionCurrency)}`
+                : "لا توجد عمولة على هذا المبلغ"}
+            </ThemedText>
+          </View>
+        ) : null}
+
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>اسم المرسل *</ThemedText>
+          <TextInput
+            style={styles.textInput}
+            placeholder="أدخل اسم المرسل"
+            placeholderTextColor="rgba(0,0,0,0.35)"
+            value={senderName}
+            onChangeText={setSenderName}
+            textAlign="right"
+          />
+        </View>
+
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>اسم المستفيد *</ThemedText>
+          <TextInput
+            style={styles.textInput}
+            placeholder="أدخل اسم المستفيد"
+            placeholderTextColor="rgba(0,0,0,0.35)"
+            value={beneficiaryName}
+            onChangeText={setBeneficiaryName}
+            textAlign="right"
+          />
+        </View>
+
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>هاتف المستفيد (اختياري)</ThemedText>
+          <TextInput
+            style={styles.textInput}
+            placeholder="رقم هاتف المستفيد"
+            placeholderTextColor="rgba(0,0,0,0.35)"
+            value={beneficiaryPhone}
+            onChangeText={setBeneficiaryPhone}
+            textAlign="right"
+            keyboardType="phone-pad"
+          />
+        </View>
+
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>مدينة الاستلام</ThemedText>
+          {cities.length > 0 ? (
+            <Pressable
+              onPress={() => setShowCityModal(true)}
+              style={[styles.selector, { backgroundColor: "#F8FAFA", borderColor: "#DDE5E3" }]}
+            >
+              <View style={styles.selectorContent}>
+                <Feather name="map-pin" size={20} color={theme.primary} />
+                <ThemedText type="body" style={{ color: receivingCity ? "#1A1A1A" : "rgba(0,0,0,0.35)" }}>
+                  {receivingCity || "اختر المدينة..."}
+                </ThemedText>
+              </View>
+              <Feather name="chevron-down" size={20} color="rgba(0,0,0,0.5)" />
+            </Pressable>
+          ) : (
+            <TextInput
+              style={styles.textInput}
+              placeholder="مدينة الاستلام"
+              placeholderTextColor="rgba(0,0,0,0.35)"
+              value={receivingCity}
+              onChangeText={setReceivingCity}
+              textAlign="right"
+            />
+          )}
+        </View>
+
+        <View style={styles.inputSection}>
+          <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>ملاحظات (اختياري)</ThemedText>
+          <TextInput
+            style={[styles.textInput, styles.notesInput]}
+            placeholder="أضف ملاحظة..."
+            placeholderTextColor="rgba(0,0,0,0.35)"
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+            numberOfLines={3}
+            textAlign="right"
+            textAlignVertical="top"
+          />
+        </View>
+
+        <Pressable
+          onPress={handleSubmit}
+          disabled={loading}
+          style={[styles.submitBtn, { backgroundColor: loading ? theme.textSecondary : theme.primary }]}
+        >
+          <Feather name="send" size={20} color="#fff" />
+          <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>
+            {loading ? "جاري الإرسال..." : "إرسال الحوالة عبر الشبكة"}
+          </ThemedText>
+        </Pressable>
+
+        {agents.length === 0 ? (
+          <View style={[styles.noAgentsBanner, { backgroundColor: theme.warning + "15", borderColor: theme.warning + "30" }]}>
+            <Feather name="alert-circle" size={16} color={theme.warning} />
+            <ThemedText type="small" style={{ color: theme.warning, flex: 1 }}>
+              لم تضف وكلاء بعد. اذهب إلى الإعدادات لإضافة وكلاء الشبكة
+            </ThemedText>
+          </View>
+        ) : null}
+      </KeyboardAwareScrollViewCompat>
+
+      <Modal visible={showAgentModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowAgentModal(false)}>
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: insets.top + Spacing.lg }]}>
+          <View style={[styles.modalHeader, { paddingHorizontal: Spacing.lg }]}>
+            <ThemedText type="h3">اختر الوكيل المستلم</ThemedText>
+            <Pressable onPress={() => setShowAgentModal(false)}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+          <FlatList
+            data={agents}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xl }}
+            ListEmptyComponent={
+              <View style={styles.emptyModal}>
+                <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center" }}>
+                  لا يوجد وكلاء - أضف وكلاء من الإعدادات
+                </ThemedText>
+              </View>
+            }
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setSelectedAgent(item);
+                  setShowAgentModal(false);
+                }}
+                style={[styles.agentItem, { backgroundColor: selectedAgent?.id === item.id ? theme.primary + "15" : theme.backgroundDefault, borderColor: selectedAgent?.id === item.id ? theme.primary : theme.border }]}
+              >
+                <View style={[styles.agentIconSmall, { backgroundColor: theme.primary + "20" }]}>
+                  <Feather name="users" size={18} color={theme.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="h4">{item.name}</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.peerId}</ThemedText>
+                  {item.city ? <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.city}</ThemedText> : null}
+                </View>
+                {selectedAgent?.id === item.id ? <Feather name="check" size={20} color={theme.primary} /> : null}
+              </Pressable>
+            )}
+          />
+        </View>
+      </Modal>
+
+      <Modal visible={showCityModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowCityModal(false)}>
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot, paddingTop: insets.top + Spacing.lg }]}>
+          <View style={[styles.modalHeader, { paddingHorizontal: Spacing.lg }]}>
+            <ThemedText type="h3">اختر المدينة</ThemedText>
+            <Pressable onPress={() => setShowCityModal(false)}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+          <FlatList
+            data={cities}
+            keyExtractor={(item) => item}
+            contentContainerStyle={{ paddingHorizontal: Spacing.lg }}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => { setReceivingCity(item); setShowCityModal(false); }}
+                style={[styles.agentItem, { backgroundColor: receivingCity === item ? theme.primary + "15" : theme.backgroundDefault, borderColor: receivingCity === item ? theme.primary : theme.border }]}
+              >
+                <Feather name="map-pin" size={18} color={receivingCity === item ? theme.primary : theme.textSecondary} />
+                <ThemedText type="body">{item}</ThemedText>
+              </Pressable>
+            )}
+          />
+        </View>
+      </Modal>
+
+      <SubscriptionModal visible={showModal} onClose={closeModal} onActivated={refresh} isTrialExceeded={status.isTrialExceeded} isExpired={status.isExpired} operationCount={status.operationCount} trialLimit={status.trialLimit} />
+    </GradientBackground>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  networkBanner: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.lg },
+  label: { marginBottom: 4, marginTop: Spacing.xs },
+  selector: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.xs, minHeight: 48 },
+  selectorContent: { flexDirection: "row", alignItems: "center", gap: Spacing.md, flex: 1 },
+  amountSection: { marginBottom: Spacing.xs },
+  amountInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
+  amountText: { fontSize: 26, fontWeight: "700", color: "#1A1A1A" },
+  commissionBox: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
+  inputSection: { marginBottom: Spacing.xs },
+  textInput: { borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: "#DDE5E3", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, height: 40, color: "#1A1A1A", backgroundColor: "#F8FAFA" },
+  notesInput: { minHeight: 80, height: undefined },
+  submitBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.lg, marginTop: Spacing.lg },
+  noAgentsBanner: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginTop: Spacing.md },
+  modalContainer: { flex: 1 },
+  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.lg },
+  agentItem: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.sm },
+  agentIconSmall: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  emptyModal: { padding: Spacing.xl, alignItems: "center" },
+});

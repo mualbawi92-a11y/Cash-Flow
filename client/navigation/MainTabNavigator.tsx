@@ -11,6 +11,7 @@ import TransfersStackNavigator from "@/navigation/TransfersStackNavigator";
 import BankDepositsStackNavigator from "@/navigation/BankDepositsStackNavigator";
 import JournalEntriesStackNavigator from "@/navigation/JournalEntriesStackNavigator";
 import SettingsStackNavigator from "@/navigation/SettingsStackNavigator";
+import NetworkStackNavigator from "@/navigation/NetworkStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
 import { WebDesktopTabBar, DESKTOP_SIDEBAR_WIDTH, DESKTOP_HEADER_HEIGHT } from "@/components/WebDesktopTabBar";
 
@@ -21,6 +22,7 @@ export type MainTabParamList = {
   TransfersTab: undefined;
   BankDepositsTab: undefined;
   JournalEntriesTab: undefined;
+  NetworkTab: undefined;
   SettingsTab: undefined;
 };
 
@@ -48,6 +50,7 @@ export default function MainTabNavigator() {
         <Tab.Screen name="TransfersTab" component={TransfersStackNavigator} options={{ title: "الحوالات" }} />
         <Tab.Screen name="BankDepositsTab" component={BankDepositsStackNavigator} options={{ title: "الإيداعات" }} />
         <Tab.Screen name="JournalEntriesTab" component={JournalEntriesStackNavigator} options={{ title: "القيود" }} />
+        <Tab.Screen name="NetworkTab" component={NetworkStackNavigator} options={{ title: "الشبكة" }} />
         <Tab.Screen name="SettingsTab" component={SettingsStackNavigator} options={{ title: "الإعدادات" }} />
       </Tab.Navigator>
     );
@@ -154,6 +157,15 @@ export default function MainTabNavigator() {
         options={{
           title: "القيود",
           tabBarIcon: ({ color, size }) => <Feather name="book-open" size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="NetworkTab"
+        component={NetworkStackNavigator}
+        options={{
+          title: "الشبكة",
+          tabBarIcon: ({ color, size }) => <Feather name="wifi" size={size} color={color} />,
+          tabBarItemStyle: { display: "none" },
         }}
       />
       <Tab.Screen

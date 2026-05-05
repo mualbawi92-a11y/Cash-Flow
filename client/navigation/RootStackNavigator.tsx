@@ -18,6 +18,7 @@ import CashPaymentsScreen from "@/screens/CashPaymentsScreen";
 import CurrencyExchangeListScreen from "@/screens/CurrencyExchangeListScreen";
 import AccountManagementScreen from "@/screens/AccountManagementScreen";
 import NotificationsScreen from "@/screens/NotificationsScreen";
+import NewNetworkTransferScreen from "@/screens/NewNetworkTransferScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
 import { Transaction, TransactionType, Account } from "@/types/transaction";
 
@@ -40,6 +41,7 @@ export type RootStackParamList = {
   CurrencyExchangeList: undefined;
   AccountManagement: undefined;
   Notifications: undefined;
+  NewNetworkTransfer: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -180,6 +182,14 @@ export default function RootStackNavigator() {
         component={NotificationsScreen}
         options={{
           headerTitle: "الإشعارات والمستجدات",
+        }}
+      />
+      <Stack.Screen
+        name="NewNetworkTransfer"
+        component={NewNetworkTransferScreen}
+        options={{
+          presentation: "modal",
+          headerTitle: "حوالة عبر الشبكة",
         }}
       />
     </Stack.Navigator>

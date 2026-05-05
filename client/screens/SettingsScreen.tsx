@@ -484,6 +484,14 @@ export default function SettingsScreen() {
           onPress={() => setShowFontModal(true)}
         />
 
+        <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: Spacing.xl }]}>شبكة الوكلاء</ThemedText>
+        <SettingsItem
+          icon="wifi"
+          label="شبكة الوكلاء"
+          value="إدارة الوكلاء وإرسال/استلام الحوالات"
+          onPress={() => (navigation.getParent() || navigation).navigate("NetworkTab" as any)}
+        />
+
         {/* قسم التواصل - أيقونات شبكات التواصل الحقيقية */}
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: 64 }]}>تواصل معنا</ThemedText>
         <View style={styles.contactIconsRow}>
