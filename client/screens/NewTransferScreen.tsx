@@ -481,9 +481,9 @@ export default function NewTransferScreen() {
             { backgroundColor: isIncoming ? theme.success : theme.backgroundSecondary },
           ]}
         >
-          <Feather name="arrow-down-left" size={20} color={isIncoming ? "#FFFFFF" : theme.textSecondary} />
-          <ThemedText type="body" style={{ color: isIncoming ? "#FFFFFF" : theme.textSecondary }}>
-            حوالة واردة
+          <Feather name="arrow-down-left" size={16} color={isIncoming ? "#FFFFFF" : theme.textSecondary} />
+          <ThemedText type="small" style={{ color: isIncoming ? "#FFFFFF" : theme.textSecondary, fontWeight: "700" }}>
+            واردة
           </ThemedText>
         </Pressable>
 
@@ -497,9 +497,22 @@ export default function NewTransferScreen() {
             { backgroundColor: !isIncoming ? theme.error : theme.backgroundSecondary },
           ]}
         >
-          <Feather name="arrow-up-right" size={20} color={!isIncoming ? "#FFFFFF" : theme.textSecondary} />
-          <ThemedText type="body" style={{ color: !isIncoming ? "#FFFFFF" : theme.textSecondary }}>
-            حوالة صادرة
+          <Feather name="arrow-up-right" size={16} color={!isIncoming ? "#FFFFFF" : theme.textSecondary} />
+          <ThemedText type="small" style={{ color: !isIncoming ? "#FFFFFF" : theme.textSecondary, fontWeight: "700" }}>
+            صادرة
+          </ThemedText>
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            navigation.replace("NewNetworkTransfer");
+          }}
+          style={[styles.typeButton, { backgroundColor: theme.primary + "20" }]}
+        >
+          <Feather name="wifi" size={16} color={theme.primary} />
+          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>
+            شبكة
           </ThemedText>
         </Pressable>
       </View>
