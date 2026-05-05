@@ -201,6 +201,38 @@ export default function NewNetworkTransferScreen() {
           </ThemedText>
         </View>
 
+        {/* وضع الدفع — في أعلى الصفحة */}
+        <View style={[styles.modeRow, { backgroundColor: theme.backgroundSecondary }]}>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setPaymentMode("cash");
+              const cashAcc = allAccounts.find((a) => a.type === "cash" || a.systemType === "cash_box");
+              if (cashAcc) setDebitAccount(cashAcc);
+              else setDebitAccount(null);
+            }}
+            style={[styles.modeBtn, paymentMode === "cash" && { backgroundColor: theme.success }]}
+          >
+            <Feather name="dollar-sign" size={15} color={paymentMode === "cash" ? "#fff" : theme.textSecondary} />
+            <ThemedText type="small" style={{ color: paymentMode === "cash" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
+              نقدي
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setPaymentMode("deferred");
+              setDebitAccount(null);
+            }}
+            style={[styles.modeBtn, paymentMode === "deferred" && { backgroundColor: theme.warning }]}
+          >
+            <Feather name="user" size={15} color={paymentMode === "deferred" ? "#fff" : theme.textSecondary} />
+            <ThemedText type="small" style={{ color: paymentMode === "deferred" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
+              آجل / حساب
+            </ThemedText>
+          </Pressable>
+        </View>
+
         {/* اختيار الوكيل */}
         <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>الوكيل المستلم *</ThemedText>
         <Pressable
@@ -269,56 +301,8 @@ export default function NewNetworkTransferScreen() {
           </View>
         ) : null}
 
-        {/* ─── القيد المحاسبي ─── */}
-        <View style={[styles.sectionHeader, { borderColor: theme.border }]}>
-          <Feather name="book" size={15} color={theme.primary} />
-          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>القيد المحاسبي</ThemedText>
-        </View>
-
-        {/* وضع الدفع */}
-        <View style={[styles.modeRow, { backgroundColor: theme.backgroundSecondary }]}>
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setPaymentMode("cash");
-              // إعادة اختيار أول صندوق
-              const cashAcc = allAccounts.find((a) => a.type === "cash" || a.systemType === "cash_box");
-              if (cashAcc) setDebitAccount(cashAcc);
-              else setDebitAccount(null);
-            }}
-            style={[styles.modeBtn, paymentMode === "cash" && { backgroundColor: theme.success }]}
-          >
-            <Feather name="dollar-sign" size={15} color={paymentMode === "cash" ? "#fff" : theme.textSecondary} />
-            <ThemedText type="small" style={{ color: paymentMode === "cash" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
-              نقدي
-            </ThemedText>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setPaymentMode("deferred");
-              setDebitAccount(null);
-            }}
-            style={[styles.modeBtn, paymentMode === "deferred" && { backgroundColor: theme.warning }]}
-          >
-            <Feather name="user" size={15} color={paymentMode === "deferred" ? "#fff" : theme.textSecondary} />
-            <ThemedText type="small" style={{ color: paymentMode === "deferred" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
-              آجل / حساب
-            </ThemedText>
-          </Pressable>
-        </View>
-
         {/* الحساب المدين — فقط في وضع آجل */}
-        {paymentMode === "cash" ? (
-          debitAccount ? (
-            <View style={[styles.accountInfoBox, { backgroundColor: theme.success + "10", borderColor: theme.success + "30" }]}>
-              <Feather name="dollar-sign" size={14} color={theme.success} />
-              <ThemedText type="small" style={{ color: theme.success, flex: 1, fontWeight: "700" }}>
-                تدخل على: {debitAccount.name}
-              </ThemedText>
-            </View>
-          ) : null
-        ) : (
+        {paymentMode === "cash" ? null : (
           <>
             <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>حساب المرسل (مدين) *</ThemedText>
             <Pressable
@@ -345,37 +329,6 @@ export default function NewNetworkTransferScreen() {
             </Pressable>
           </>
         )}
-
-        {/* ملخص القيد */}
-        {debitAccount && amountNum > 0 ? (
-          <View style={[styles.entryBox, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-            <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginBottom: Spacing.sm, fontWeight: "700" }}>
-              ملخص القيد المحاسبي
-            </ThemedText>
-            <View style={styles.entryRow}>
-              <View style={[styles.entryBadge, { backgroundColor: theme.success + "20" }]}>
-                <ThemedText type="small" style={{ color: theme.success, fontWeight: "700" }}>مدين</ThemedText>
-              </View>
-              <ThemedText type="small" style={{ flex: 1, textAlign: "right" }}>{debitAccount.name}</ThemedText>
-              <ThemedText type="small" style={{ color: theme.success, fontWeight: "700" }}>{formatCurrency(amountNum, currency)}</ThemedText>
-            </View>
-            <View style={styles.entryRow}>
-              <View style={[styles.entryBadge, { backgroundColor: theme.error + "20" }]}>
-                <ThemedText type="small" style={{ color: theme.error, fontWeight: "700" }}>دائن</ThemedText>
-              </View>
-              <ThemedText type="small" style={{ flex: 1, textAlign: "right" }}>
-                {agentAccount?.name || selectedAgent?.name || "حساب الوكيل"}
-              </ThemedText>
-              <ThemedText type="small" style={{ color: theme.error, fontWeight: "700" }}>{formatCurrency(amountNum, currency)}</ThemedText>
-            </View>
-          </View>
-        ) : null}
-
-        {/* ─── بيانات الحوالة ─── */}
-        <View style={[styles.sectionHeader, { borderColor: theme.border, marginTop: Spacing.md }]}>
-          <Feather name="send" size={15} color={theme.primary} />
-          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>بيانات الحوالة</ThemedText>
-        </View>
 
         <View style={styles.inputSection}>
           <ThemedText type="small" style={[styles.label, { color: "#3D5A55" }]}>اسم المرسل *</ThemedText>
