@@ -1,13 +1,14 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useRef } from "react";
 import {
   View, StyleSheet, FlatList, Pressable, RefreshControl,
-  ActivityIndicator, Modal, TextInput, Alert, ScrollView,
+  ActivityIndicator, Modal, TextInput, Alert, ScrollView, Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { CameraView, useCameraPermissions } from "expo-camera";
 
 import { ThemedText } from "@/components/ThemedText";
 import { GradientBackground } from "@/components/GradientBackground";
@@ -68,6 +69,12 @@ export default function IncomingNetworkTransfersScreen() {
   const [otp, setOtp] = useState("");
   const [generatedOtp, setGeneratedOtp] = useState<{ otp: string; expiry: string } | null>(null);
   const [delivering, setDelivering] = useState(false);
+
+  // بحث بالرقم / QR
+  const [transferSearchText, setTransferSearchText] = useState("");
+  const [showQrScanner, setShowQrScanner] = useState(false);
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const qrScanned = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -131,6 +138,49 @@ export default function IncomingNetworkTransfersScreen() {
     () => filteredIncoming.filter((t) => t.status === "completed").reduce((s, t) => s + t.amount, 0),
     [filteredIncoming]
   );
+
+  // ─── بحث عن حوالة بالرقم أو QR ─────────────────────────────────────────────
+  const findAndOpenTransfer = useCallback((rawValue: string) => {
+    const val = rawValue.replace("TRANSFER:", "").trim().toUpperCase();
+    if (!val) return;
+    const found = pendingNetwork.find((t) => {
+      const shortId = t.id.replace(/-/g, "").substring(0, 8).toUpperCase();
+      return shortId === val || t.id.toUpperCase() === val || t.id.replace(/-/g, "").toUpperCase() === val;
+    });
+    if (found) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setTransferSearchText("");
+      setSelectedTransfer(found);
+      setOtp("");
+      setGeneratedOtp(null);
+      setShowDeliveryModal(true);
+    } else {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Alert.alert("لم يُعثر على الحوالة", "تحقق من الرقم أو تأكد أن الحوالة لم تُسلَّم بعد");
+    }
+  }, [pendingNetwork]);
+
+  const handleQrScanned = useCallback(({ data }: { data: string }) => {
+    if (qrScanned.current) return;
+    qrScanned.current = true;
+    setShowQrScanner(false);
+    setTimeout(() => {
+      qrScanned.current = false;
+      findAndOpenTransfer(data);
+    }, 400);
+  }, [findAndOpenTransfer]);
+
+  const openQrScanner = async () => {
+    if (!cameraPermission?.granted) {
+      const result = await requestCameraPermission();
+      if (!result.granted) {
+        Alert.alert("إذن الكاميرا", "يرجى السماح بالوصول للكاميرا لمسح رمز QR");
+        return;
+      }
+    }
+    qrScanned.current = false;
+    setShowQrScanner(true);
+  };
 
   // ─── OTP / تسليم ────────────────────────────────────────────────────────────
   const openDelivery = (transfer: PeerTransfer) => {
@@ -348,6 +398,42 @@ export default function IncomingNetworkTransfersScreen() {
         {mainTab === "outgoing" ? filteredOutgoing.length : filteredIncoming.length + pendingNetwork.length} حوالة
       </ThemedText>
 
+      {/* بحث عن حوالة بالرقم أو QR — يظهر فقط في تبويب الواردة */}
+      {mainTab === "incoming" ? (
+        <View style={[styles.lookupBox, { backgroundColor: theme.backgroundSecondary, borderColor: theme.primary + "40" }]}>
+          <View style={styles.lookupHeader}>
+            <Feather name="search" size={14} color={theme.primary} />
+            <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>تسليم بالرقم أو QR</ThemedText>
+          </View>
+          <View style={styles.lookupRow}>
+            <TextInput
+              style={[styles.lookupInput, { color: theme.text, backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+              placeholder="أدخل رقم الحوالة (8 أحرف)..."
+              placeholderTextColor={theme.textSecondary}
+              value={transferSearchText}
+              onChangeText={setTransferSearchText}
+              autoCapitalize="characters"
+              maxLength={36}
+              textAlign="right"
+              returnKeyType="search"
+              onSubmitEditing={() => findAndOpenTransfer(transferSearchText)}
+            />
+            <Pressable
+              onPress={() => findAndOpenTransfer(transferSearchText)}
+              disabled={!transferSearchText.trim()}
+              style={[styles.lookupBtn, { backgroundColor: transferSearchText.trim() ? theme.primary : theme.border }]}
+            >
+              <Feather name="arrow-left" size={18} color="#fff" />
+            </Pressable>
+            {Platform.OS !== "web" ? (
+              <Pressable onPress={openQrScanner} style={[styles.lookupBtn, { backgroundColor: theme.warning }]}>
+                <Feather name="camera" size={18} color="#fff" />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
       {/* بطاقات الحوالات المنتظرة من الشبكة (أعلى قائمة الواردة) */}
       {mainTab === "incoming" && pendingNetwork.length > 0 ? (
         <View style={{ marginBottom: Spacing.sm }}>
@@ -424,6 +510,31 @@ export default function IncomingNetworkTransfersScreen() {
         onPress={() => navigation.navigate("NewTransfer", { initialType: "network_outgoing" })}
         bottom={tabBarHeight + Spacing.lg}
       />
+
+      {/* مودال ماسح QR */}
+      <Modal visible={showQrScanner} animationType="slide" onRequestClose={() => setShowQrScanner(false)}>
+        <View style={{ flex: 1, backgroundColor: "#000" }}>
+          <CameraView
+            style={{ flex: 1 }}
+            facing="back"
+            barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+            onBarcodeScanned={handleQrScanned}
+          />
+          <View style={[styles.qrOverlay, { paddingBottom: insets.bottom + 24 }]}>
+            <View style={styles.qrFrame} />
+            <ThemedText type="body" style={{ color: "#fff", textAlign: "center", marginTop: 24 }}>
+              وجّه الكاميرا نحو رمز QR الموجود على الإيصال
+            </ThemedText>
+            <Pressable
+              onPress={() => setShowQrScanner(false)}
+              style={[styles.qrCloseBtn, { marginTop: 24 }]}
+            >
+              <Feather name="x" size={20} color="#fff" />
+              <ThemedText type="body" style={{ color: "#fff" }}>إغلاق</ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       {/* مودال التسليم */}
       <Modal
@@ -547,4 +658,14 @@ const styles = StyleSheet.create({
   dividerLine: { flex: 1, height: 1 },
   otpInput: { borderRadius: BorderRadius.lg, borderWidth: 2, padding: Spacing.lg, fontSize: 28, fontWeight: "700", letterSpacing: 8, marginBottom: Spacing.lg, textAlign: "center" },
   confirmBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
+  // بحث / QR
+  lookupBox: { borderRadius: BorderRadius.lg, borderWidth: 1.5, padding: Spacing.md, marginBottom: Spacing.md, gap: Spacing.sm },
+  lookupHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
+  lookupRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  lookupInput: { flex: 1, borderRadius: BorderRadius.md, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: 10, fontSize: 15 },
+  lookupBtn: { width: 44, height: 44, borderRadius: BorderRadius.md, alignItems: "center", justifyContent: "center" },
+  // ماسح QR
+  qrOverlay: { position: "absolute", bottom: 0, left: 0, right: 0, alignItems: "center", paddingHorizontal: Spacing.xl },
+  qrFrame: { width: 220, height: 220, borderRadius: 16, borderWidth: 3, borderColor: "#00A877", backgroundColor: "transparent" },
+  qrCloseBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "rgba(255,255,255,0.15)", paddingVertical: 12, paddingHorizontal: 24, borderRadius: 30 },
 });
