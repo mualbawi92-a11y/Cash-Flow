@@ -20,6 +20,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import {
   PeerTransfer,
   getIncomingTransfers,
+  sendNetworkTransfer,
   generateOTP,
   confirmDelivery,
   cancelNetworkTransfer,
@@ -247,6 +248,34 @@ export default function IncomingNetworkTransfersScreen() {
     } finally { setDelivering(false); }
   };
 
+  // ─── حوالة تيست ──────────────────────────────────────────────────────────────
+  const [sendingTest, setSendingTest] = useState(false);
+  const handleSendTest = useCallback(async () => {
+    try {
+      setSendingTest(true);
+      const myId = await getOrCreatePeerId();
+      await sendNetworkTransfer({
+        fromPeerId: myId,
+        toPeerId: myId,
+        fromOfficeName: "مكتب التيست",
+        senderName: "أحمد محمد علي",
+        beneficiaryName: "علي حسين كريم",
+        beneficiaryPhone: "07701234567",
+        amount: 250,
+        currency: "USD",
+        receivingCity: "بغداد",
+        notes: "حوالة تيست للتجربة",
+        commission: 2,
+        commissionCurrency: "USD",
+        status: "pending",
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      load();
+    } catch (e: any) {
+      Alert.alert("خطأ", e.message || "فشل إنشاء حوالة التيست");
+    } finally { setSendingTest(false); }
+  }, [load]);
+
   const handleCancelNetwork = (transfer: PeerTransfer) => {
     Alert.alert("إلغاء", "هل تريد إلغاء هذه الحوالة؟", [
       { text: "لا", style: "cancel" },
@@ -380,17 +409,25 @@ export default function IncomingNetworkTransfersScreen() {
                 <LookupBar onSearch={findAndOpenTransfer} onScanQr={openQrScanner} />
 
                 {/* حوالات منتظرة */}
-                {pendingNetwork.length > 0 ? (
-                  <View style={{ marginBottom: Spacing.sm }}>
-                    <View style={[styles.sectionLabel, { backgroundColor: theme.primary + "15" }]}>
-                      <Feather name="wifi" size={13} color={theme.primary} />
-                      <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>
-                        منتظرة التسليم ({pendingNetwork.length})
+                <View style={{ marginBottom: Spacing.sm }}>
+                  <View style={[styles.sectionLabel, { backgroundColor: theme.primary + "15", marginBottom: Spacing.sm }]}>
+                    <Feather name="wifi" size={13} color={theme.primary} />
+                    <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700", flex: 1 }}>
+                      منتظرة التسليم {pendingNetwork.length > 0 ? `(${pendingNetwork.length})` : ""}
+                    </ThemedText>
+                    <Pressable
+                      onPress={handleSendTest}
+                      disabled={sendingTest}
+                      style={[styles.testBtn, { backgroundColor: theme.warning + "20", borderColor: theme.warning + "60" }]}
+                    >
+                      <Feather name="zap" size={11} color={theme.warning} />
+                      <ThemedText type="small" style={{ color: theme.warning, fontSize: 11 }}>
+                        {sendingTest ? "..." : "إنشاء تيست"}
                       </ThemedText>
-                    </View>
-                    {pendingNetwork.map(renderPendingCard)}
+                    </Pressable>
                   </View>
-                ) : null}
+                  {pendingNetwork.map(renderPendingCard)}
+                </View>
 
                 {isEmpty ? (
                   <View style={styles.empty}>
@@ -572,4 +609,5 @@ const styles = StyleSheet.create({
   dividerLine: { flex: 1, height: 1 },
   otpInput: { borderRadius: BorderRadius.lg, borderWidth: 2, padding: Spacing.lg, fontSize: 28, fontWeight: "700", letterSpacing: 8, marginBottom: Spacing.lg, textAlign: "center" },
   confirmBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
+  testBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: BorderRadius.sm, borderWidth: 1 },
 });
