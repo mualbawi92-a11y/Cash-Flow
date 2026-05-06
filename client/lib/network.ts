@@ -130,6 +130,14 @@ export async function getIncomingTransfers(peerId: string): Promise<PeerTransfer
   return res.json();
 }
 
+export async function getOutgoingTransfers(peerId: string): Promise<PeerTransfer[]> {
+  const apiUrl = getApiUrl();
+  const url = new URL(`/api/network/transfers/outgoing/${peerId}`, apiUrl);
+  const res = await fetch(url);
+  if (!res.ok) return [];
+  return res.json();
+}
+
 export async function generateOTP(transferId: string): Promise<{ otp: string; expiry: string }> {
   const apiUrl = getApiUrl();
   const url = new URL(`/api/network/transfers/${transferId}/otp`, apiUrl);

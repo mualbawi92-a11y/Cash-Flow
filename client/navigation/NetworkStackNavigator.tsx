@@ -22,7 +22,7 @@ export default function NetworkStackNavigator() {
       <Stack.Screen
         name="IncomingNetworkTransfers"
         component={IncomingNetworkTransfersScreen}
-        options={{ headerTitle: "حوالات الشبكة الواردة" }}
+        options={{ headerTitle: "حوالات الشبكة" }}
       />
       <Stack.Screen
         name="AgentsList"
