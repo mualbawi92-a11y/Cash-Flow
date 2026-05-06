@@ -14,7 +14,6 @@ import { ThemedText } from "@/components/ThemedText";
 import { GradientBackground } from "@/components/GradientBackground";
 import { TransactionCard } from "@/components/TransactionCard";
 import { StatCard } from "@/components/StatCard";
-import { FAB } from "@/components/FAB";
 import { DatePickerField } from "@/components/DatePickerField";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -438,11 +437,6 @@ export default function IncomingNetworkTransfersScreen() {
             onPress={() => navigation.navigate("TransactionDetails", { transaction: item })}
           />
         )}
-      />
-
-      <FAB
-        onPress={() => navigation.navigate("NewTransfer", { initialType: "network_outgoing" })}
-        bottom={tabBarHeight + Spacing.lg}
       />
 
       {/* مودال ماسح QR */}
