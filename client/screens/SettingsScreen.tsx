@@ -494,15 +494,6 @@ export default function SettingsScreen() {
             parent.navigate("NetworkTab" as any, { screen: "AgentsList" } as any);
           }}
         />
-        <SettingsItem
-          icon="inbox"
-          label="تسليم الحوالات الواردة"
-          value="استعراض وتسليم حوالات الشبكة الواردة"
-          onPress={() => {
-            const parent = navigation.getParent() || navigation;
-            parent.navigate("NetworkTab" as any, { screen: "IncomingNetworkTransfers" } as any);
-          }}
-        />
 
         {/* قسم التواصل - أيقونات شبكات التواصل الحقيقية */}
         <ThemedText type="h4" style={[styles.sectionTitle, { marginTop: 64 }]}>تواصل معنا</ThemedText>
