@@ -15,6 +15,7 @@ import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, getSettings, updateAccountCurrencyBalance, getSystemAccount, recalculateAllBalances } from "@/lib/storage";
 import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer } from "@/lib/network";
+import NetworkTransferReceipt, { NetworkReceiptData } from "@/components/NetworkTransferReceipt";
 import { GradientBackground } from "@/components/GradientBackground";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useTheme } from "@/hooks/useTheme";
@@ -88,6 +89,7 @@ export default function NewTransferScreen() {
   const [showNetCityModal, setShowNetCityModal] = useState(false);
   const [showNetAccountModal, setShowNetAccountModal] = useState(false);
   const [netAccountSearch, setNetAccountSearch] = useState("");
+  const [networkReceiptData, setNetworkReceiptData] = useState<NetworkReceiptData | null>(null);
 
   const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
   const isIncoming = tab === "transfer";
@@ -410,8 +412,10 @@ export default function NewTransferScreen() {
     setLoading(true);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
+    const createdAt = new Date().toISOString();
+
     try {
-      await sendNetworkTransfer({
+      const networkTransfer = await sendNetworkTransfer({
         fromPeerId: myPeerId,
         toPeerId: selectedAgent.peerId,
         fromOfficeName: officeName,
@@ -446,7 +450,7 @@ export default function NewTransferScreen() {
         receivingCity: netReceivingCity.trim() || undefined,
         notes: txNotes,
         status: "completed",
-        createdAt: new Date().toISOString(),
+        createdAt,
       });
 
       await updateAccountCurrencyBalance(netDebitAccount.id, currency, netAmountNum);
@@ -458,16 +462,31 @@ export default function NewTransferScreen() {
       if (netCommissionType !== "none" && commAmountNum > 0) {
         const commTypeVal = netCommissionType === "earned" ? "earned" : "paid";
         const commDesc = `عمولة حوالة شبكة (${netCommissionType === "earned" ? "محصلة" : "علينا"}) - ${netSenderName.trim()} → ${selectedAgent.name}`;
-        await createCommissionFromTransaction(txId, commTypeVal, commAmountNum, currency, commDesc, netDebitAccount.id, netDebitAccount.name, new Date().toISOString());
+        await createCommissionFromTransaction(txId, commTypeVal, commAmountNum, currency, commDesc, netDebitAccount.id, netDebitAccount.name, createdAt);
       }
 
       await recalculateAllBalances();
 
-      Alert.alert(
-        "تم الإرسال",
-        `تم إرسال الحوالة إلى ${selectedAgent.name} بنجاح\n\nالمبلغ: ${formatCurrency(netAmountNum, currency)}\nالمستفيد: ${netBeneficiaryName.trim()}`,
-        [{ text: "حسناً", onPress: () => navigation.goBack() }]
-      );
+      // رقم الحوالة: أول 8 أحرف من معرف الشبكة
+      const transferNum = networkTransfer.id
+        ? networkTransfer.id.replace(/-/g, "").substring(0, 8).toUpperCase()
+        : txId.replace(/-/g, "").substring(0, 8).toUpperCase();
+
+      setNetworkReceiptData({
+        transferId: networkTransfer.id || txId,
+        transferNumber: transferNum,
+        senderName: netSenderName.trim(),
+        beneficiaryName: netBeneficiaryName.trim(),
+        beneficiaryPhone: netBeneficiaryPhone.trim() || undefined,
+        amount: netAmountNum,
+        currency,
+        agentName: selectedAgent.name,
+        agentCity: selectedAgent.city,
+        receivingCity: netReceivingCity.trim() || undefined,
+        fromOfficeName: officeName,
+        debitAccountName: netDebitAccount.name,
+        createdAt,
+      });
     } catch (e: any) {
       Alert.alert("خطأ في الإرسال", e.message || "فشل إرسال الحوالة - تحقق من الاتصال بالإنترنت");
     } finally {
@@ -1321,6 +1340,11 @@ export default function NewTransferScreen() {
         if (tx) navigation.navigate("TransactionDetails", { transaction: tx });
         else navigation.goBack();
       }}
+    />
+    <NetworkTransferReceipt
+      visible={networkReceiptData !== null}
+      data={networkReceiptData}
+      onClose={() => { setNetworkReceiptData(null); navigation.goBack(); }}
     />
     </GradientBackground>
   );
