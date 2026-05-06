@@ -256,7 +256,7 @@ export default function TransfersScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
       />
       <FAB
-        onPress={() => filter === "network" ? navigation.navigate("NewNetworkTransfer") : navigation.navigate("NewTransfer")}
+        onPress={() => filter === "network" ? navigation.navigate("NewTransfer", { initialType: "network_outgoing" }) : navigation.navigate("NewTransfer")}
         bottom={tabBarHeight + Spacing.lg}
       />
     </GradientBackground>

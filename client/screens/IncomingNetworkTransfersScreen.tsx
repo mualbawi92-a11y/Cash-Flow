@@ -421,7 +421,7 @@ export default function IncomingNetworkTransfersScreen() {
       />
 
       <FAB
-        onPress={() => navigation.navigate("NewNetworkTransfer")}
+        onPress={() => navigation.navigate("NewTransfer", { initialType: "network_outgoing" })}
         bottom={tabBarHeight + Spacing.lg}
       />
 
