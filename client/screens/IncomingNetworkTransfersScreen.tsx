@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo, useRef } from "react";
 import {
-  View, StyleSheet, FlatList, Pressable, RefreshControl,
+  View, StyleSheet, SectionList, Pressable, RefreshControl,
   ActivityIndicator, Modal, TextInput, Alert, ScrollView, Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,7 +25,7 @@ import {
   cancelNetworkTransfer,
   getOrCreatePeerId,
 } from "@/lib/network";
-import { Transaction, formatCurrency, CURRENCIES } from "@/types/transaction";
+import { Transaction, formatCurrency } from "@/types/transaction";
 import {
   getTransactions,
   getSystemAccount,
@@ -35,26 +35,80 @@ import {
   recalculateAllBalances,
 } from "@/lib/storage";
 
+// ─── LookupBar كمكوّن منفصل لتجنّب إغلاق الكيبورد عند كل حرف ───────────────
+interface LookupBarProps {
+  onSearch: (text: string) => void;
+  onScanQr: () => void;
+}
+
+function LookupBar({ onSearch, onScanQr }: LookupBarProps) {
+  const [text, setText] = useState("");
+  const { theme } = useTheme();
+
+  const handleChange = (val: string) => setText(val.toUpperCase());
+  const handleSubmit = () => { if (text.trim()) onSearch(text.trim()); };
+
+  return (
+    <View style={[lbStyles.box, { backgroundColor: theme.backgroundSecondary, borderColor: theme.primary + "40" }]}>
+      <View style={lbStyles.header}>
+        <Feather name="search" size={14} color={theme.primary} />
+        <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>تسليم بالرقم أو QR</ThemedText>
+      </View>
+      <View style={lbStyles.row}>
+        <TextInput
+          style={[lbStyles.input, { color: theme.text, backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+          placeholder="أدخل رقم الحوالة (8 أحرف)..."
+          placeholderTextColor={theme.textSecondary}
+          value={text}
+          onChangeText={handleChange}
+          maxLength={36}
+          textAlign="right"
+          returnKeyType="search"
+          onSubmitEditing={handleSubmit}
+          blurOnSubmit={false}
+        />
+        <Pressable
+          onPress={handleSubmit}
+          disabled={!text.trim()}
+          style={[lbStyles.btn, { backgroundColor: text.trim() ? theme.primary : theme.border }]}
+        >
+          <Feather name="arrow-left" size={18} color="#fff" />
+        </Pressable>
+        <Pressable onPress={onScanQr} style={[lbStyles.btn, { backgroundColor: theme.warning }]}>
+          <Feather name="camera" size={18} color="#fff" />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const lbStyles = StyleSheet.create({
+  box: { borderRadius: BorderRadius.lg, borderWidth: 1.5, padding: Spacing.md, marginBottom: Spacing.md, gap: Spacing.sm },
+  header: { flexDirection: "row", alignItems: "center", gap: 6 },
+  row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  input: { flex: 1, borderRadius: BorderRadius.md, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: 10, fontSize: 15 },
+  btn: { width: 44, height: 44, borderRadius: BorderRadius.md, alignItems: "center", justifyContent: "center" },
+});
+
+// ─── الشاشة الرئيسية ─────────────────────────────────────────────────────────
 export default function IncomingNetworkTransfersScreen() {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const navigation = useNavigation<any>();
 
-  // بيانات
   const [deliveredTxns, setDeliveredTxns] = useState<Transaction[]>([]);
+  const [outgoingTxns, setOutgoingTxns] = useState<Transaction[]>([]);
   const [pendingNetwork, setPendingNetwork] = useState<PeerTransfer[]>([]);
 
-  // فلاتر قائمة المسلَّمة
-  const [searchText, setSearchText] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // فلاتر التاريخ والبحث للسجل
   const [dateFrom, setDateFrom] = useState<Date>(() => {
     const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); return d;
   });
   const [dateTo, setDateTo] = useState<Date>(new Date());
-  const [currencyFilter, setCurrencyFilter] = useState("all");
-
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
   // مودال التسليم
   const [selectedTransfer, setSelectedTransfer] = useState<PeerTransfer | null>(null);
@@ -63,8 +117,7 @@ export default function IncomingNetworkTransfersScreen() {
   const [generatedOtp, setGeneratedOtp] = useState<{ otp: string; expiry: string } | null>(null);
   const [delivering, setDelivering] = useState(false);
 
-  // بحث بالرقم / QR
-  const [transferSearchText, setTransferSearchText] = useState("");
+  // ماسح QR
   const [showQrScanner, setShowQrScanner] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const qrScanned = useRef(false);
@@ -77,6 +130,7 @@ export default function IncomingNetworkTransfersScreen() {
         getIncomingTransfers(myId),
       ]);
       setDeliveredTxns(allTxns.filter((t) => t.type === "network_incoming"));
+      setOutgoingTxns(allTxns.filter((t) => t.type === "network_outgoing"));
       setPendingNetwork(
         networkIncoming.filter((t) => t.status === "pending" || t.status === "otp_generated")
       );
@@ -88,40 +142,22 @@ export default function IncomingNetworkTransfersScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => { setLoading(true); load(); }, [load]));
-
   const onRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
 
-  // فلترة المسلَّمة
-  const filteredDelivered = useMemo(() => {
-    return deliveredTxns.filter((t) => {
-      const txDate = new Date(t.createdAt);
-      const from = new Date(dateFrom); from.setHours(0, 0, 0, 0);
-      const to = new Date(dateTo); to.setHours(23, 59, 59, 999);
-      if (txDate < from || txDate > to) return false;
-      if (currencyFilter !== "all" && t.currency !== currencyFilter) return false;
-      if (searchText.trim()) {
-        const q = searchText.trim().toLowerCase();
-        return (
-          (t.senderName || "").toLowerCase().includes(q) ||
-          (t.beneficiaryName || "").toLowerCase().includes(q) ||
-          (t.notes || "").toLowerCase().includes(q)
-        );
-      }
-      return true;
+  // فلترة السجل بالتاريخ
+  const applyDateFilter = useCallback((list: Transaction[]) => {
+    const from = new Date(dateFrom); from.setHours(0, 0, 0, 0);
+    const to = new Date(dateTo); to.setHours(23, 59, 59, 999);
+    return list.filter((t) => {
+      const d = new Date(t.createdAt);
+      return d >= from && d <= to;
     });
-  }, [deliveredTxns, dateFrom, dateTo, currencyFilter, searchText]);
+  }, [dateFrom, dateTo]);
 
-  const allCurrencies = useMemo(() => {
-    const codes = new Set(deliveredTxns.map((t) => t.currency));
-    return CURRENCIES.filter((c) => codes.has(c.code));
-  }, [deliveredTxns]);
+  const filteredDelivered = useMemo(() => applyDateFilter(deliveredTxns), [deliveredTxns, applyDateFilter]);
+  const filteredOutgoing = useMemo(() => applyDateFilter(outgoingTxns), [outgoingTxns, applyDateFilter]);
 
-  const deliveredTotal = useMemo(
-    () => filteredDelivered.reduce((s, t) => s + t.amount, 0),
-    [filteredDelivered]
-  );
-
-  // ─── بحث عن حوالة بالرقم أو QR ─────────────────────────────────────────────
+  // ─── بحث QR ─────────────────────────────────────────────────────────────────
   const findAndOpenTransfer = useCallback((rawValue: string) => {
     const val = rawValue.replace("TRANSFER:", "").trim().toUpperCase();
     if (!val) return;
@@ -131,7 +167,6 @@ export default function IncomingNetworkTransfersScreen() {
     });
     if (found) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setTransferSearchText("");
       setSelectedTransfer(found);
       setOtp("");
       setGeneratedOtp(null);
@@ -152,7 +187,7 @@ export default function IncomingNetworkTransfersScreen() {
     }, 400);
   }, [findAndOpenTransfer]);
 
-  const openQrScanner = async () => {
+  const openQrScanner = useCallback(async () => {
     if (Platform.OS === "web") {
       Alert.alert("مسح QR", "هذه الميزة متاحة على تطبيق الجوال فقط");
       return;
@@ -166,7 +201,7 @@ export default function IncomingNetworkTransfersScreen() {
     }
     qrScanned.current = false;
     setShowQrScanner(true);
-  };
+  }, [cameraPermission, requestCameraPermission]);
 
   // ─── OTP / تسليم ────────────────────────────────────────────────────────────
   const openDelivery = (transfer: PeerTransfer) => {
@@ -195,17 +230,12 @@ export default function IncomingNetworkTransfersScreen() {
         await updateAccountCurrencyBalance(pendingAccount.id, updated.currency, -updated.amount);
       }
       await saveTransaction({
-        id: generateId(),
-        type: "network_incoming",
-        amount: updated.amount,
-        currency: updated.currency,
-        senderName: updated.senderName,
-        beneficiaryName: updated.beneficiaryName,
-        toAccountId: pendingAccount?.id,
-        toAccountName: pendingAccount?.name,
+        id: generateId(), type: "network_incoming",
+        amount: updated.amount, currency: updated.currency,
+        senderName: updated.senderName, beneficiaryName: updated.beneficiaryName,
+        toAccountId: pendingAccount?.id, toAccountName: pendingAccount?.name,
         notes: `حوالة شبكة مُسلَّمة من ${updated.fromOfficeName} - رمز: ${updated.otp}`,
-        status: "completed",
-        createdAt: new Date().toISOString(),
+        status: "completed", createdAt: new Date().toISOString(),
       });
       await recalculateAllBalances();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -227,7 +257,7 @@ export default function IncomingNetworkTransfersScreen() {
     ]);
   };
 
-  // ─── بطاقة حوالة منتظرة ───────────────────────────────────────────────────
+  // ─── بطاقة منتظرة ───────────────────────────────────────────────────────────
   const renderPendingCard = (item: PeerTransfer) => (
     <View key={item.id} style={[styles.pendingCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "50" }]}>
       <View style={styles.pendingHeader}>
@@ -264,22 +294,15 @@ export default function IncomingNetworkTransfersScreen() {
           ) : null}
         </View>
         <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right" }}>
-          من: {item.fromOfficeName}
-          {item.receivingCity ? ` · ${item.receivingCity}` : ""}
+          من: {item.fromOfficeName}{item.receivingCity ? ` · ${item.receivingCity}` : ""}
         </ThemedText>
       </View>
       <View style={styles.pendingActions}>
-        <Pressable
-          onPress={() => openDelivery(item)}
-          style={[styles.actionBtn, { backgroundColor: theme.primary, flex: 2 }]}
-        >
+        <Pressable onPress={() => openDelivery(item)} style={[styles.actionBtn, { backgroundColor: theme.primary, flex: 2 }]}>
           <Feather name="check-circle" size={15} color="#fff" />
           <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>تسليم الحوالة</ThemedText>
         </Pressable>
-        <Pressable
-          onPress={() => handleCancelNetwork(item)}
-          style={[styles.actionBtn, { backgroundColor: theme.error + "15", flex: 1 }]}
-        >
+        <Pressable onPress={() => handleCancelNetwork(item)} style={[styles.actionBtn, { backgroundColor: theme.error + "15", flex: 1 }]}>
           <Feather name="x" size={15} color={theme.error} />
           <ThemedText type="small" style={{ color: theme.error }}>إلغاء</ThemedText>
         </Pressable>
@@ -287,114 +310,21 @@ export default function IncomingNetworkTransfersScreen() {
     </View>
   );
 
-  const renderHeader = () => (
-    <View>
-      {/* إحصائيات */}
-      <View style={styles.statsRow}>
-        <StatCard icon="inbox" label="إجمالي الوارد المسلَّم" value={formatCurrency(deliveredTotal, currencyFilter !== "all" ? currencyFilter : "USD")} color={theme.primary} />
-      </View>
+  // ─── بناء السكشنز ────────────────────────────────────────────────────────────
+  const sections = useMemo(() => {
+    const result: { title: string; icon: string; color: string; data: any[] }[] = [];
 
-      {/* ─── بحث بالرقم / QR ─── */}
-      <View style={[styles.lookupBox, { backgroundColor: theme.backgroundSecondary, borderColor: theme.primary + "40" }]}>
-        <View style={styles.lookupHeader}>
-          <Feather name="search" size={14} color={theme.primary} />
-          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>تسليم بالرقم أو QR</ThemedText>
-        </View>
-        <View style={styles.lookupRow}>
-          <TextInput
-            style={[styles.lookupInput, { color: theme.text, backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
-            placeholder="أدخل رقم الحوالة (8 أحرف)..."
-            placeholderTextColor={theme.textSecondary}
-            value={transferSearchText}
-            onChangeText={setTransferSearchText}
-            autoCapitalize="characters"
-            maxLength={36}
-            textAlign="right"
-            returnKeyType="search"
-            onSubmitEditing={() => findAndOpenTransfer(transferSearchText)}
-          />
-          <Pressable
-            onPress={() => findAndOpenTransfer(transferSearchText)}
-            disabled={!transferSearchText.trim()}
-            style={[styles.lookupBtn, { backgroundColor: transferSearchText.trim() ? theme.primary : theme.border }]}
-          >
-            <Feather name="arrow-left" size={18} color="#fff" />
-          </Pressable>
-          <Pressable onPress={openQrScanner} style={[styles.lookupBtn, { backgroundColor: theme.warning }]}>
-            <Feather name="camera" size={18} color="#fff" />
-          </Pressable>
-        </View>
-      </View>
+    // بحث وتسليم — دائماً أول سكشن (placeholder لعرض LookupBar + الانتظار)
+    result.push({ title: "__lookup__", icon: "", color: "", data: [] });
 
-      {/* حوالات منتظرة */}
-      {pendingNetwork.length > 0 ? (
-        <View style={{ marginBottom: Spacing.sm }}>
-          <View style={[styles.sectionLabel, { backgroundColor: theme.primary + "15" }]}>
-            <Feather name="wifi" size={13} color={theme.primary} />
-            <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>
-              منتظرة التسليم ({pendingNetwork.length})
-            </ThemedText>
-          </View>
-          {pendingNetwork.map(renderPendingCard)}
-        </View>
-      ) : null}
-
-      {/* فاصل المسلَّمة */}
-      {deliveredTxns.length > 0 ? (
-        <View style={[styles.sectionLabel, { backgroundColor: theme.backgroundSecondary, marginBottom: Spacing.sm }]}>
-          <Feather name="check-circle" size={13} color={theme.success} />
-          <ThemedText type="small" style={{ color: theme.success, fontWeight: "700" }}>
-            مُسلَّمة ({filteredDelivered.length})
-          </ThemedText>
-        </View>
-      ) : null}
-
-      {/* بحث وفلاتر قائمة المسلَّمة */}
-      {deliveredTxns.length > 0 ? (
-        <>
-          <View style={[styles.searchBar, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
-            <Feather name="search" size={18} color={theme.textSecondary} />
-            <TextInput
-              style={[styles.searchInput, { color: theme.text }]}
-              placeholder="بحث في المسلَّمة..."
-              placeholderTextColor={theme.textSecondary}
-              value={searchText}
-              onChangeText={setSearchText}
-              textAlign="right"
-            />
-            {searchText.length > 0 ? (
-              <Pressable onPress={() => setSearchText("")}>
-                <Feather name="x" size={16} color={theme.textSecondary} />
-              </Pressable>
-            ) : null}
-          </View>
-          <View style={styles.dateRow}>
-            <DatePickerField value={dateFrom} onChange={setDateFrom} label="من تاريخ" containerStyle={{ flex: 1 }} />
-            <DatePickerField value={dateTo} onChange={setDateTo} label="إلى تاريخ" containerStyle={{ flex: 1 }} />
-          </View>
-          {allCurrencies.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.currencyRow} contentContainerStyle={{ gap: Spacing.sm }}>
-              <Pressable
-                onPress={() => setCurrencyFilter("all")}
-                style={[styles.currencyBtn, { backgroundColor: currencyFilter === "all" ? theme.primary : theme.backgroundSecondary }]}
-              >
-                <ThemedText type="small" style={{ color: currencyFilter === "all" ? "#fff" : theme.textSecondary }}>الكل</ThemedText>
-              </Pressable>
-              {allCurrencies.map((c) => (
-                <Pressable
-                  key={c.code}
-                  onPress={() => setCurrencyFilter(c.code)}
-                  style={[styles.currencyBtn, { backgroundColor: currencyFilter === c.code ? theme.primary : theme.backgroundSecondary }]}
-                >
-                  <ThemedText type="small" style={{ color: currencyFilter === c.code ? "#fff" : theme.textSecondary }}>{c.code}</ThemedText>
-                </Pressable>
-              ))}
-            </ScrollView>
-          ) : null}
-        </>
-      ) : null}
-    </View>
-  );
+    if (filteredDelivered.length > 0) {
+      result.push({ title: "مُسلَّمة", icon: "check-circle", color: "#00A877", data: filteredDelivered });
+    }
+    if (filteredOutgoing.length > 0) {
+      result.push({ title: "صادرة (مُرسَلة)", icon: "send", color: "#F5A623", data: filteredOutgoing });
+    }
+    return result;
+  }, [filteredDelivered, filteredOutgoing]);
 
   if (loading) {
     return (
@@ -406,31 +336,82 @@ export default function IncomingNetworkTransfersScreen() {
     );
   }
 
+  const isEmpty = pendingNetwork.length === 0 && deliveredTxns.length === 0 && outgoingTxns.length === 0;
+
   return (
     <GradientBackground>
-      <FlatList
+      <SectionList
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingTop: Spacing.lg,
-          paddingBottom: tabBarHeight + Spacing.fabSize + Spacing["3xl"],
+          paddingBottom: tabBarHeight + Spacing["3xl"],
           paddingHorizontal: Spacing.lg,
           flexGrow: 1,
         }}
         scrollIndicatorInsets={{ bottom: insets.bottom }}
-        data={filteredDelivered}
-        keyExtractor={(item) => item.id}
+        sections={sections}
+        keyExtractor={(item, index) => (item?.id || String(index))}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
-        ListHeaderComponent={renderHeader}
-        ListEmptyComponent={
-          pendingNetwork.length === 0 ? (
-            <View style={styles.empty}>
-              <Feather name="inbox" size={44} color={theme.textSecondary} />
-              <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md, textAlign: "center" }}>
-                لا توجد حوالات واردة عبر الشبكة
+        stickySectionHeadersEnabled={false}
+        renderSectionHeader={({ section }) => {
+          if (section.title === "__lookup__") {
+            return (
+              <View>
+                {/* إحصائية */}
+                <View style={{ marginBottom: Spacing.md }}>
+                  <StatCard
+                    icon="inbox"
+                    label="إجمالي الوارد المسلَّم"
+                    value={formatCurrency(
+                      filteredDelivered.reduce((s, t) => s + t.amount, 0),
+                      "USD"
+                    )}
+                    color={theme.primary}
+                  />
+                </View>
+
+                {/* فلتر التاريخ */}
+                <View style={[styles.dateRow, { marginBottom: Spacing.md }]}>
+                  <DatePickerField value={dateFrom} onChange={setDateFrom} label="من تاريخ" containerStyle={{ flex: 1 }} />
+                  <DatePickerField value={dateTo} onChange={setDateTo} label="إلى تاريخ" containerStyle={{ flex: 1 }} />
+                </View>
+
+                {/* بحث بالرقم / QR — مكوّن منفصل */}
+                <LookupBar onSearch={findAndOpenTransfer} onScanQr={openQrScanner} />
+
+                {/* حوالات منتظرة */}
+                {pendingNetwork.length > 0 ? (
+                  <View style={{ marginBottom: Spacing.sm }}>
+                    <View style={[styles.sectionLabel, { backgroundColor: theme.primary + "15" }]}>
+                      <Feather name="wifi" size={13} color={theme.primary} />
+                      <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>
+                        منتظرة التسليم ({pendingNetwork.length})
+                      </ThemedText>
+                    </View>
+                    {pendingNetwork.map(renderPendingCard)}
+                  </View>
+                ) : null}
+
+                {isEmpty ? (
+                  <View style={styles.empty}>
+                    <Feather name="inbox" size={44} color={theme.textSecondary} />
+                    <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md, textAlign: "center" }}>
+                      لا توجد حوالات شبكة حتى الآن
+                    </ThemedText>
+                  </View>
+                ) : null}
+              </View>
+            );
+          }
+          return (
+            <View style={[styles.sectionLabel, { backgroundColor: theme.backgroundSecondary, marginBottom: Spacing.sm, marginTop: Spacing.sm }]}>
+              <Feather name={section.icon as any} size={13} color={section.color} />
+              <ThemedText type="small" style={{ color: section.color, fontWeight: "700" }}>
+                {section.title} ({section.data.length})
               </ThemedText>
             </View>
-          ) : null
-        }
+          );
+        }}
         renderItem={({ item }) => (
           <TransactionCard
             transaction={item as Transaction}
@@ -448,7 +429,6 @@ export default function IncomingNetworkTransfersScreen() {
             barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
             onBarcodeScanned={handleQrScanned}
           />
-          {/* إطار التوجيه */}
           <View style={styles.qrOverlayContainer}>
             <View style={[styles.qrFrame, { borderColor: theme.primary }]}>
               <View style={[styles.qrCorner, styles.qrCornerTL, { borderColor: theme.primary }]} />
@@ -561,15 +541,9 @@ export default function IncomingNetworkTransfersScreen() {
 }
 
 const styles = StyleSheet.create({
-  statsRow: { marginBottom: Spacing.md },
-  searchBar: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, marginBottom: Spacing.md },
-  searchInput: { flex: 1, fontSize: 15, paddingVertical: 4 },
-  dateRow: { flexDirection: "row", gap: Spacing.sm, marginBottom: Spacing.md },
-  currencyRow: { marginBottom: Spacing.md, maxHeight: 36 },
-  currencyBtn: { paddingVertical: Spacing.sm, paddingHorizontal: Spacing.lg, borderRadius: BorderRadius.lg, alignItems: "center" },
-  sectionLabel: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: BorderRadius.md, marginBottom: Spacing.sm },
-  empty: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: Spacing["3xl"] },
-  // بطاقة منتظرة
+  dateRow: { flexDirection: "row", gap: Spacing.sm },
+  sectionLabel: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: BorderRadius.md },
+  empty: { alignItems: "center", justifyContent: "center", paddingVertical: Spacing["3xl"] },
   pendingCard: { borderRadius: BorderRadius.lg, borderWidth: 1.5, padding: Spacing.md, marginBottom: Spacing.md },
   pendingHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.sm },
   pendingBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: BorderRadius.sm },
@@ -579,16 +553,10 @@ const styles = StyleSheet.create({
   amountRow: { borderRadius: BorderRadius.md, padding: Spacing.sm, alignItems: "center" },
   pendingActions: { flexDirection: "row", gap: Spacing.sm },
   actionBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, padding: Spacing.md, borderRadius: BorderRadius.lg },
-  // بحث / QR
-  lookupBox: { borderRadius: BorderRadius.lg, borderWidth: 1.5, padding: Spacing.md, marginBottom: Spacing.md, gap: Spacing.sm },
-  lookupHeader: { flexDirection: "row", alignItems: "center", gap: 6 },
-  lookupRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  lookupInput: { flex: 1, borderRadius: BorderRadius.md, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: 10, fontSize: 15 },
-  lookupBtn: { width: 44, height: 44, borderRadius: BorderRadius.md, alignItems: "center", justifyContent: "center" },
-  // ماسح QR
+  // QR scanner
   qrOverlayContainer: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
-  qrFrame: { width: 240, height: 240, borderRadius: 4, borderWidth: 0 },
-  qrCorner: { position: "absolute", width: 28, height: 28, borderColor: "#00A877" },
+  qrFrame: { width: 240, height: 240, borderRadius: 4 },
+  qrCorner: { position: "absolute", width: 28, height: 28 },
   qrCornerTL: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 8 },
   qrCornerTR: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 8 },
   qrCornerBL: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 8 },
