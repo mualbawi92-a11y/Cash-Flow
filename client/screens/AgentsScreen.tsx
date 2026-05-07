@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useRef } from "react";
 import {
   View, StyleSheet, FlatList, Pressable, TextInput, Modal,
-  Alert, ScrollView, Clipboard, Platform, Share,
+  Alert, ScrollView, Clipboard, Platform, Share, ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -16,7 +16,11 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { FAB } from "@/components/FAB";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { Agent, CommissionTier, getAgents, saveAgent, deleteAgent, getOrCreatePeerId } from "@/lib/network";
+import {
+  Agent, CommissionTier, AgentPairRequest,
+  getAgents, saveAgent, deleteAgent, getOrCreatePeerId,
+  sendPairRequest, getIncomingPairRequests, respondToPairRequest,
+} from "@/lib/network";
 import { formatAmountInput, parseAmountInput, Account } from "@/types/transaction";
 import { getAccounts, getSettings } from "@/lib/storage";
 
@@ -25,32 +29,82 @@ function generateId(): string {
 }
 
 const ACCOUNT_TYPE_LABELS: Record<string, string> = {
-  client: "عميل",
-  supplier: "مورد",
-  bank: "بنك",
-  cash: "صندوق",
-  expense: "مصروف",
-  revenue: "إيراد",
-  system: "نظام",
+  client: "عميل", supplier: "مورد", bank: "بنك", cash: "صندوق",
+  expense: "مصروف", revenue: "إيراد", system: "نظام",
 };
+
+const PEER_ID_RE = /^PEER-[A-Z0-9]+$/;
 
 export default function AgentsScreen() {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
 
+  // ── بيانات الشبكة ──────────────────────────────────────────────────────────
   const [agents, setAgents] = useState<Agent[]>([]);
   const [myPeerId, setMyPeerId] = useState("");
   const [myOfficeName, setMyOfficeName] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [pairRequests, setPairRequests] = useState<AgentPairRequest[]>([]);
+
+  // ── modal الوكيل (إضافة/تعديل) ────────────────────────────────────────────
   const [showModal, setShowModal] = useState(false);
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [name, setName] = useState("");
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const [peerId, setPeerId] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("");
+  const [notes, setNotes] = useState("");
+  const [tiers, setTiers] = useState<CommissionTier[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [cities, setCities] = useState<string[]>([]);
+  const [showAccountDropdown, setShowAccountDropdown] = useState(false);
+  const [showCityDropdown, setShowCityDropdown] = useState(false);
+  const [accountSearch, setAccountSearch] = useState("");
 
-  // QR Scanner لإضافة وكيل
+  // ── modal شرائح العمولة ────────────────────────────────────────────────────
+  const [showTiersModal, setShowTiersModal] = useState(false);
+  const [tierMin, setTierMin] = useState("");
+  const [tierMax, setTierMax] = useState("");
+  const [tierComm, setTierComm] = useState("");
+  const [tierCurrency, setTierCurrency] = useState("USD");
+  const [editTierIdx, setEditTierIdx] = useState<number | null>(null);
+
+  // ── modal إرسال طلب الربط ─────────────────────────────────────────────────
+  const [showSendRequestModal, setShowSendRequestModal] = useState(false);
+  const [requestTargetPeerId, setRequestTargetPeerId] = useState("");
+  const [isSendingRequest, setIsSendingRequest] = useState(false);
+
+  // ── ماسح QR مشترك ─────────────────────────────────────────────────────────
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const [scannerContext, setScannerContext] = useState<"request" | "agent">("request");
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const qrScanned = useRef(false);
 
+  // ── تحميل البيانات ────────────────────────────────────────────────────────
+  const load = useCallback(async () => {
+    const [agentList, pid, allAccounts, settings] = await Promise.all([
+      getAgents(),
+      getOrCreatePeerId(),
+      getAccounts(),
+      getSettings(),
+    ]);
+    setAgents(agentList);
+    setMyPeerId(pid);
+    setMyOfficeName(settings.company?.name || "مكتبي");
+    setAccounts(allAccounts.filter((a) => a.type !== "system" && !a.isLocked));
+    setCities(settings.cities || []);
+
+    if (pid) {
+      const requests = await getIncomingPairRequests(pid);
+      setPairRequests(requests);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // ── نسخ ومشاركة ID ────────────────────────────────────────────────────────
   const handleCopyPeerId = (id: string) => {
     Clipboard.setString(id);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -67,48 +121,61 @@ export default function AgentsScreen() {
     } catch (_) {}
   };
 
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [cities, setCities] = useState<string[]>([]);
+  // ── إرسال طلب الربط ───────────────────────────────────────────────────────
+  const handleSendRequest = async () => {
+    const target = requestTargetPeerId.trim().toUpperCase();
+    if (!target) { Alert.alert("خطأ", "أدخل معرف المكتب المراد الربط به"); return; }
+    if (!PEER_ID_RE.test(target)) { Alert.alert("خطأ", "صيغة المعرف غير صحيحة (مثال: PEER-ABCD1234)"); return; }
+    if (target === myPeerId) { Alert.alert("خطأ", "لا يمكن إرسال طلب ربط لنفسك"); return; }
 
-  const [showAccountDropdown, setShowAccountDropdown] = useState(false);
-  const [showCityDropdown, setShowCityDropdown] = useState(false);
-  const [accountSearch, setAccountSearch] = useState("");
+    setIsSendingRequest(true);
+    try {
+      await sendPairRequest(myPeerId, myOfficeName, target);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Alert.alert("تم الإرسال", `تم إرسال طلب الربط بنجاح.\nسيظهر الطلب لدى المكتب الآخر عند فتح شاشة الوكلاء.`);
+      setShowSendRequestModal(false);
+      setRequestTargetPeerId("");
+    } catch (err: any) {
+      Alert.alert("خطأ", err.message || "فشل إرسال طلب الربط");
+    } finally {
+      setIsSendingRequest(false);
+    }
+  };
 
-  const [name, setName] = useState("");
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
-  const [peerId, setPeerId] = useState("");
-  const [phone, setPhone] = useState("");
-  const [city, setCity] = useState("");
-  const [notes, setNotes] = useState("");
-  const [tiers, setTiers] = useState<CommissionTier[]>([]);
-  const [showTiersModal, setShowTiersModal] = useState(false);
-  const [tierMin, setTierMin] = useState("");
-  const [tierMax, setTierMax] = useState("");
-  const [tierComm, setTierComm] = useState("");
-  const [tierCurrency, setTierCurrency] = useState("USD");
-  const [editTierIdx, setEditTierIdx] = useState<number | null>(null);
+  // ── قبول / رفض طلب الربط ──────────────────────────────────────────────────
+  const handleAcceptRequest = async (req: AgentPairRequest) => {
+    try {
+      await respondToPairRequest(req.id, "accepted");
+      setPairRequests((prev) => prev.filter((r) => r.id !== req.id));
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      openNew({ peerId: req.fromPeerId, name: req.fromOfficeName });
+    } catch (err: any) {
+      Alert.alert("خطأ", err.message || "فشل قبول الطلب");
+    }
+  };
 
-  const load = useCallback(async () => {
-    const [agentList, pid, allAccounts, settings] = await Promise.all([
-      getAgents(),
-      getOrCreatePeerId(),
-      getAccounts(),
-      getSettings(),
+  const handleRejectRequest = (req: AgentPairRequest) => {
+    Alert.alert("رفض الطلب", `هل تريد رفض طلب الربط من "${req.fromOfficeName || req.fromPeerId}"؟`, [
+      { text: "إلغاء", style: "cancel" },
+      {
+        text: "رفض",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            await respondToPairRequest(req.id, "rejected");
+            setPairRequests((prev) => prev.filter((r) => r.id !== req.id));
+          } catch (_) {}
+        },
+      },
     ]);
-    setAgents(agentList);
-    setMyPeerId(pid);
-    setMyOfficeName(settings.company?.name || "مكتبي");
-    setAccounts(allAccounts.filter((a) => a.type !== "system" && !a.isLocked));
-    setCities(settings.cities || []);
-  }, []);
+  };
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
-
-  const openNew = () => {
+  // ── modal إضافة / تعديل الوكيل ────────────────────────────────────────────
+  const openNew = (prefill?: { peerId?: string; name?: string }) => {
     setEditingAgent(null);
-    setName("");
+    setName(prefill?.name || "");
     setSelectedAccountId(null);
-    setPeerId("");
+    setPeerId(prefill?.peerId || "");
     setPhone("");
     setCity("");
     setNotes("");
@@ -136,7 +203,7 @@ export default function AgentsScreen() {
 
   const handleSelectAccount = (account: Account) => {
     setSelectedAccountId(account.id);
-    setName(account.name);
+    if (!name.trim()) setName(account.name);
     setShowAccountDropdown(false);
     setAccountSearch("");
   };
@@ -148,7 +215,7 @@ export default function AgentsScreen() {
 
   const handleSave = async () => {
     if (!name.trim()) { Alert.alert("خطأ", "اختر اسم الوكيل / المكتب"); return; }
-    if (!peerId.trim()) { Alert.alert("خطأ", "أدخل معرف الوكيل (Peer ID) أو امسح رمز QR"); return; }
+    if (!peerId.trim()) { Alert.alert("خطأ", "أدخل معرف الوكيل (Peer ID)"); return; }
 
     const agent: Agent = {
       id: editingAgent?.id || generateId(),
@@ -170,23 +237,13 @@ export default function AgentsScreen() {
   const handleDelete = (agent: Agent) => {
     Alert.alert("حذف الوكيل", `هل تريد حذف "${agent.name}"؟`, [
       { text: "إلغاء", style: "cancel" },
-      {
-        text: "حذف",
-        style: "destructive",
-        onPress: async () => {
-          await deleteAgent(agent.id);
-          load();
-        },
-      },
+      { text: "حذف", style: "destructive", onPress: async () => { await deleteAgent(agent.id); load(); } },
     ]);
   };
 
+  // ── شرائح العمولة ─────────────────────────────────────────────────────────
   const openAddTier = () => {
-    setEditTierIdx(null);
-    setTierMin("");
-    setTierMax("");
-    setTierComm("");
-    setTierCurrency("USD");
+    setEditTierIdx(null); setTierMin(""); setTierMax(""); setTierComm(""); setTierCurrency("USD");
     setShowTiersModal(true);
   };
 
@@ -207,25 +264,19 @@ export default function AgentsScreen() {
     if (comm <= 0) { Alert.alert("خطأ", "أدخل مبلغ العمولة"); return; }
     const tier: CommissionTier = { minAmount: min, maxAmount: max, commission: comm, commissionCurrency: tierCurrency };
     const newTiers = [...tiers];
-    if (editTierIdx !== null) {
-      newTiers[editTierIdx] = tier;
-    } else {
-      newTiers.push(tier);
-    }
+    if (editTierIdx !== null) { newTiers[editTierIdx] = tier; } else { newTiers.push(tier); }
     setTiers(newTiers.sort((a, b) => a.minAmount - b.minAmount));
     setShowTiersModal(false);
   };
 
-  const deleteTier = (idx: number) => {
-    setTiers(tiers.filter((_, i) => i !== idx));
-  };
+  const deleteTier = (idx: number) => setTiers(tiers.filter((_, i) => i !== idx));
 
   const filteredAccounts = accounts.filter((a) =>
     a.name.toLowerCase().includes(accountSearch.toLowerCase())
   );
 
-  // ─── فتح ماسح QR لإضافة الوكيل ────────────────────────────────────────────
-  const openAgentScanner = async () => {
+  // ── ماسح QR مشترك ─────────────────────────────────────────────────────────
+  const openScanner = async (context: "request" | "agent") => {
     if (Platform.OS === "web") {
       Alert.alert("مسح QR", "هذه الميزة متاحة على تطبيق الجوال فقط");
       return;
@@ -238,38 +289,43 @@ export default function AgentsScreen() {
       }
     }
     qrScanned.current = false;
+    setScannerContext(context);
     setShowScannerModal(true);
   };
 
-  // ─── معالجة QR الوكيل الممسوح ─────────────────────────────────────────────
-  const handleAgentQrScanned = useCallback(({ data }: { data: string }) => {
+  const handleQrScanned = useCallback(({ data }: { data: string }) => {
     if (qrScanned.current) return;
     qrScanned.current = true;
     setShowScannerModal(false);
     setTimeout(() => {
       qrScanned.current = false;
-      // صيغة الصارمة: PEER_AGENT:PEER-XXXXXXXX:اسم المكتب
-      const PEER_ID_RE = /^PEER-[A-Z0-9]+$/;
-      if (data.startsWith("PEER_AGENT:")) {
-        const parts = data.split(":");
-        const scannedPeerId = (parts[1] || "").trim().toUpperCase();
-        const scannedName = parts.slice(2).join(":").trim();
-        if (scannedPeerId && PEER_ID_RE.test(scannedPeerId)) {
-          setPeerId(scannedPeerId);
-          if (!name.trim() && scannedName) setName(scannedName);
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        } else {
-          Alert.alert("خطأ", "رمز QR غير صالح، تأكد أنك تمسح رمز مكتب شبكة الحوالات");
-        }
+      if (!data.startsWith("PEER_AGENT:")) {
+        Alert.alert("خطأ", "رمز QR غير صالح — تأكد أنك تمسح رمز مكتب شبكة الحوالات");
+        return;
+      }
+      const parts = data.split(":");
+      const scannedPeerId = (parts[1] || "").trim().toUpperCase();
+      const scannedName = parts.slice(2).join(":").trim();
+
+      if (!scannedPeerId || !PEER_ID_RE.test(scannedPeerId)) {
+        Alert.alert("خطأ", "رمز QR غير صالح — صيغة Peer ID غير مطابقة");
+        return;
+      }
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      if (scannerContext === "request") {
+        setRequestTargetPeerId(scannedPeerId);
       } else {
-        Alert.alert("خطأ", "رمز QR غير صالح، تأكد أنك تمسح رمز مكتب شبكة الحوالات");
+        setPeerId(scannedPeerId);
+        if (!name.trim() && scannedName) setName(scannedName);
       }
     }, 400);
-  }, [name]);
+  }, [scannerContext, name]);
 
-  // ─── قيمة QR الخاصة بالجهاز ───────────────────────────────────────────────
   const myQrValue = myPeerId ? `PEER_AGENT:${myPeerId}:${myOfficeName}` : "";
 
+  // ── renderAgent ────────────────────────────────────────────────────────────
   const renderAgent = ({ item }: { item: Agent }) => (
     <Pressable
       onPress={() => openEdit(item)}
@@ -282,9 +338,7 @@ export default function AgentsScreen() {
         <View style={{ flex: 1, marginRight: Spacing.sm }}>
           <ThemedText type="h4">{item.name}</ThemedText>
           <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.peerId}</ThemedText>
-          {item.city ? (
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.city}</ThemedText>
-          ) : null}
+          {item.city ? <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.city}</ThemedText> : null}
         </View>
         <Pressable onPress={() => handleDelete(item)} style={styles.deleteBtn}>
           <Feather name="trash-2" size={18} color={theme.error} />
@@ -308,6 +362,115 @@ export default function AgentsScreen() {
     </Pressable>
   );
 
+  // ── Header Component ───────────────────────────────────────────────────────
+  const ListHeader = (
+    <View>
+      {/* ── طلبات الربط الواردة ── */}
+      {pairRequests.length > 0 ? (
+        <View style={{ marginBottom: Spacing.lg }}>
+          <View style={styles.sectionTitleRow}>
+            <View style={[styles.requestsBadge, { backgroundColor: "#F59E0B" }]}>
+              <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>{pairRequests.length}</ThemedText>
+            </View>
+            <ThemedText type="h4" style={{ color: "#F59E0B" }}>طلبات الربط الواردة</ThemedText>
+          </View>
+          {pairRequests.map((req) => (
+            <View key={req.id} style={[styles.requestCard, { backgroundColor: "#FEF3C7", borderColor: "#F59E0B40" }]}>
+              <View style={[styles.requestIconWrap, { backgroundColor: "#F59E0B20" }]}>
+                <Feather name="user-plus" size={20} color="#F59E0B" />
+              </View>
+              <View style={{ flex: 1, marginRight: Spacing.sm }}>
+                <ThemedText type="h4" style={{ color: "#92400E" }}>
+                  {req.fromOfficeName || "مكتب غير معروف"}
+                </ThemedText>
+                <ThemedText type="small" style={{ color: "#92400E", opacity: 0.7, fontFamily: "monospace" }}>
+                  {req.fromPeerId}
+                </ThemedText>
+              </View>
+              <View style={styles.requestActions}>
+                <Pressable
+                  onPress={() => handleAcceptRequest(req)}
+                  style={[styles.reqBtn, { backgroundColor: "#10B981" }]}
+                  testID={`button-accept-request-${req.id}`}
+                >
+                  <Feather name="check" size={16} color="#fff" />
+                  <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>قبول</ThemedText>
+                </Pressable>
+                <Pressable
+                  onPress={() => handleRejectRequest(req)}
+                  style={[styles.reqBtn, { backgroundColor: "#EF444420" }]}
+                  testID={`button-reject-request-${req.id}`}
+                >
+                  <Feather name="x" size={16} color="#EF4444" />
+                  <ThemedText type="small" style={{ color: "#EF4444" }}>رفض</ThemedText>
+                </Pressable>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+
+      {/* ── بطاقة معرّفي في الشبكة ── */}
+      <View style={[styles.myIdCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40" }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md }}>
+          <Feather name="wifi" size={20} color={theme.primary} />
+          <View style={{ flex: 1 }}>
+            <ThemedText type="small" style={{ color: theme.primary }}>معرّفك في الشبكة — أرسله للمكتب الآخر</ThemedText>
+            <ThemedText type="h4" style={{ color: theme.primary, letterSpacing: 2 }}>{myPeerId}</ThemedText>
+            {myOfficeName ? (
+              <ThemedText type="small" style={{ color: theme.primary + "AA" }}>{myOfficeName}</ThemedText>
+            ) : null}
+          </View>
+        </View>
+
+        {myQrValue && Platform.OS !== "web" ? (
+          <View style={[styles.qrInlineBox, { backgroundColor: "#fff" }]}>
+            <QRCode value={myQrValue} size={180} color="#000" backgroundColor="#fff" />
+          </View>
+        ) : myQrValue ? (
+          <View style={[styles.qrInlineBox, { backgroundColor: theme.backgroundSecondary }]}>
+            <Feather name="grid" size={60} color={theme.primary} />
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.sm, textAlign: "center" }}>
+              افتح التطبيق على الجوال لعرض رمز QR
+            </ThemedText>
+          </View>
+        ) : null}
+
+        <View style={styles.qrActions}>
+          <Pressable
+            onPress={() => handleCopyPeerId(myPeerId)}
+            style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
+          >
+            <Feather name={copied ? "check" : "copy"} size={15} color={copied ? "#22c55e" : theme.primary} />
+            <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.primary }}>
+              {copied ? "تم النسخ" : "نسخ ID"}
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            onPress={handleShareMyId}
+            style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
+          >
+            <Feather name="share-2" size={15} color={theme.primary} />
+            <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* ── رأس قائمة الوكلاء ── */}
+      <View style={[styles.sectionTitleRow, { marginTop: Spacing.lg, marginBottom: Spacing.md }]}>
+        <ThemedText type="h3">وكلاء الشبكة ({agents.length})</ThemedText>
+        <Pressable
+          onPress={() => openNew()}
+          style={[styles.addManualBtn, { backgroundColor: theme.primary + "20", borderColor: theme.primary + "40" }]}
+          testID="button-add-agent-manual"
+        >
+          <Feather name="plus" size={16} color={theme.primary} />
+          <ThemedText type="small" style={{ color: theme.primary }}>يدوي</ThemedText>
+        </Pressable>
+      </View>
+    </View>
+  );
+
   return (
     <GradientBackground>
       <FlatList
@@ -320,72 +483,96 @@ export default function AgentsScreen() {
         }}
         data={agents}
         keyExtractor={(item) => item.id}
-        ListHeaderComponent={
-          <View>
-            {/* ── بطاقة معرّفي في الشبكة (QR مباشرة) ── */}
-            <View style={[styles.myIdCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40" }]}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md }}>
-                <Feather name="wifi" size={20} color={theme.primary} />
-                <View style={{ flex: 1 }}>
-                  <ThemedText type="small" style={{ color: theme.primary }}>معرّفك في الشبكة — اطلب من المكتب الآخر مسح هذا الرمز</ThemedText>
-                  <ThemedText type="h4" style={{ color: theme.primary, letterSpacing: 2 }}>{myPeerId}</ThemedText>
-                  {myOfficeName ? (
-                    <ThemedText type="small" style={{ color: theme.primary + "AA" }}>{myOfficeName}</ThemedText>
-                  ) : null}
-                </View>
-              </View>
-
-              {myQrValue && Platform.OS !== "web" ? (
-                <View style={[styles.qrInlineBox, { backgroundColor: "#fff" }]}>
-                  <QRCode value={myQrValue} size={180} color="#000" backgroundColor="#fff" />
-                </View>
-              ) : myQrValue ? (
-                <View style={[styles.qrInlineBox, { backgroundColor: theme.backgroundSecondary }]}>
-                  <Feather name="grid" size={60} color={theme.primary} />
-                  <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.sm, textAlign: "center" }}>
-                    افتح التطبيق على الجوال لعرض رمز QR
-                  </ThemedText>
-                </View>
-              ) : null}
-
-              <View style={styles.qrActions}>
-                <Pressable
-                  onPress={() => handleCopyPeerId(myPeerId)}
-                  style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
-                >
-                  <Feather name={copied ? "check" : "copy"} size={15} color={copied ? "#22c55e" : theme.primary} />
-                  <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.primary }}>
-                    {copied ? "تم النسخ" : "نسخ ID"}
-                  </ThemedText>
-                </Pressable>
-                <Pressable
-                  onPress={handleShareMyId}
-                  style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
-                >
-                  <Feather name="share-2" size={15} color={theme.primary} />
-                  <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
-                </Pressable>
-              </View>
-            </View>
-
-            <ThemedText type="h3" style={{ marginBottom: Spacing.md, marginTop: Spacing.lg }}>
-              وكلاء الشبكة ({agents.length})
-            </ThemedText>
-          </View>
-        }
+        ListHeaderComponent={ListHeader}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Feather name="users" size={48} color={theme.textSecondary} />
             <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md, textAlign: "center" }}>
-              لا يوجد وكلاء بعد{"\n"}أضف وكيلاً للبدء بإرسال الحوالات عبر الشبكة
+              لا يوجد وكلاء بعد{"\n"}أرسل طلب ربط للمكتب الآخر وانتظر قبوله
             </ThemedText>
           </View>
         }
         renderItem={renderAgent}
       />
-      <FAB onPress={openNew} bottom={tabBarHeight + Spacing.lg} />
 
-      {/* ─── مودال ماسح QR لإضافة وكيل ──────────────────────────────────────── */}
+      {/* FAB: إرسال طلب ربط */}
+      <FAB
+        onPress={() => { setRequestTargetPeerId(""); setShowSendRequestModal(true); }}
+        bottom={tabBarHeight + Spacing.lg}
+        testID="button-fab-send-request"
+      />
+
+      {/* ── modal إرسال طلب الربط ──────────────────────────────────────────── */}
+      <Modal
+        visible={showSendRequestModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowSendRequestModal(false)}
+      >
+        <ScrollView
+          style={[styles.formModal, { backgroundColor: theme.backgroundRoot }]}
+          contentContainerStyle={{ padding: Spacing.lg, paddingBottom: insets.bottom + Spacing["3xl"] }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.modalHeader}>
+            <ThemedText type="h3">إرسال طلب ربط</ThemedText>
+            <Pressable onPress={() => setShowSendRequestModal(false)}>
+              <Feather name="x" size={24} color={theme.text} />
+            </Pressable>
+          </View>
+
+          {/* شرح */}
+          <View style={[styles.infoBox, { backgroundColor: theme.primary + "12", borderColor: theme.primary + "30" }]}>
+            <Feather name="info" size={16} color={theme.primary} />
+            <ThemedText type="small" style={{ color: theme.primary, flex: 1, lineHeight: 20 }}>
+              أدخل Peer ID المكتب الآخر أو امسح رمز QR الخاص به.
+              سيصله الطلب ويختار قبوله أو رفضه.
+            </ThemedText>
+          </View>
+
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>معرف المكتب الوجهة (Peer ID) *</ThemedText>
+          <View style={styles.peerIdRow}>
+            <TextInput
+              style={[styles.peerIdInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border, fontFamily: "monospace" }]}
+              placeholder="PEER-XXXXXXXX"
+              placeholderTextColor={theme.textSecondary}
+              value={requestTargetPeerId}
+              onChangeText={(t) => setRequestTargetPeerId(t.toUpperCase())}
+              textAlign="right"
+              autoCapitalize="characters"
+              testID="input-request-target-peer-id"
+            />
+            <Pressable
+              onPress={() => openScanner("request")}
+              style={[styles.scanQrBtn, { backgroundColor: theme.primary }]}
+              testID="button-scan-request-qr"
+            >
+              <Feather name="camera" size={20} color="#fff" />
+            </Pressable>
+          </View>
+          <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.lg, fontSize: 11 }}>
+            معرفك: {myPeerId} ({myOfficeName})
+          </ThemedText>
+
+          <Pressable
+            onPress={handleSendRequest}
+            style={[styles.saveBtn, { backgroundColor: isSendingRequest ? theme.primary + "80" : theme.primary }]}
+            disabled={isSendingRequest}
+            testID="button-confirm-send-request"
+          >
+            {isSendingRequest ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+                <Feather name="send" size={18} color="#fff" />
+                <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>إرسال طلب الربط</ThemedText>
+              </View>
+            )}
+          </Pressable>
+        </ScrollView>
+      </Modal>
+
+      {/* ── modal ماسح QR مشترك ────────────────────────────────────────────── */}
       <Modal visible={showScannerModal} animationType="slide" onRequestClose={() => setShowScannerModal(false)}>
         <View style={{ flex: 1, backgroundColor: "#000" }}>
           {cameraPermission?.granted ? (
@@ -393,10 +580,9 @@ export default function AgentsScreen() {
               style={{ flex: 1 }}
               facing="back"
               barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-              onBarcodeScanned={handleAgentQrScanned}
+              onBarcodeScanned={handleQrScanned}
             />
           ) : null}
-          {/* إطار المسح */}
           <View style={styles.scanOverlay} pointerEvents="none">
             <View style={styles.scanFrame}>
               <View style={[styles.scanCorner, styles.scanCornerTL]} />
@@ -405,7 +591,7 @@ export default function AgentsScreen() {
               <View style={[styles.scanCorner, styles.scanCornerBR]} />
             </View>
             <ThemedText type="body" style={{ color: "#fff", marginTop: 24, textAlign: "center" }}>
-              امسح رمز QR الخاص بالمكتب الآخر
+              {scannerContext === "request" ? "امسح رمز QR المكتب الوجهة" : "امسح رمز QR الوكيل"}
             </ThemedText>
           </View>
           <Pressable
@@ -418,7 +604,7 @@ export default function AgentsScreen() {
         </View>
       </Modal>
 
-      {/* ─── مودال إضافة/تعديل الوكيل ───────────────────────────────────────── */}
+      {/* ── modal إضافة/تعديل الوكيل ─────────────────────────────────────────── */}
       <Modal visible={showModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowModal(false)}>
         <ScrollView
           style={[styles.formModal, { backgroundColor: theme.backgroundRoot }]}
@@ -427,13 +613,13 @@ export default function AgentsScreen() {
           nestedScrollEnabled
         >
           <View style={styles.modalHeader}>
-            <ThemedText type="h3">{editingAgent ? "تعديل الوكيل" : "إضافة وكيل جديد"}</ThemedText>
+            <ThemedText type="h3">{editingAgent ? "تعديل الوكيل" : "إضافة وكيل"}</ThemedText>
             <Pressable onPress={() => setShowModal(false)}>
               <Feather name="x" size={24} color={theme.text} />
             </Pressable>
           </View>
 
-          {/* ── منتقي الحساب inline ── */}
+          {/* اسم الوكيل */}
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>اسم الوكيل / المكتب *</ThemedText>
           <Pressable
             onPress={() => { setShowAccountDropdown(!showAccountDropdown); setShowCityDropdown(false); }}
@@ -465,35 +651,28 @@ export default function AgentsScreen() {
                   <View style={styles.dropdownEmpty}>
                     <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>لا توجد حسابات مطابقة</ThemedText>
                   </View>
-                ) : (
-                  filteredAccounts.map((acc) => (
-                    <Pressable
-                      key={acc.id}
-                      onPress={() => handleSelectAccount(acc)}
-                      style={[
-                        styles.dropdownItem,
-                        { borderBottomColor: theme.border, backgroundColor: selectedAccountId === acc.id ? theme.primary + "15" : "transparent" },
-                      ]}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <ThemedText type="body" style={{ color: theme.text, fontWeight: selectedAccountId === acc.id ? "700" : "400" }}>
-                          {acc.name}
-                        </ThemedText>
-                        <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                          {ACCOUNT_TYPE_LABELS[acc.type] || acc.type} · {acc.currency}
-                        </ThemedText>
-                      </View>
-                      {selectedAccountId === acc.id ? (
-                        <Feather name="check" size={16} color={theme.primary} />
-                      ) : null}
-                    </Pressable>
-                  ))
-                )}
+                ) : filteredAccounts.map((acc) => (
+                  <Pressable
+                    key={acc.id}
+                    onPress={() => handleSelectAccount(acc)}
+                    style={[styles.dropdownItem, { borderBottomColor: theme.border, backgroundColor: selectedAccountId === acc.id ? theme.primary + "15" : "transparent" }]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <ThemedText type="body" style={{ color: theme.text, fontWeight: selectedAccountId === acc.id ? "700" : "400" }}>
+                        {acc.name}
+                      </ThemedText>
+                      <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                        {ACCOUNT_TYPE_LABELS[acc.type] || acc.type} · {acc.currency}
+                      </ThemedText>
+                    </View>
+                    {selectedAccountId === acc.id ? <Feather name="check" size={16} color={theme.primary} /> : null}
+                  </Pressable>
+                ))}
               </ScrollView>
             </View>
           ) : null}
 
-          {/* ── Peer ID مع زر مسح QR ── */}
+          {/* Peer ID */}
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>معرف الوكيل (Peer ID) *</ThemedText>
           <View style={styles.peerIdRow}>
             <TextInput
@@ -505,9 +684,10 @@ export default function AgentsScreen() {
               textAlign="right"
               autoCapitalize="characters"
               onFocus={() => { setShowAccountDropdown(false); setShowCityDropdown(false); }}
+              testID="input-agent-peer-id"
             />
             <Pressable
-              onPress={openAgentScanner}
+              onPress={() => openScanner("agent")}
               style={[styles.scanQrBtn, { backgroundColor: theme.primary }]}
               testID="button-scan-agent-qr"
             >
@@ -515,9 +695,10 @@ export default function AgentsScreen() {
             </Pressable>
           </View>
           <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm, fontSize: 11 }}>
-            اضغط أيقونة الكاميرا لمسح QR المكتب الآخر تلقائياً
+            يُملأ تلقائياً عند قبول طلب الربط أو مسح رمز QR
           </ThemedText>
 
+          {/* الهاتف */}
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>رقم الهاتف</ThemedText>
           <TextInput
             style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
@@ -530,7 +711,7 @@ export default function AgentsScreen() {
             onFocus={() => { setShowAccountDropdown(false); setShowCityDropdown(false); }}
           />
 
-          {/* ── منتقي المدينة inline ── */}
+          {/* المدينة */}
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>المدينة</ThemedText>
           <Pressable
             onPress={() => { setShowCityDropdown(!showCityDropdown); setShowAccountDropdown(false); }}
@@ -551,9 +732,7 @@ export default function AgentsScreen() {
               {cities.length === 0 ? (
                 <View style={styles.dropdownEmpty}>
                   <Feather name="map-pin" size={20} color={theme.textSecondary} />
-                  <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginTop: 4 }}>
-                    أضف المدن من الإعدادات
-                  </ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginTop: 4 }}>أضف المدن من الإعدادات</ThemedText>
                 </View>
               ) : (
                 <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
@@ -561,14 +740,9 @@ export default function AgentsScreen() {
                     <Pressable
                       key={c}
                       onPress={() => handleSelectCity(c)}
-                      style={[
-                        styles.dropdownItem,
-                        { borderBottomColor: theme.border, backgroundColor: city === c ? theme.primary + "15" : "transparent" },
-                      ]}
+                      style={[styles.dropdownItem, { borderBottomColor: theme.border, backgroundColor: city === c ? theme.primary + "15" : "transparent" }]}
                     >
-                      <ThemedText type="body" style={{ color: theme.text, fontWeight: city === c ? "700" : "400", flex: 1 }}>
-                        {c}
-                      </ThemedText>
+                      <ThemedText type="body" style={{ color: theme.text, fontWeight: city === c ? "700" : "400", flex: 1 }}>{c}</ThemedText>
                       {city === c ? <Feather name="check" size={16} color={theme.primary} /> : null}
                     </Pressable>
                   ))}
@@ -577,6 +751,7 @@ export default function AgentsScreen() {
             </View>
           ) : null}
 
+          {/* الملاحظات */}
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>ملاحظات</ThemedText>
           <TextInput
             style={[styles.input, styles.notesInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
@@ -602,7 +777,7 @@ export default function AgentsScreen() {
             {tiers.length === 0 ? (
               <View style={[styles.noTiers, { backgroundColor: theme.backgroundSecondary }]}>
                 <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-                  لا توجد شرائح عمولة بعد{"\n"}اضغط "إضافة شريحة" لإضافة نطاق مبلغ وعمولته
+                  لا توجد شرائح عمولة بعد
                 </ThemedText>
               </View>
             ) : (
@@ -637,7 +812,7 @@ export default function AgentsScreen() {
         </ScrollView>
       </Modal>
 
-      {/* مودال شرائح العمولة */}
+      {/* ── modal شرائح العمولة ────────────────────────────────────────────── */}
       <Modal visible={showTiersModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowTiersModal(false)}>
         <View style={[styles.tierFormModal, { backgroundColor: theme.backgroundRoot }]}>
           <View style={[styles.modalHeader, { paddingHorizontal: Spacing.lg, paddingTop: insets.top + Spacing.md }]}>
@@ -650,36 +825,24 @@ export default function AgentsScreen() {
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>الحد الأدنى للمبلغ</ThemedText>
             <TextInput
               style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-              placeholder="0"
-              placeholderTextColor={theme.textSecondary}
-              value={tierMin}
-              onChangeText={(t) => setTierMin(formatAmountInput(t))}
-              textAlign="right"
-              keyboardType="decimal-pad"
+              placeholder="0" placeholderTextColor={theme.textSecondary}
+              value={tierMin} onChangeText={(t) => setTierMin(formatAmountInput(t))}
+              textAlign="right" keyboardType="decimal-pad"
             />
-
-            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>الحد الأقصى للمبلغ (0 = بلا حد)</ThemedText>
+            <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>الحد الأقصى (0 = بلا حد)</ThemedText>
             <TextInput
               style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-              placeholder="0 = بلا حد أقصى"
-              placeholderTextColor={theme.textSecondary}
-              value={tierMax}
-              onChangeText={(t) => setTierMax(formatAmountInput(t))}
-              textAlign="right"
-              keyboardType="decimal-pad"
+              placeholder="0 = بلا حد أقصى" placeholderTextColor={theme.textSecondary}
+              value={tierMax} onChangeText={(t) => setTierMax(formatAmountInput(t))}
+              textAlign="right" keyboardType="decimal-pad"
             />
-
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>مبلغ العمولة *</ThemedText>
             <TextInput
               style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-              placeholder="مبلغ العمولة"
-              placeholderTextColor={theme.textSecondary}
-              value={tierComm}
-              onChangeText={(t) => setTierComm(formatAmountInput(t))}
-              textAlign="right"
-              keyboardType="decimal-pad"
+              placeholder="مبلغ العمولة" placeholderTextColor={theme.textSecondary}
+              value={tierComm} onChangeText={(t) => setTierComm(formatAmountInput(t))}
+              textAlign="right" keyboardType="decimal-pad"
             />
-
             <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>عملة العمولة</ThemedText>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: Spacing.md }}>
               {["IQD", "USD", "EUR", "SAR", "AED", "TRY"].map((c) => (
@@ -692,7 +855,6 @@ export default function AgentsScreen() {
                 </Pressable>
               ))}
             </ScrollView>
-
             <Pressable onPress={handleSaveTier} style={[styles.saveBtn, { backgroundColor: theme.primary }]}>
               <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>حفظ الشريحة</ThemedText>
             </Pressable>
@@ -710,12 +872,24 @@ const styles = StyleSheet.create({
   deleteBtn: { padding: Spacing.sm },
   tiersPreview: { borderRadius: BorderRadius.md, padding: Spacing.sm, marginTop: Spacing.sm },
   emptyState: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: Spacing["3xl"] },
+  // بطاقة معرفي
   myIdCard: { padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, alignItems: "center" },
   qrInlineBox: { borderRadius: BorderRadius.lg, padding: Spacing.md, alignItems: "center", justifyContent: "center", marginBottom: Spacing.md },
   qrActions: { flexDirection: "row", gap: Spacing.md, marginTop: Spacing.xs },
   qrActionBtn: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  // طلبات الربط
+  sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.sm },
+  requestsBadge: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  requestCard: { flexDirection: "row", alignItems: "center", borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.md, marginBottom: Spacing.sm },
+  requestIconWrap: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", marginLeft: Spacing.sm },
+  requestActions: { flexDirection: "column", gap: Spacing.xs },
+  reqBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md },
+  // أزرار
+  addManualBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  // modal
   formModal: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.lg },
+  infoBox: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.md, marginBottom: Spacing.lg },
   label: { marginBottom: 4, marginTop: Spacing.sm },
   input: { borderRadius: BorderRadius.lg, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: 14, marginBottom: Spacing.xs, height: 44 },
   peerIdRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.xs },

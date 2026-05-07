@@ -167,3 +167,59 @@ export async function cancelNetworkTransfer(transferId: string): Promise<void> {
   const res = await fetch(url, { method: "POST" });
   if (!res.ok) throw new Error("فشل الإلغاء");
 }
+
+// ─── طلبات الربط بين المكاتب ───────────────────────────────────────────────
+
+export interface AgentPairRequest {
+  id: string;
+  fromPeerId: string;
+  fromOfficeName: string;
+  toPeerId: string;
+  status: "pending" | "accepted" | "rejected";
+  createdAt: string;
+}
+
+export async function sendPairRequest(
+  fromPeerId: string,
+  fromOfficeName: string,
+  toPeerId: string,
+): Promise<AgentPairRequest> {
+  const apiUrl = getApiUrl();
+  const url = new URL("/api/network/pair-requests", apiUrl);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fromPeerId, fromOfficeName, toPeerId }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "فشل إرسال الطلب" }));
+    throw new Error(err.error || "فشل إرسال الطلب");
+  }
+  return res.json();
+}
+
+export async function getIncomingPairRequests(toPeerId: string): Promise<AgentPairRequest[]> {
+  const apiUrl = getApiUrl();
+  const url = new URL(`/api/network/pair-requests?toPeerId=${encodeURIComponent(toPeerId)}`, apiUrl);
+  const res = await fetch(url);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function respondToPairRequest(
+  id: string,
+  status: "accepted" | "rejected",
+): Promise<AgentPairRequest> {
+  const apiUrl = getApiUrl();
+  const url = new URL(`/api/network/pair-requests/${id}`, apiUrl);
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "فشل تحديث الطلب" }));
+    throw new Error(err.error || "فشل تحديث الطلب");
+  }
+  return res.json();
+}

@@ -34,6 +34,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     )`);
     await pool.query(`ALTER TABLE device_activations ADD COLUMN IF NOT EXISTS transaction_limit INTEGER DEFAULT 100`);
 
+    await pool.query(`CREATE TABLE IF NOT EXISTS agent_pair_requests (
+      id TEXT PRIMARY KEY,
+      from_peer_id TEXT NOT NULL,
+      from_office_name TEXT NOT NULL,
+      to_peer_id TEXT NOT NULL,
+      status TEXT DEFAULT 'pending',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`);
+
     await pool.query(`CREATE TABLE IF NOT EXISTS peer_transfers (
       id TEXT PRIMARY KEY,
       from_peer_id TEXT NOT NULL,
@@ -874,6 +883,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error cancelling transfer:", error);
       res.status(500).json({ error: "فشل الإلغاء" });
+    }
+  });
+
+  // ─── طلبات الربط بين المكاتب ──────────────────────────────────────────────
+
+  function generatePairRequestId(): string {
+    return "REQ-" + Math.floor(100000000 + Math.random() * 900000000).toString();
+  }
+
+  app.post("/api/network/pair-requests", async (req: Request, res: Response) => {
+    try {
+      const { fromPeerId, fromOfficeName, toPeerId } = req.body;
+      if (!fromPeerId || !toPeerId) return res.status(400).json({ error: "بيانات ناقصة: fromPeerId و toPeerId مطلوبان" });
+      if (fromPeerId === toPeerId) return res.status(400).json({ error: "لا يمكن إرسال طلب ربط لنفسك" });
+
+      const existing = await pool.query(
+        "SELECT id FROM agent_pair_requests WHERE from_peer_id = $1 AND to_peer_id = $2 AND status = 'pending'",
+        [fromPeerId, toPeerId]
+      );
+      if (existing.rows.length > 0) return res.status(409).json({ error: "يوجد طلب ربط معلق مسبقاً لهذا المكتب" });
+
+      const id = generatePairRequestId();
+      const result = await pool.query(
+        "INSERT INTO agent_pair_requests (id, from_peer_id, from_office_name, to_peer_id) VALUES ($1,$2,$3,$4) RETURNING *",
+        [id, fromPeerId, fromOfficeName || "", toPeerId]
+      );
+      const row = result.rows[0];
+      res.json({ id: row.id, fromPeerId: row.from_peer_id, fromOfficeName: row.from_office_name, toPeerId: row.to_peer_id, status: row.status, createdAt: row.created_at });
+    } catch (error: any) {
+      console.error("Error sending pair request:", error);
+      res.status(500).json({ error: "فشل إرسال طلب الربط", details: error.message });
+    }
+  });
+
+  app.get("/api/network/pair-requests", async (req: Request, res: Response) => {
+    try {
+      const { toPeerId } = req.query;
+      if (!toPeerId) return res.status(400).json({ error: "toPeerId مطلوب" });
+      const result = await pool.query(
+        "SELECT * FROM agent_pair_requests WHERE to_peer_id = $1 AND status = 'pending' ORDER BY created_at DESC",
+        [toPeerId]
+      );
+      res.json(result.rows.map((row: any) => ({
+        id: row.id, fromPeerId: row.from_peer_id, fromOfficeName: row.from_office_name,
+        toPeerId: row.to_peer_id, status: row.status, createdAt: row.created_at,
+      })));
+    } catch (error: any) {
+      console.error("Error fetching pair requests:", error);
+      res.status(500).json({ error: "فشل جلب طلبات الربط" });
+    }
+  });
+
+  app.put("/api/network/pair-requests/:id", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      if (!["accepted", "rejected"].includes(status)) return res.status(400).json({ error: "حالة غير صالحة" });
+      const result = await pool.query(
+        "UPDATE agent_pair_requests SET status = $1 WHERE id = $2 RETURNING *",
+        [status, id]
+      );
+      if (result.rows.length === 0) return res.status(404).json({ error: "الطلب غير موجود" });
+      const row = result.rows[0];
+      res.json({ id: row.id, fromPeerId: row.from_peer_id, fromOfficeName: row.from_office_name, toPeerId: row.to_peer_id, status: row.status, createdAt: row.created_at });
+    } catch (error: any) {
+      console.error("Error responding to pair request:", error);
+      res.status(500).json({ error: "فشل تحديث طلب الربط", details: error.message });
     }
   });
 
