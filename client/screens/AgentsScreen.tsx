@@ -44,7 +44,6 @@ export default function AgentsScreen() {
   const [myOfficeName, setMyOfficeName] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
-  const [showMyQrModal, setShowMyQrModal] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // QR Scanner لإضافة وكيل
@@ -98,7 +97,7 @@ export default function AgentsScreen() {
     ]);
     setAgents(agentList);
     setMyPeerId(pid);
-    setMyOfficeName((settings as any).officeName || "مكتبي");
+    setMyOfficeName(settings.company?.name || "مكتبي");
     setAccounts(allAccounts.filter((a) => a.type !== "system" && !a.isLocked));
     setCities(settings.cities || []);
   }, []);
@@ -249,12 +248,13 @@ export default function AgentsScreen() {
     setShowScannerModal(false);
     setTimeout(() => {
       qrScanned.current = false;
-      // صيغة: PEER_AGENT:PEER-XXXXXXXX:اسم المكتب
+      // صيغة الصارمة: PEER_AGENT:PEER-XXXXXXXX:اسم المكتب
+      const PEER_ID_RE = /^PEER-[A-Z0-9]+$/;
       if (data.startsWith("PEER_AGENT:")) {
         const parts = data.split(":");
         const scannedPeerId = (parts[1] || "").trim().toUpperCase();
         const scannedName = parts.slice(2).join(":").trim();
-        if (scannedPeerId) {
+        if (scannedPeerId && PEER_ID_RE.test(scannedPeerId)) {
           setPeerId(scannedPeerId);
           if (!name.trim() && scannedName) setName(scannedName);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -322,23 +322,52 @@ export default function AgentsScreen() {
         keyExtractor={(item) => item.id}
         ListHeaderComponent={
           <View>
-            {/* ── بطاقة معرّفي في الشبكة ── */}
-            <Pressable
-              onPress={() => setShowMyQrModal(true)}
-              style={[styles.myIdCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40" }]}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+            {/* ── بطاقة معرّفي في الشبكة (QR مباشرة) ── */}
+            <View style={[styles.myIdCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40" }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md }}>
                 <Feather name="wifi" size={20} color={theme.primary} />
-                <View>
-                  <ThemedText type="small" style={{ color: theme.primary }}>معرفك في الشبكة (Peer ID)</ThemedText>
-                  <ThemedText type="h4" style={{ color: theme.primary }}>{myPeerId}</ThemedText>
+                <View style={{ flex: 1 }}>
+                  <ThemedText type="small" style={{ color: theme.primary }}>معرّفك في الشبكة — اطلب من المكتب الآخر مسح هذا الرمز</ThemedText>
+                  <ThemedText type="h4" style={{ color: theme.primary, letterSpacing: 2 }}>{myPeerId}</ThemedText>
+                  {myOfficeName ? (
+                    <ThemedText type="small" style={{ color: theme.primary + "AA" }}>{myOfficeName}</ThemedText>
+                  ) : null}
                 </View>
               </View>
-              <View style={{ alignItems: "center", gap: 2 }}>
-                <Feather name="grid" size={22} color={theme.primary} />
-                <ThemedText type="small" style={{ color: theme.primary, fontSize: 10 }}>QR</ThemedText>
+
+              {myQrValue && Platform.OS !== "web" ? (
+                <View style={[styles.qrInlineBox, { backgroundColor: "#fff" }]}>
+                  <QRCode value={myQrValue} size={180} color="#000" backgroundColor="#fff" />
+                </View>
+              ) : myQrValue ? (
+                <View style={[styles.qrInlineBox, { backgroundColor: theme.backgroundSecondary }]}>
+                  <Feather name="grid" size={60} color={theme.primary} />
+                  <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.sm, textAlign: "center" }}>
+                    افتح التطبيق على الجوال لعرض رمز QR
+                  </ThemedText>
+                </View>
+              ) : null}
+
+              <View style={styles.qrActions}>
+                <Pressable
+                  onPress={() => handleCopyPeerId(myPeerId)}
+                  style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
+                >
+                  <Feather name={copied ? "check" : "copy"} size={15} color={copied ? "#22c55e" : theme.primary} />
+                  <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.primary }}>
+                    {copied ? "تم النسخ" : "نسخ ID"}
+                  </ThemedText>
+                </Pressable>
+                <Pressable
+                  onPress={handleShareMyId}
+                  style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
+                >
+                  <Feather name="share-2" size={15} color={theme.primary} />
+                  <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
+                </Pressable>
               </View>
-            </Pressable>
+            </View>
+
             <ThemedText type="h3" style={{ marginBottom: Spacing.md, marginTop: Spacing.lg }}>
               وكلاء الشبكة ({agents.length})
             </ThemedText>
@@ -355,55 +384,6 @@ export default function AgentsScreen() {
         renderItem={renderAgent}
       />
       <FAB onPress={openNew} bottom={tabBarHeight + Spacing.lg} />
-
-      {/* ─── مودال عرض QR الخاص بالجهاز ─────────────────────────────────────── */}
-      <Modal visible={showMyQrModal} animationType="fade" transparent onRequestClose={() => setShowMyQrModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.myQrModalContent, { backgroundColor: theme.backgroundDefault }]}>
-            <ThemedText type="h3" style={{ marginBottom: Spacing.sm, textAlign: "center" }}>معرّفك في الشبكة</ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginBottom: Spacing.lg }}>
-              اطلب من المكتب الآخر مسح هذا الرمز لإضافتك كوكيل
-            </ThemedText>
-
-            {myQrValue ? (
-              <View style={[styles.qrContainer, { backgroundColor: "#fff" }]}>
-                <QRCode
-                  value={myQrValue}
-                  size={200}
-                  color="#000"
-                  backgroundColor="#fff"
-                />
-              </View>
-            ) : null}
-
-            <ThemedText type="h4" style={{ color: theme.primary, letterSpacing: 2, textAlign: "center", marginTop: Spacing.lg }}>
-              {myPeerId}
-            </ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>{myOfficeName}</ThemedText>
-
-            <View style={styles.qrActions}>
-              <Pressable
-                onPress={() => handleCopyPeerId(myPeerId)}
-                style={[styles.qrActionBtn, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-              >
-                <Feather name={copied ? "check" : "copy"} size={16} color={copied ? "#22c55e" : theme.primary} />
-                <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.primary }}>{copied ? "تم النسخ" : "نسخ ID"}</ThemedText>
-              </Pressable>
-              <Pressable
-                onPress={handleShareMyId}
-                style={[styles.qrActionBtn, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-              >
-                <Feather name="share-2" size={16} color={theme.primary} />
-                <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
-              </Pressable>
-            </View>
-
-            <Pressable onPress={() => setShowMyQrModal(false)} style={[styles.closeBtn, { backgroundColor: theme.primary }]}>
-              <ThemedText type="body" style={{ color: "#fff" }}>إغلاق</ThemedText>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
 
       {/* ─── مودال ماسح QR لإضافة وكيل ──────────────────────────────────────── */}
       <Modal visible={showScannerModal} animationType="slide" onRequestClose={() => setShowScannerModal(false)}>
@@ -730,13 +710,10 @@ const styles = StyleSheet.create({
   deleteBtn: { padding: Spacing.sm },
   tiersPreview: { borderRadius: BorderRadius.md, padding: Spacing.sm, marginTop: Spacing.sm },
   emptyState: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: Spacing["3xl"] },
-  myIdCard: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center" },
-  myQrModalContent: { borderRadius: BorderRadius.xl, padding: Spacing.xl, width: "90%", alignItems: "center" },
-  qrContainer: { borderRadius: BorderRadius.lg, padding: Spacing.lg, alignItems: "center", justifyContent: "center" },
-  qrActions: { flexDirection: "row", gap: Spacing.md, marginTop: Spacing.lg },
+  myIdCard: { padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, alignItems: "center" },
+  qrInlineBox: { borderRadius: BorderRadius.lg, padding: Spacing.md, alignItems: "center", justifyContent: "center", marginBottom: Spacing.md },
+  qrActions: { flexDirection: "row", gap: Spacing.md, marginTop: Spacing.xs },
   qrActionBtn: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1 },
-  closeBtn: { paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, marginTop: Spacing.lg },
   formModal: { flex: 1 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.lg },
   label: { marginBottom: 4, marginTop: Spacing.sm },
