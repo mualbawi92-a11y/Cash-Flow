@@ -29,9 +29,10 @@ import {
   getAgents,
   saveAgent,
 } from "@/lib/network";
-import { Transaction, formatCurrency, SYSTEM_ACCOUNTS } from "@/types/transaction";
+import { Transaction, JournalLine, Account, formatCurrency, SYSTEM_ACCOUNTS } from "@/types/transaction";
 import {
   getTransactions,
+  getAccounts,
   getSystemAccount,
   getAccountById,
   generateId,
@@ -371,18 +372,115 @@ export default function IncomingNetworkTransfersScreen() {
     try {
       setDelivering(true);
       const updated = await confirmDelivery(selectedTransfer.id, otp.trim());
-      const pendingAccount = await getSystemAccount("pending_incoming");
-      if (pendingAccount) {
-        await updateAccountCurrencyBalance(pendingAccount.id, updated.currency, -updated.amount);
+
+      // ─── إيجاد/إنشاء حساب المعلّق (نفس منطق recordArrival) ───────────────
+      let pendingAccount = await getSystemAccount("pending_incoming");
+      if (!pendingAccount) {
+        const sysTemplate = SYSTEM_ACCOUNTS.find((s) => s.systemType === "pending_incoming");
+        if (sysTemplate) {
+          const newAcc: Account = {
+            id: sysTemplate.id,
+            name: sysTemplate.name,
+            type: "system",
+            systemType: "pending_incoming",
+            currency: "USD",
+            balance: 0,
+            balances: {},
+            createdAt: new Date().toISOString(),
+          };
+          await saveAccount(newAcc);
+          pendingAccount = newAcc;
+        }
       }
+
+      // ─── إيجاد/إنشاء حساب الوكيل المرسِل (نفس منطق recordArrival) ────────
+      const normFromPeerId = updated.fromPeerId.trim().toUpperCase();
+      const [agents, allAccounts] = await Promise.all([getAgents(), getAccounts()]);
+      const agent = agents.find((a) => a.peerId.trim().toUpperCase() === normFromPeerId);
+      let agentAccount = agent?.accountId ? await getAccountById(agent.accountId) : null;
+
+      // الوكيل موجود لكن بدون حساب مربوط
+      if (agent && !agentAccount) {
+        const newAcc: Account = {
+          id: generateId(),
+          name: agent.name || updated.fromOfficeName,
+          type: "supplier",
+          currency: updated.currency,
+          currencies: [updated.currency],
+          balance: 0,
+          balances: {},
+          phone: agent.phone || "",
+          createdAt: new Date().toISOString(),
+        };
+        await saveAccount(newAcc);
+        agentAccount = newAcc;
+        await saveAgent({ ...agent, accountId: newAcc.id });
+      }
+
+      // لا يوجد وكيل مطابق — البحث عن الحساب الذي أنشأه recordArrival بنفس الاسم
+      if (!agentAccount) {
+        const senderName = updated.fromOfficeName || `وكيل - ${updated.fromPeerId}`;
+        agentAccount = allAccounts.find(
+          (a) => a.name === senderName && (a.type === "supplier" || a.type === "client")
+        ) || null;
+      }
+
+      // إذا لم يُعثر — أنشئ حساباً جديداً (نادر: حالة التسليم قبل تسجيل الوصول)
+      if (!agentAccount) {
+        const newAcc: Account = {
+          id: generateId(),
+          name: updated.fromOfficeName || `وكيل - ${updated.fromPeerId}`,
+          type: "supplier",
+          currency: updated.currency,
+          currencies: [updated.currency],
+          balance: 0,
+          balances: {},
+          createdAt: new Date().toISOString(),
+        };
+        await saveAccount(newAcc);
+        agentAccount = newAcc;
+      }
+
+      // ─── قيد إغلاق الدورة: pending_incoming (مدين) ← حساب الوكيل (دائن) ──
+      // يُحفَظ كـ journal_entry لأنه النوع الوحيد الذي يُطبَّق journalLines في
+      // recalculateAllBalances، مما يضمن تعديل الأرصدة بشكل صحيح ودائم.
+      if (pendingAccount && agentAccount) {
+        const closingJournalLines: JournalLine[] = [
+          {
+            accountId: pendingAccount.id,
+            accountName: pendingAccount.name,
+            debit: updated.amount,
+            credit: 0,
+          },
+          {
+            accountId: agentAccount.id,
+            accountName: agentAccount.name,
+            debit: 0,
+            credit: updated.amount,
+          },
+        ];
+        await saveTransaction({
+          id: generateId(),
+          type: "journal_entry",
+          amount: updated.amount,
+          currency: updated.currency,
+          notes: `إغلاق حوالة شبكة مُسلَّمة - ${updated.beneficiaryName} من ${updated.fromOfficeName}`,
+          status: "completed",
+          journalLines: closingJournalLines,
+          createdAt: new Date().toISOString(),
+        });
+      }
+
+      // معاملة network_incoming للعرض في قائمة المُسلَّمة فقط — بدون accountId/toAccountId
+      // حتى لا يكون لها تأثير مزدوج على الأرصدة في recalculateAllBalances
       await saveTransaction({
         id: generateId(), type: "network_incoming",
         amount: updated.amount, currency: updated.currency,
         senderName: updated.senderName, beneficiaryName: updated.beneficiaryName,
-        toAccountId: pendingAccount?.id, toAccountName: pendingAccount?.name,
         notes: `حوالة شبكة مُسلَّمة من ${updated.fromOfficeName} - رمز: ${updated.otp}`,
         status: "completed", createdAt: new Date().toISOString(),
       });
+
       await recalculateAllBalances();
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setShowDeliveryModal(false);
