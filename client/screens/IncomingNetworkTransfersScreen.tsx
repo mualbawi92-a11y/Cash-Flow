@@ -27,6 +27,7 @@ import {
   cancelNetworkTransfer,
   getOrCreatePeerId,
   getAgents,
+  saveAgent,
 } from "@/lib/network";
 import { Transaction, formatCurrency, SYSTEM_ACCOUNTS } from "@/types/transaction";
 import {
@@ -161,28 +162,65 @@ export default function IncomingNetworkTransfersScreen() {
       }
 
       // إيجاد الوكيل المرسِل عبر peerId
-      const agent = agents.find((a) => a.peerId === transfer.fromPeerId);
-      const agentAccount = agent?.accountId ? await getAccountById(agent.accountId) : null;
-      console.log("[NETWORK] agent:", agent?.name ?? "غير مرتبط بحساب", "agentAccount:", agentAccount?.name ?? "null");
+      let agent = agents.find((a) => a.peerId === transfer.fromPeerId);
+      let agentAccount = agent?.accountId ? await getAccountById(agent.accountId) : null;
+
+      // إذا الوكيل موجود لكن بدون حساب مربوط — أنشئ له حساباً تلقائياً
+      if (agent && !agentAccount) {
+        const newAgentAcc: any = {
+          id: generateId(),
+          name: agent.name || transfer.fromOfficeName,
+          type: "supplier",
+          currency: transfer.currency,
+          currencies: [transfer.currency],
+          balance: 0,
+          balances: {},
+          phone: agent.phone || "",
+          createdAt: new Date().toISOString(),
+        };
+        await saveAccount(newAgentAcc);
+        agentAccount = newAgentAcc;
+        // اربط الحساب بالوكيل
+        await saveAgent({ ...agent, accountId: newAgentAcc.id });
+        console.log("[NETWORK] auto-created account for agent:", agent.name);
+      }
+
+      // إذا لا يوجد وكيل مطابق — أنشئ حساباً باسم المكتب المرسِل
+      if (!agentAccount) {
+        const newAgentAcc: any = {
+          id: generateId(),
+          name: transfer.fromOfficeName || `وكيل - ${transfer.fromPeerId}`,
+          type: "supplier",
+          currency: transfer.currency,
+          currencies: [transfer.currency],
+          balance: 0,
+          balances: {},
+          createdAt: new Date().toISOString(),
+        };
+        await saveAccount(newAgentAcc);
+        agentAccount = newAgentAcc;
+        console.log("[NETWORK] auto-created account for unknown sender:", transfer.fromOfficeName);
+      }
+
+      console.log("[NETWORK] agentAccount:", agentAccount.name);
 
       // قيد: حساب الوكيل (مدين) ← حوالات واردة لم تسلَّم (دائن)
-      const journalLines: any[] = [];
-      if (agentAccount) {
-        journalLines.push({
+      const journalLines: any[] = [
+        {
           accountId: agentAccount.id,
           accountName: agentAccount.name,
           debit: transfer.amount,
           credit: 0,
           currency: transfer.currency,
-        });
-      }
-      journalLines.push({
-        accountId: pendingAccount.id,
-        accountName: pendingAccount.name,
-        debit: 0,
-        credit: transfer.amount,
-        currency: transfer.currency,
-      });
+        },
+        {
+          accountId: pendingAccount.id,
+          accountName: pendingAccount.name,
+          debit: 0,
+          credit: transfer.amount,
+          currency: transfer.currency,
+        },
+      ];
 
       await saveTransaction({
         id: generateId(),
@@ -198,9 +236,7 @@ export default function IncomingNetworkTransfersScreen() {
       });
 
       // تحديث الأرصدة
-      if (agentAccount) {
-        await updateAccountCurrencyBalance(agentAccount.id, transfer.currency, transfer.amount);
-      }
+      await updateAccountCurrencyBalance(agentAccount.id, transfer.currency, transfer.amount);
       await updateAccountCurrencyBalance(pendingAccount.id, transfer.currency, transfer.amount);
       await recalculateAllBalances();
       console.log("[NETWORK] recordArrival done:", transfer.id);
