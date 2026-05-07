@@ -37,7 +37,7 @@ const QUICK_ACTIONS = [
   { key: "transfer", label: "حوالات", icon: "navigation" as const, screen: "TransfersTab" as const, isTab: true },
   { key: "deposit", label: "إيداع", icon: "credit-card" as const, screen: "BankDepositsTab" as const, isTab: true },
   { key: "journal", label: "قيد مزدوج", icon: "book-open" as const, screen: "JournalEntriesTab" as const, isTab: true },
-  { key: "network", label: "تسليم حوالات", icon: "inbox" as const, screen: "NetworkTab" as const, isTab: true },
+  { key: "network", label: "تسليم حوالات", icon: "inbox" as const, screen: "NetworkTab" as const, isTab: true, subScreen: "IncomingNetworkTransfers" },
   { key: "accounting", label: "قيد محاسبي", icon: "clipboard" as const, screen: "NewAccountingEntry" as const, isTab: false },
   { key: "exchange", label: "صيرفة", icon: "refresh-cw" as const, screen: "CurrencyExchangeList" as const, isTab: false },
   { key: "receipt", label: "قبض", icon: "arrow-down-circle" as const, screen: "CashReceiptsList" as const, isTab: false },
@@ -210,7 +210,8 @@ export default function DashboardScreen() {
   const handleQuickAction = (action: typeof QUICK_ACTIONS[0]) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (action.isTab) {
-      navigation.getParent()?.navigate(action.screen as any);
+      const params = (action as any).subScreen ? { screen: (action as any).subScreen } : undefined;
+      navigation.getParent()?.navigate(action.screen as any, params as any);
     } else {
       const rootNav = navigation.getParent() || navigation;
       rootNav.navigate(action.screen as any, (action as any).params);
