@@ -77,6 +77,9 @@ export default function AgentsScreen() {
   const [requestTargetOfficeName, setRequestTargetOfficeName] = useState("");
   const [isSendingRequest, setIsSendingRequest] = useState(false);
 
+  // ── modal QR الوكيل ───────────────────────────────────────────────────────
+  const [agentQrModal, setAgentQrModal] = useState<Agent | null>(null);
+
   // ── ماسح QR مشترك ─────────────────────────────────────────────────────────
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [scannerContext, setScannerContext] = useState<"request" | "agent">("request");
@@ -361,7 +364,14 @@ export default function AgentsScreen() {
           <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.peerId}</ThemedText>
           {item.city ? <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.city}</ThemedText> : null}
         </View>
-        <Pressable onPress={() => handleDelete(item)} style={styles.deleteBtn}>
+        <Pressable
+          onPress={(e) => { e.stopPropagation(); setAgentQrModal(item); }}
+          style={[styles.agentQrBtn, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "30" }]}
+          testID={`button-agent-qr-${item.id}`}
+        >
+          <Feather name="grid" size={18} color={theme.primary} />
+        </Pressable>
+        <Pressable onPress={(e) => { e.stopPropagation(); handleDelete(item); }} style={styles.deleteBtn}>
           <Feather name="trash-2" size={18} color={theme.error} />
         </Pressable>
       </View>
@@ -833,6 +843,91 @@ export default function AgentsScreen() {
         </ScrollView>
       </Modal>
 
+      {/* ── modal QR الوكيل ────────────────────────────────────────────────── */}
+      <Modal
+        visible={agentQrModal !== null}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setAgentQrModal(null)}
+      >
+        <Pressable
+          style={styles.agentQrOverlay}
+          onPress={() => setAgentQrModal(null)}
+        >
+          <Pressable
+            style={[styles.agentQrBox, { backgroundColor: theme.backgroundRoot, borderColor: theme.border }]}
+            onPress={() => {}}
+          >
+            {/* رأس */}
+            <View style={[styles.modalHeader, { marginBottom: Spacing.lg }]}>
+              <ThemedText type="h3">{agentQrModal?.name}</ThemedText>
+              <Pressable onPress={() => setAgentQrModal(null)}>
+                <Feather name="x" size={22} color={theme.text} />
+              </Pressable>
+            </View>
+
+            {/* رمز QR */}
+            {agentQrModal ? (
+              Platform.OS !== "web" ? (
+                <View style={[styles.qrInlineBox, { backgroundColor: "#fff", marginBottom: Spacing.lg }]}>
+                  <QRCode
+                    value={`PEER_AGENT:${agentQrModal.peerId}:${agentQrModal.name}`}
+                    size={200}
+                    color="#000"
+                    backgroundColor="#fff"
+                  />
+                </View>
+              ) : (
+                <View style={[styles.qrInlineBox, { backgroundColor: theme.backgroundSecondary, marginBottom: Spacing.lg }]}>
+                  <Feather name="grid" size={70} color={theme.primary} />
+                  <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.sm, textAlign: "center" }}>
+                    افتح التطبيق على الجوال لعرض QR
+                  </ThemedText>
+                </View>
+              )
+            ) : null}
+
+            {/* Peer ID */}
+            <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginBottom: 4 }}>
+              Peer ID
+            </ThemedText>
+            <ThemedText
+              type="body"
+              style={{ color: theme.primary, fontFamily: "monospace", textAlign: "center", letterSpacing: 2, marginBottom: Spacing.lg, fontWeight: "700" }}
+            >
+              {agentQrModal?.peerId}
+            </ThemedText>
+
+            {/* أزرار نسخ ومشاركة */}
+            <View style={styles.qrActions}>
+              <Pressable
+                onPress={() => { if (agentQrModal) handleCopyPeerId(agentQrModal.peerId); }}
+                style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40", flex: 1 }]}
+              >
+                <Feather name={copied ? "check" : "copy"} size={15} color={copied ? "#22c55e" : theme.primary} />
+                <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.primary }}>
+                  {copied ? "تم النسخ" : "نسخ ID"}
+                </ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={async () => {
+                  if (!agentQrModal) return;
+                  try {
+                    await Share.share({
+                      message: `معرف الوكيل ${agentQrModal.name} في شبكة الحوالات:\n${agentQrModal.peerId}\n\nرمز الربط: PEER_AGENT:${agentQrModal.peerId}:${agentQrModal.name}`,
+                    });
+                  } catch (_) {}
+                }}
+                style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40", flex: 1 }]}
+              >
+                <Feather name="share-2" size={15} color={theme.primary} />
+                <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* ── modal شرائح العمولة ────────────────────────────────────────────── */}
       <Modal visible={showTiersModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowTiersModal(false)}>
         <View style={[styles.tierFormModal, { backgroundColor: theme.backgroundRoot }]}>
@@ -890,7 +985,10 @@ const styles = StyleSheet.create({
   agentCard: { borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.lg, marginBottom: Spacing.md },
   agentHeader: { flexDirection: "row", alignItems: "center" },
   agentIcon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", marginLeft: Spacing.md },
+  agentQrBtn: { width: 36, height: 36, borderRadius: BorderRadius.md, borderWidth: 1, alignItems: "center", justifyContent: "center", marginLeft: Spacing.xs },
   deleteBtn: { padding: Spacing.sm },
+  agentQrOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: Spacing.xl },
+  agentQrBox: { width: "100%", maxWidth: 340, borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl },
   tiersPreview: { borderRadius: BorderRadius.md, padding: Spacing.sm, marginTop: Spacing.sm },
   emptyState: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: Spacing["3xl"] },
   // بطاقة معرفي
