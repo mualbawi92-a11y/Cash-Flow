@@ -82,6 +82,9 @@ export default function AgentsScreen() {
   // ── modal QR الوكيل ───────────────────────────────────────────────────────
   const [agentQrModal, setAgentQrModal] = useState<Agent | null>(null);
 
+  // ── تأكيد الحذف ──────────────────────────────────────────────────────────
+  const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
+
   // ── بديل الكاميرا على الويب ──────────────────────────────────────────────
   const [webScanModal, setWebScanModal] = useState<"request" | "agent" | null>(null);
   const [webScanInput, setWebScanInput] = useState("");
@@ -270,10 +273,14 @@ export default function AgentsScreen() {
   };
 
   const handleDelete = (agent: Agent) => {
-    Alert.alert("حذف الوكيل", `هل تريد حذف "${agent.name}"؟`, [
-      { text: "إلغاء", style: "cancel" },
-      { text: "حذف", style: "destructive", onPress: async () => { await deleteAgent(agent.id); load(); } },
-    ]);
+    setDeleteTarget(agent);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    await deleteAgent(deleteTarget.id);
+    setDeleteTarget(null);
+    load();
   };
 
   // ── شرائح العمولة ─────────────────────────────────────────────────────────
@@ -1081,6 +1088,35 @@ export default function AgentsScreen() {
               <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>حفظ الشريحة</ThemedText>
             </Pressable>
           </ScrollView>
+        </View>
+      </Modal>
+
+      {/* مودال تأكيد الحذف */}
+      <Modal visible={deleteTarget !== null} transparent animationType="fade" onRequestClose={() => setDeleteTarget(null)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: Spacing.xl }}>
+          <View style={{ backgroundColor: theme.backgroundRoot, borderRadius: BorderRadius.xl, padding: Spacing.xl, width: "100%", maxWidth: 340 }}>
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: theme.error + "15", alignItems: "center", justifyContent: "center", alignSelf: "center", marginBottom: Spacing.md }}>
+              <Feather name="trash-2" size={24} color={theme.error} />
+            </View>
+            <ThemedText type="h3" style={{ textAlign: "center", marginBottom: Spacing.sm }}>حذف الوكيل</ThemedText>
+            <ThemedText type="body" style={{ textAlign: "center", color: theme.textSecondary, marginBottom: Spacing.xl }}>
+              هل تريد حذف "{deleteTarget?.name}"؟ لا يمكن التراجع عن هذه العملية.
+            </ThemedText>
+            <View style={{ flexDirection: "row", gap: Spacing.md }}>
+              <Pressable
+                onPress={() => setDeleteTarget(null)}
+                style={{ flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: theme.border, alignItems: "center" }}
+              >
+                <ThemedText type="body">إلغاء</ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={confirmDelete}
+                style={{ flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, backgroundColor: theme.error, alignItems: "center" }}
+              >
+                <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>حذف</ThemedText>
+              </Pressable>
+            </View>
+          </View>
         </View>
       </Modal>
     </GradientBackground>

@@ -12,7 +12,7 @@ import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer, saveAgent, PENDING_OUTGOING_KEY, PendingOutgoingRecord } from "@/lib/network";
+import { Agent, AgentPairRequest, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer, saveAgent, PENDING_OUTGOING_KEY, PendingOutgoingRecord, getSentPairRequests } from "@/lib/network";
 import { Account, CommissionType, COMMISSION_TYPES, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
 import { getSettings, getAccounts, generateId, saveAccount } from "@/lib/storage";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
@@ -55,6 +55,7 @@ export default function NewNetworkTransferScreen() {
 
   const [myPeerId, setMyPeerId] = useState("");
   const [officeName, setOfficeName] = useState("");
+  const [sentRequests, setSentRequests] = useState<AgentPairRequest[]>([]);
 
   const { status, checkAndIncrement, showModal, closeModal, refresh } = useSubscription();
 
@@ -85,6 +86,12 @@ export default function NewNetworkTransferScreen() {
       // اختيار أول صندوق/نقدية كحساب افتراضي
       const cashAcc = accounts.find((a) => a.type === "cash" || a.systemType === "cash_box");
       if (cashAcc) setDebitAccount(cashAcc);
+
+      // جلب طلبات الربط المرسلة لإظهار حالة كل وكيل
+      try {
+        const sent = await getSentPairRequests(pid);
+        setSentRequests(sent);
+      } catch {}
     };
     load();
   }, []);
@@ -502,34 +509,47 @@ export default function NewNetworkTransferScreen() {
                 </ThemedText>
               </View>
             }
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  setSelectedAgent(item);
-                  setShowAgentModal(false);
-                }}
-                style={[styles.agentItem, {
-                  backgroundColor: selectedAgent?.id === item.id ? theme.primary + "15" : theme.backgroundDefault,
-                  borderColor: selectedAgent?.id === item.id ? theme.primary : theme.border,
-                }]}
-              >
-                <View style={[styles.agentIconSmall, { backgroundColor: theme.primary + "20" }]}>
-                  <Feather name="users" size={18} color={theme.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <ThemedText type="h4">{item.name}</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.peerId}</ThemedText>
-                  {item.city ? <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.city}</ThemedText> : null}
-                  {item.accountId ? (
-                    <ThemedText type="small" style={{ color: theme.primary }}>
-                      حساب: {allAccounts.find((a) => a.id === item.accountId)?.name || item.accountId}
-                    </ThemedText>
-                  ) : null}
-                </View>
-                {selectedAgent?.id === item.id ? <Feather name="check" size={20} color={theme.primary} /> : null}
-              </Pressable>
-            )}
+            renderItem={({ item }) => {
+              const req = sentRequests.find((r) => r.toPeerId === item.peerId);
+              const reqColor = req?.status === "accepted" ? "#10B981" : req?.status === "rejected" ? "#EF4444" : req ? "#F59E0B" : null;
+              const reqLabel = req?.status === "accepted" ? "تمت الموافقة" : req?.status === "rejected" ? "مرفوض" : req ? "تم الإرسال" : null;
+              return (
+                <Pressable
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setSelectedAgent(item);
+                    setShowAgentModal(false);
+                  }}
+                  style={[styles.agentItem, {
+                    backgroundColor: selectedAgent?.id === item.id ? theme.primary + "15" : theme.backgroundDefault,
+                    borderColor: selectedAgent?.id === item.id ? theme.primary : theme.border,
+                  }]}
+                >
+                  <View style={[styles.agentIconSmall, { backgroundColor: theme.primary + "20" }]}>
+                    <Feather name="users" size={18} color={theme.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <ThemedText type="h4">{item.name}</ThemedText>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.peerId}</ThemedText>
+                      {reqColor && reqLabel ? (
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: reqColor + "20", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 }}>
+                          <Feather name={req?.status === "accepted" ? "check-circle" : req?.status === "rejected" ? "x-circle" : "clock"} size={10} color={reqColor} />
+                          <ThemedText type="small" style={{ color: reqColor, fontSize: 10 }}>{reqLabel}</ThemedText>
+                        </View>
+                      ) : null}
+                    </View>
+                    {item.city ? <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.city}</ThemedText> : null}
+                    {item.accountId ? (
+                      <ThemedText type="small" style={{ color: theme.primary }}>
+                        حساب: {allAccounts.find((a) => a.id === item.accountId)?.name || item.accountId}
+                      </ThemedText>
+                    ) : null}
+                  </View>
+                  {selectedAgent?.id === item.id ? <Feather name="check" size={20} color={theme.primary} /> : null}
+                </Pressable>
+              );
+            }}
           />
         </View>
       </Modal>
