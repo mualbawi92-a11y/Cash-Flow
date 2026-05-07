@@ -3,6 +3,7 @@ import {
   View, StyleSheet, SectionList, Pressable, RefreshControl,
   ActivityIndicator, Modal, TextInput, Alert, ScrollView, Platform,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -25,16 +26,20 @@ import {
   confirmDelivery,
   cancelNetworkTransfer,
   getOrCreatePeerId,
+  getAgents,
 } from "@/lib/network";
 import { Transaction, formatCurrency } from "@/types/transaction";
 import {
   getTransactions,
   getSystemAccount,
+  getAccountById,
   generateId,
   saveTransaction,
   updateAccountCurrencyBalance,
   recalculateAllBalances,
 } from "@/lib/storage";
+
+const RECORDED_ARRIVALS_KEY = "@recorded_incoming_arrivals";
 
 // ─── LookupBar كمكوّن منفصل لتجنّب إغلاق الكيبورد عند كل حرف ───────────────
 interface LookupBarProps {
@@ -123,6 +128,63 @@ export default function IncomingNetworkTransfersScreen() {
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const qrScanned = useRef(false);
 
+  // ─── تسجيل الوصول المحاسبي للحوالات الجديدة ──────────────────────────────
+  const recordArrival = useCallback(async (transfer: PeerTransfer) => {
+    try {
+      const [agents, pendingAccount] = await Promise.all([
+        getAgents(),
+        getSystemAccount("pending_incoming"),
+      ]);
+
+      if (!pendingAccount) return;
+
+      // إيجاد الوكيل المرسِل عبر peerId
+      const agent = agents.find((a) => a.peerId === transfer.fromPeerId);
+      const agentAccount = agent?.accountId ? await getAccountById(agent.accountId) : null;
+
+      // قيد: حساب الوكيل (مدين) ← حوالات واردة لم تسلَّم (دائن)
+      const journalLines = [];
+      if (agentAccount) {
+        journalLines.push({
+          accountId: agentAccount.id,
+          accountName: agentAccount.name,
+          debit: transfer.amount,
+          credit: 0,
+          currency: transfer.currency,
+        });
+      }
+      journalLines.push({
+        accountId: pendingAccount.id,
+        accountName: pendingAccount.name,
+        debit: 0,
+        credit: transfer.amount,
+        currency: transfer.currency,
+      });
+
+      await saveTransaction({
+        id: generateId(),
+        type: "journal_entry",
+        amount: transfer.amount,
+        currency: transfer.currency,
+        senderName: transfer.senderName,
+        beneficiaryName: transfer.beneficiaryName,
+        notes: `حوالة شبكة واردة من ${transfer.fromOfficeName} - المستفيد: ${transfer.beneficiaryName}`,
+        status: "pending",
+        journalLines: journalLines.length > 0 ? journalLines : undefined,
+        createdAt: new Date().toISOString(),
+      });
+
+      // تحديث الأرصدة
+      if (agentAccount) {
+        await updateAccountCurrencyBalance(agentAccount.id, transfer.currency, transfer.amount);
+      }
+      await updateAccountCurrencyBalance(pendingAccount.id, transfer.currency, transfer.amount);
+      await recalculateAllBalances();
+    } catch (e) {
+      console.error("recordArrival error:", e);
+    }
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const myId = await getOrCreatePeerId();
@@ -130,17 +192,39 @@ export default function IncomingNetworkTransfersScreen() {
         getTransactions(),
         getIncomingTransfers(myId),
       ]);
-      setDeliveredTxns(allTxns.filter((t) => t.type === "network_incoming"));
-      setOutgoingTxns(allTxns.filter((t) => t.type === "network_outgoing"));
-      setPendingNetwork(
-        networkIncoming.filter((t) => t.status === "pending" || t.status === "otp_generated")
+
+      // كشف الحوالات الجديدة التي لم تُسجَّل بعد
+      const recordedRaw = await AsyncStorage.getItem(RECORDED_ARRIVALS_KEY);
+      const recordedSet: Set<string> = new Set(recordedRaw ? JSON.parse(recordedRaw) : []);
+
+      const pendingList = networkIncoming.filter(
+        (t) => t.status === "pending" || t.status === "otp_generated"
       );
+
+      const newArrivals = pendingList.filter((t) => !recordedSet.has(t.id));
+
+      if (newArrivals.length > 0) {
+        for (const transfer of newArrivals) {
+          await recordArrival(transfer);
+          recordedSet.add(transfer.id);
+        }
+        await AsyncStorage.setItem(RECORDED_ARRIVALS_KEY, JSON.stringify([...recordedSet]));
+        // إعادة جلب المعاملات بعد التسجيل
+        const refreshed = await getTransactions();
+        setDeliveredTxns(refreshed.filter((t) => t.type === "network_incoming"));
+        setOutgoingTxns(refreshed.filter((t) => t.type === "network_outgoing"));
+      } else {
+        setDeliveredTxns(allTxns.filter((t) => t.type === "network_incoming"));
+        setOutgoingTxns(allTxns.filter((t) => t.type === "network_outgoing"));
+      }
+
+      setPendingNetwork(pendingList);
     } catch (e) {
       console.error("Error loading network transfers:", e);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [recordArrival]);
 
   useFocusEffect(useCallback(() => { setLoading(true); load(); }, [load]));
   const onRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
