@@ -454,16 +454,9 @@ export default function AgentsScreen() {
           </View>
         </View>
 
-        {myQrValue && Platform.OS !== "web" ? (
+        {myQrValue ? (
           <View style={[styles.qrInlineBox, { backgroundColor: "#fff" }]}>
             <QRCode value={myQrValue} size={180} color="#000" backgroundColor="#fff" />
-          </View>
-        ) : myQrValue ? (
-          <View style={[styles.qrInlineBox, { backgroundColor: theme.backgroundSecondary }]}>
-            <Feather name="grid" size={60} color={theme.primary} />
-            <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.sm, textAlign: "center" }}>
-              افتح التطبيق على الجوال لعرض رمز QR
-            </ThemedText>
           </View>
         ) : null}
 
@@ -868,23 +861,14 @@ export default function AgentsScreen() {
 
             {/* رمز QR */}
             {agentQrModal ? (
-              Platform.OS !== "web" ? (
-                <View style={[styles.qrInlineBox, { backgroundColor: "#fff", marginBottom: Spacing.lg }]}>
-                  <QRCode
-                    value={`PEER_AGENT:${agentQrModal.peerId}:${agentQrModal.name}`}
-                    size={200}
-                    color="#000"
-                    backgroundColor="#fff"
-                  />
-                </View>
-              ) : (
-                <View style={[styles.qrInlineBox, { backgroundColor: theme.backgroundSecondary, marginBottom: Spacing.lg }]}>
-                  <Feather name="grid" size={70} color={theme.primary} />
-                  <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.sm, textAlign: "center" }}>
-                    افتح التطبيق على الجوال لعرض QR
-                  </ThemedText>
-                </View>
-              )
+              <View style={[styles.qrInlineBox, { backgroundColor: "#fff", marginBottom: Spacing.lg }]}>
+                <QRCode
+                  value={`PEER_AGENT:${agentQrModal.peerId}:${agentQrModal.name}`}
+                  size={200}
+                  color="#000"
+                  backgroundColor="#fff"
+                />
+              </View>
             ) : null}
 
             {/* Peer ID */}
