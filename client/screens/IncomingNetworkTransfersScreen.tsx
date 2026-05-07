@@ -28,13 +28,14 @@ import {
   getOrCreatePeerId,
   getAgents,
 } from "@/lib/network";
-import { Transaction, formatCurrency } from "@/types/transaction";
+import { Transaction, formatCurrency, SYSTEM_ACCOUNTS } from "@/types/transaction";
 import {
   getTransactions,
   getSystemAccount,
   getAccountById,
   generateId,
   saveTransaction,
+  saveAccount,
   updateAccountCurrencyBalance,
   recalculateAllBalances,
 } from "@/lib/storage";
@@ -131,19 +132,41 @@ export default function IncomingNetworkTransfersScreen() {
   // ─── تسجيل الوصول المحاسبي للحوالات الجديدة ──────────────────────────────
   const recordArrival = useCallback(async (transfer: PeerTransfer) => {
     try {
-      const [agents, pendingAccount] = await Promise.all([
+      console.log("[NETWORK] recordArrival start:", transfer.id, transfer.amount, transfer.currency);
+
+      const [agents, pendingAccountRaw] = await Promise.all([
         getAgents(),
         getSystemAccount("pending_incoming"),
       ]);
 
-      if (!pendingAccount) return;
+      // إذا لم يكن حساب الانتظار موجوداً، أنشئه تلقائياً
+      let pendingAccount = pendingAccountRaw;
+      if (!pendingAccount) {
+        const sysTemplate = SYSTEM_ACCOUNTS.find((s) => s.systemType === "pending_incoming");
+        if (sysTemplate) {
+          const newAcc: any = {
+            ...sysTemplate,
+            balances: {},
+            createdAt: new Date().toISOString(),
+          };
+          await saveAccount(newAcc);
+          pendingAccount = newAcc;
+          console.log("[NETWORK] auto-created sys_pending_incoming");
+        }
+      }
+
+      if (!pendingAccount) {
+        console.error("[NETWORK] pendingAccount still null after creation attempt");
+        return;
+      }
 
       // إيجاد الوكيل المرسِل عبر peerId
       const agent = agents.find((a) => a.peerId === transfer.fromPeerId);
       const agentAccount = agent?.accountId ? await getAccountById(agent.accountId) : null;
+      console.log("[NETWORK] agent:", agent?.name ?? "غير مرتبط بحساب", "agentAccount:", agentAccount?.name ?? "null");
 
       // قيد: حساب الوكيل (مدين) ← حوالات واردة لم تسلَّم (دائن)
-      const journalLines = [];
+      const journalLines: any[] = [];
       if (agentAccount) {
         journalLines.push({
           accountId: agentAccount.id,
@@ -170,7 +193,7 @@ export default function IncomingNetworkTransfersScreen() {
         beneficiaryName: transfer.beneficiaryName,
         notes: `حوالة شبكة واردة من ${transfer.fromOfficeName} - المستفيد: ${transfer.beneficiaryName}`,
         status: "pending",
-        journalLines: journalLines.length > 0 ? journalLines : undefined,
+        journalLines,
         createdAt: new Date().toISOString(),
       });
 
@@ -180,8 +203,9 @@ export default function IncomingNetworkTransfersScreen() {
       }
       await updateAccountCurrencyBalance(pendingAccount.id, transfer.currency, transfer.amount);
       await recalculateAllBalances();
+      console.log("[NETWORK] recordArrival done:", transfer.id);
     } catch (e) {
-      console.error("recordArrival error:", e);
+      console.error("[NETWORK] recordArrival error:", e);
     }
   }, []);
 
