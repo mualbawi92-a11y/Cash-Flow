@@ -101,6 +101,7 @@ export default function IncomingNetworkTransfersScreen() {
   const [pendingNetwork, setPendingNetwork] = useState<PeerTransfer[]>([]);
   const [awaitingApproval, setAwaitingApproval] = useState<PeerTransfer[]>([]);
   const [approving, setApproving] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<PeerTransfer | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -562,19 +563,21 @@ export default function IncomingNetworkTransfersScreen() {
   }, [load]);
 
   const handleRejectTransfer = useCallback((transfer: PeerTransfer) => {
-    Alert.alert("رفض الحوالة", `هل تريد رفض حوالة ${formatCurrency(transfer.amount, transfer.currency)} من ${transfer.fromOfficeName}؟`, [
-      { text: "لا", style: "cancel" },
-      { text: "رفض", style: "destructive", onPress: async () => {
-        try {
-          await rejectNetworkTransfer(transfer.id);
-          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          setAwaitingApproval((prev) => prev.filter((t) => t.id !== transfer.id));
-        } catch (e: any) {
-          Alert.alert("خطأ", e.message || "فشل الرفض");
-        }
-      }},
-    ]);
+    setRejectTarget(transfer);
   }, []);
+
+  const confirmRejectTransfer = useCallback(async () => {
+    if (!rejectTarget) return;
+    const t = rejectTarget;
+    setRejectTarget(null);
+    try {
+      await rejectNetworkTransfer(t.id);
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); } catch {}
+      setAwaitingApproval((prev) => prev.filter((x) => x.id !== t.id));
+    } catch (e: any) {
+      Alert.alert("خطأ", e.message || "فشل الرفض");
+    }
+  }, [rejectTarget]);
 
   // ─── حوالة تيست ──────────────────────────────────────────────────────────────
   const [sendingTest, setSendingTest] = useState(false);
@@ -994,6 +997,34 @@ export default function IncomingNetworkTransfersScreen() {
               </Pressable>
             </ScrollView>
           ) : null}
+        </View>
+      </Modal>
+      {/* مودال تأكيد رفض الحوالة */}
+      <Modal visible={rejectTarget !== null} transparent animationType="fade" onRequestClose={() => setRejectTarget(null)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <View style={{ backgroundColor: theme.backgroundRoot, borderRadius: 20, padding: 24, width: "100%", maxWidth: 340 }}>
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: "#EF444415", alignItems: "center", justifyContent: "center", alignSelf: "center", marginBottom: 16 }}>
+              <Feather name="x-circle" size={26} color="#EF4444" />
+            </View>
+            <ThemedText type="h3" style={{ textAlign: "center", marginBottom: 8 }}>رفض الحوالة</ThemedText>
+            <ThemedText type="body" style={{ textAlign: "center", color: theme.textSecondary, marginBottom: 24 }}>
+              {rejectTarget ? `هل تريد رفض حوالة ${formatCurrency(rejectTarget.amount, rejectTarget.currency)} من ${rejectTarget.fromOfficeName}؟` : ""}
+            </ThemedText>
+            <View style={{ flexDirection: "row", gap: 12 }}>
+              <Pressable
+                onPress={() => setRejectTarget(null)}
+                style={{ flex: 1, paddingVertical: 14, borderRadius: 12, borderWidth: 1, borderColor: theme.border, alignItems: "center" }}
+              >
+                <ThemedText type="body">لا</ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={confirmRejectTransfer}
+                style={{ flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: "#EF4444", alignItems: "center" }}
+              >
+                <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>رفض</ThemedText>
+              </Pressable>
+            </View>
+          </View>
         </View>
       </Modal>
     </GradientBackground>

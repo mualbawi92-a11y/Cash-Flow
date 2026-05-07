@@ -425,7 +425,7 @@ export default function AgentsScreen() {
           <Feather name="trash-2" size={18} color={theme.error} />
         </Pressable>
       </View>
-      {item.commissionTiers.length > 0 ? (
+      {(item.commissionTiers || []).length > 0 ? (
         <View style={[styles.tiersPreview, { backgroundColor: theme.backgroundSecondary }]}>
           <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4 }}>
             جدول العمولات ({item.commissionTiers.length} شريحة)
@@ -446,6 +446,45 @@ export default function AgentsScreen() {
   // ── Header Component ───────────────────────────────────────────────────────
   const ListHeader = (
     <View>
+      {/* ── بطاقة معرّفي في الشبكة ── */}
+      <View style={[styles.myIdCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40", marginBottom: Spacing.lg }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md }}>
+          <Feather name="wifi" size={20} color={theme.primary} />
+          <View style={{ flex: 1 }}>
+            <ThemedText type="small" style={{ color: theme.primary }}>معرّفك في الشبكة — أرسله للمكتب الآخر</ThemedText>
+            <ThemedText type="h4" style={{ color: theme.primary, letterSpacing: 2 }}>{myPeerId}</ThemedText>
+            {myOfficeName ? (
+              <ThemedText type="small" style={{ color: theme.primary + "AA" }}>{myOfficeName}</ThemedText>
+            ) : null}
+          </View>
+        </View>
+
+        {myQrValue ? (
+          <View style={[styles.qrInlineBox, { backgroundColor: "#fff" }]}>
+            <QRCode value={myQrValue} size={180} color="#000" backgroundColor="#fff" />
+          </View>
+        ) : null}
+
+        <View style={styles.qrActions}>
+          <Pressable
+            onPress={() => handleCopyPeerId(myPeerId)}
+            style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
+          >
+            <Feather name={copied ? "check" : "copy"} size={15} color={copied ? "#22c55e" : theme.primary} />
+            <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.primary }}>
+              {copied ? "تم النسخ" : "نسخ ID"}
+            </ThemedText>
+          </Pressable>
+          <Pressable
+            onPress={handleShareMyId}
+            style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
+          >
+            <Feather name="share-2" size={15} color={theme.primary} />
+            <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
+          </Pressable>
+        </View>
+      </View>
+
       {/* ── طلبات الربط الواردة ── */}
       {pairRequests.length > 0 ? (
         <View style={{ marginBottom: Spacing.lg }}>
@@ -529,47 +568,8 @@ export default function AgentsScreen() {
         </View>
       ) : null}
 
-      {/* ── بطاقة معرّفي في الشبكة ── */}
-      <View style={[styles.myIdCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40" }]}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md }}>
-          <Feather name="wifi" size={20} color={theme.primary} />
-          <View style={{ flex: 1 }}>
-            <ThemedText type="small" style={{ color: theme.primary }}>معرّفك في الشبكة — أرسله للمكتب الآخر</ThemedText>
-            <ThemedText type="h4" style={{ color: theme.primary, letterSpacing: 2 }}>{myPeerId}</ThemedText>
-            {myOfficeName ? (
-              <ThemedText type="small" style={{ color: theme.primary + "AA" }}>{myOfficeName}</ThemedText>
-            ) : null}
-          </View>
-        </View>
-
-        {myQrValue ? (
-          <View style={[styles.qrInlineBox, { backgroundColor: "#fff" }]}>
-            <QRCode value={myQrValue} size={180} color="#000" backgroundColor="#fff" />
-          </View>
-        ) : null}
-
-        <View style={styles.qrActions}>
-          <Pressable
-            onPress={() => handleCopyPeerId(myPeerId)}
-            style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
-          >
-            <Feather name={copied ? "check" : "copy"} size={15} color={copied ? "#22c55e" : theme.primary} />
-            <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.primary }}>
-              {copied ? "تم النسخ" : "نسخ ID"}
-            </ThemedText>
-          </Pressable>
-          <Pressable
-            onPress={handleShareMyId}
-            style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
-          >
-            <Feather name="share-2" size={15} color={theme.primary} />
-            <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
-          </Pressable>
-        </View>
-      </View>
-
       {/* ── رأس قائمة الوكلاء ── */}
-      <View style={[styles.sectionTitleRow, { marginTop: Spacing.lg, marginBottom: Spacing.md }]}>
+      <View style={[styles.sectionTitleRow, { marginBottom: Spacing.md }]}>
         <ThemedText type="h3">وكلاء الشبكة ({agents.length})</ThemedText>
         <Pressable
           onPress={() => openNew()}
