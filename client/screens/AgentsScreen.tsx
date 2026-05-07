@@ -74,6 +74,7 @@ export default function AgentsScreen() {
   // ── modal إرسال طلب الربط ─────────────────────────────────────────────────
   const [showSendRequestModal, setShowSendRequestModal] = useState(false);
   const [requestTargetPeerId, setRequestTargetPeerId] = useState("");
+  const [requestTargetOfficeName, setRequestTargetOfficeName] = useState("");
   const [isSendingRequest, setIsSendingRequest] = useState(false);
 
   // ── ماسح QR مشترك ─────────────────────────────────────────────────────────
@@ -132,9 +133,28 @@ export default function AgentsScreen() {
     try {
       await sendPairRequest(myPeerId, myOfficeName, target);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert("تم الإرسال", `تم إرسال طلب الربط بنجاح.\nسيظهر الطلب لدى المكتب الآخر عند فتح شاشة الوكلاء.`);
+
+      // إضافة المكتب الآخر تلقائياً كوكيل حتى يمكن الإرسال إليه فوراً
+      const existingAgents = await getAgents();
+      const alreadyExists = existingAgents.some(
+        (a) => a.peerId.trim().toUpperCase() === target
+      );
+      if (!alreadyExists) {
+        const autoAgent: Agent = {
+          id: generateId(),
+          name: requestTargetOfficeName.trim() || `وكيل - ${target}`,
+          peerId: target,
+          commissionTiers: [],
+          createdAt: new Date().toISOString(),
+        };
+        await saveAgent(autoAgent);
+        await load();
+      }
+
+      Alert.alert("تم الإرسال", `تم إرسال طلب الربط بنجاح وأُضيف المكتب كوكيل.\nسيظهر الطلب لديه عند فتح شاشة الوكلاء.`);
       setShowSendRequestModal(false);
       setRequestTargetPeerId("");
+      setRequestTargetOfficeName("");
     } catch (err: any) {
       Alert.alert("خطأ", err.message || "فشل إرسال طلب الربط");
     } finally {
@@ -316,6 +336,7 @@ export default function AgentsScreen() {
 
       if (scannerContext === "request") {
         setRequestTargetPeerId(scannedPeerId);
+        if (scannedName) setRequestTargetOfficeName(scannedName);
       } else {
         setPeerId(scannedPeerId);
         if (!name.trim() && scannedName) setName(scannedName);
@@ -497,7 +518,7 @@ export default function AgentsScreen() {
 
       {/* FAB: إرسال طلب ربط */}
       <FAB
-        onPress={() => { setRequestTargetPeerId(""); setShowSendRequestModal(true); }}
+        onPress={() => { setRequestTargetPeerId(""); setRequestTargetOfficeName(""); setShowSendRequestModal(true); }}
         bottom={tabBarHeight + Spacing.lg}
         testID="button-fab-send-request"
       />

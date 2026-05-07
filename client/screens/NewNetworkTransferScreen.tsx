@@ -11,9 +11,9 @@ import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer } from "@/lib/network";
+import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer, saveAgent } from "@/lib/network";
 import { Account, CommissionType, COMMISSION_TYPES, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { getSettings, getAccounts, getSystemAccount, generateId, saveTransaction, updateAccountCurrencyBalance, recalculateAllBalances, createCommissionFromTransaction } from "@/lib/storage";
+import { getSettings, getAccounts, getSystemAccount, generateId, saveTransaction, saveAccount, updateAccountCurrencyBalance, recalculateAllBalances, createCommissionFromTransaction } from "@/lib/storage";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useSubscription } from "@/hooks/useSubscription";
 
@@ -139,9 +139,29 @@ export default function NewNetworkTransferScreen() {
 
       const txNotes = `حوالة شبكة إلى ${selectedAgent.name} (${selectedAgent.peerId})${notes.trim() ? " - " + notes.trim() : ""}`;
 
-      // حساب الوكيل الدائن
-      const creditAccountId = agentAccount?.id || selectedAgent.accountId;
-      const creditAccountName = agentAccount?.name || selectedAgent.name;
+      // حساب الوكيل الدائن — إنشاء تلقائي إن لم يكن موجوداً
+      let resolvedAgentAccount = agentAccount;
+      if (!resolvedAgentAccount) {
+        const newAcc: Account = {
+          id: generateId(),
+          name: selectedAgent.name,
+          type: "supplier",
+          currency,
+          currencies: [currency],
+          balance: 0,
+          balances: {},
+          phone: selectedAgent.phone || "",
+          createdAt: new Date().toISOString(),
+        };
+        await saveAccount(newAcc);
+        resolvedAgentAccount = newAcc;
+        // اربط الحساب بالوكيل
+        await saveAgent({ ...selectedAgent, accountId: newAcc.id });
+        // تحديث القائمة المحلية
+        setAllAccounts((prev) => [...prev, newAcc]);
+      }
+      const creditAccountId = resolvedAgentAccount.id;
+      const creditAccountName = resolvedAgentAccount.name;
 
       // حفظ المعاملة مع معلومات القيد
       const txId = generateId();
@@ -289,7 +309,7 @@ export default function NewNetworkTransferScreen() {
             <ThemedText type="small" style={{ color: agentAccount ? theme.primary : theme.warning, flex: 1 }}>
               {agentAccount
                 ? `يطلع على: ${agentAccount.name}`
-                : "الوكيل بدون حساب مرتبط - لن يتأثر رصيد حساب"}
+                : "الوكيل بدون حساب مرتبط — سيُنشأ حساب تلقائياً عند الإرسال"}
             </ThemedText>
           </View>
         ) : null}
