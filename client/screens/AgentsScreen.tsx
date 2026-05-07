@@ -61,7 +61,7 @@ export default function AgentsScreen() {
   const handleShareMyId = async () => {
     try {
       await Share.share({
-        message: `معرفي في شبكة الحوالات:\n${myPeerId}\n(${myOfficeName})`,
+        message: `معرفي في شبكة الحوالات:\n${myPeerId}\n(${myOfficeName})\n\nرمز الربط: PEER_AGENT:${myPeerId}:${myOfficeName}`,
         title: "Peer ID",
       });
     } catch (_) {}
