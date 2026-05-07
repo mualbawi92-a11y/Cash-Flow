@@ -13,6 +13,7 @@ import { Feather } from "@expo/vector-icons";
 import { ThemedText } from "@/components/ThemedText";
 import { getSettings } from "@/lib/storage";
 import { useTheme } from "@/hooks/useTheme";
+import { usePairRequests } from "@/contexts/PairRequestsContext";
 
 export const DESKTOP_SIDEBAR_WIDTH = 220;
 export const DESKTOP_HEADER_HEIGHT = 60;
@@ -47,6 +48,7 @@ interface WebDesktopTabBarProps extends BottomTabBarProps {
 export function WebDesktopTabBar(props: WebDesktopTabBarProps) {
   const { state, navigation, isDesktop } = props;
   const { theme, isDark } = useTheme();
+  const { pendingPairRequestCount } = usePairRequests();
   const [companyName, setCompanyName] = useState("محاسب");
   const [companyLogo, setCompanyLogo] = useState<string | undefined>();
 
@@ -156,17 +158,26 @@ export function WebDesktopTabBar(props: WebDesktopTabBarProps) {
                     {item.label}
                   </ThemedText>
                   {/* Icon box */}
-                  <View
-                    style={[
-                      styles.navIconBox,
-                      { backgroundColor: isFocused ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.09)" },
-                    ]}
-                  >
-                    <Feather
-                      name={item.icon}
-                      size={17}
-                      color={isFocused ? "#ffffff" : "rgba(255,255,255,0.72)"}
-                    />
+                  <View style={styles.navIconWrapper}>
+                    <View
+                      style={[
+                        styles.navIconBox,
+                        { backgroundColor: isFocused ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.09)" },
+                      ]}
+                    >
+                      <Feather
+                        name={item.icon}
+                        size={17}
+                        color={isFocused ? "#ffffff" : "rgba(255,255,255,0.72)"}
+                      />
+                    </View>
+                    {item.name === "NetworkTab" && pendingPairRequestCount > 0 ? (
+                      <View style={styles.sidebarBadge}>
+                        <ThemedText style={styles.sidebarBadgeText}>
+                          {pendingPairRequestCount > 9 ? "9+" : String(pendingPairRequestCount)}
+                        </ThemedText>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
               </Pressable>
@@ -309,12 +320,32 @@ const styles = StyleSheet.create({
   navLabelActive: {
     fontWeight: "700",
   },
+  navIconWrapper: {
+    position: "relative",
+  },
   navIconBox: {
     width: 34,
     height: 34,
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
+  },
+  sidebarBadge: {
+    position: "absolute",
+    top: -4,
+    left: -4,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: "#E53E3E",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+  },
+  sidebarBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "700",
   },
   sidebarFooter: {
     paddingHorizontal: 10,

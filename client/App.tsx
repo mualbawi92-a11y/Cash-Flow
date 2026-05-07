@@ -25,6 +25,7 @@ import { FontSettingsProvider } from "@/contexts/FontSettingsContext";
 import { initializeSystemAccounts, recalculateAllBalances } from "@/lib/storage";
 import { WebApp } from "@/components/web/WebApp";
 import { setupNotificationHandler, requestNotificationPermissions } from "@/lib/notifications";
+import { PairRequestsProvider } from "@/contexts/PairRequestsContext";
 
 // إعداد معالج الإشعارات عند تحميل التطبيق
 setupNotificationHandler();
@@ -61,8 +62,10 @@ export default function App() {
           <ThemeProvider>
             <FontSettingsProvider>
               <SafeAreaProvider>
-                <WebApp />
-                <StatusBar style="dark" />
+                <PairRequestsProvider>
+                  <WebApp />
+                  <StatusBar style="dark" />
+                </PairRequestsProvider>
               </SafeAreaProvider>
             </FontSettingsProvider>
           </ThemeProvider>
@@ -81,9 +84,11 @@ export default function App() {
               <GestureHandlerRootView style={styles.root}>
                 {fontsReady ? (
                   <KeyboardProvider>
-                    <NavigationContainer>
-                      <RootStackNavigator />
-                    </NavigationContainer>
+                    <PairRequestsProvider>
+                      <NavigationContainer>
+                        <RootStackNavigator />
+                      </NavigationContainer>
+                    </PairRequestsProvider>
                     <StatusBar style="light" />
                   </KeyboardProvider>
                 ) : (

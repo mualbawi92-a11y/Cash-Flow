@@ -22,6 +22,7 @@ import {
   sendPairRequest, getIncomingPairRequests, respondToPairRequest,
   registerPeer, getSentPairRequests,
 } from "@/lib/network";
+import { usePairRequests } from "@/contexts/PairRequestsContext";
 import { formatAmountInput, parseAmountInput, Account } from "@/types/transaction";
 import { getAccounts, getSettings } from "@/lib/storage";
 
@@ -40,6 +41,7 @@ export default function AgentsScreen() {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
+  const { refreshPairRequests } = usePairRequests();
 
   // ── بيانات الشبكة ──────────────────────────────────────────────────────────
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -186,6 +188,7 @@ export default function AgentsScreen() {
       await respondToPairRequest(req.id, "accepted");
       setPairRequests((prev) => prev.filter((r) => r.id !== req.id));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      refreshPairRequests();
       openNew({ peerId: req.fromPeerId, name: req.fromOfficeName });
     } catch (err: any) {
       Alert.alert("خطأ", err.message || "فشل قبول الطلب");
@@ -202,6 +205,7 @@ export default function AgentsScreen() {
           try {
             await respondToPairRequest(req.id, "rejected");
             setPairRequests((prev) => prev.filter((r) => r.id !== req.id));
+            refreshPairRequests();
           } catch (_) {}
         },
       },

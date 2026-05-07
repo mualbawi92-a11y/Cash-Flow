@@ -22,6 +22,7 @@ import { getApiUrl } from "@/lib/query-client";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { usePairRequests } from "@/contexts/PairRequestsContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
@@ -53,6 +54,7 @@ export default function DashboardScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme, themeName, setThemeName } = useTheme();
   const navigation = useNavigation<NavigationProp>();
+  const { pendingPairRequestCount } = usePairRequests();
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -331,25 +333,37 @@ export default function DashboardScreen() {
       <View style={styles.quickActionsContainer}>
         {rows.map((row, rowIndex) => (
           <View key={rowIndex} style={styles.quickActionsRow}>
-            {row.map((action) => (
-              <Pressable
-                key={action.key}
-                onPress={() => handleQuickAction(action)}
-                style={styles.quickActionItem}
-              >
-                <LinearGradient
-                  colors={["rgba(0,160,138,0.55)", "rgba(0,100,88,0.65)"]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.quickActionIcon}
+            {row.map((action) => {
+              const showNetworkBadge = action.key === "network" && pendingPairRequestCount > 0;
+              return (
+                <Pressable
+                  key={action.key}
+                  onPress={() => handleQuickAction(action)}
+                  style={styles.quickActionItem}
                 >
-                  <Feather name={action.icon} size={24} color="#FFFFFF" strokeWidth={1.5} />
-                </LinearGradient>
-                <ThemedText style={styles.quickActionLabel}>
-                  {action.label}
-                </ThemedText>
-              </Pressable>
-            ))}
+                  <View style={styles.quickActionIconWrapper}>
+                    <LinearGradient
+                      colors={["rgba(0,160,138,0.55)", "rgba(0,100,88,0.65)"]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.quickActionIcon}
+                    >
+                      <Feather name={action.icon} size={24} color="#FFFFFF" strokeWidth={1.5} />
+                    </LinearGradient>
+                    {showNetworkBadge ? (
+                      <View style={styles.quickActionBadge}>
+                        <ThemedText style={styles.quickActionBadgeText}>
+                          {pendingPairRequestCount > 9 ? "9+" : String(pendingPairRequestCount)}
+                        </ThemedText>
+                      </View>
+                    ) : null}
+                  </View>
+                  <ThemedText style={styles.quickActionLabel}>
+                    {action.label}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
             {row.length < 4 ? Array.from({ length: 4 - row.length }).map((_, idx) => (
               <View key={`spacer-${idx}`} style={styles.quickActionItem} />
             )) : null}
@@ -773,6 +787,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flex: 1,
   },
+  quickActionIconWrapper: {
+    position: "relative",
+  },
   quickActionIcon: {
     width: 56,
     height: 56,
@@ -783,6 +800,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.18)",
     overflow: "hidden",
+  },
+  quickActionBadge: {
+    position: "absolute",
+    top: -4,
+    left: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "#E53E3E",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
+  },
+  quickActionBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "700",
   },
   quickActionLabel: {
     fontSize: 13,

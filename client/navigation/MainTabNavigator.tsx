@@ -14,6 +14,7 @@ import SettingsStackNavigator from "@/navigation/SettingsStackNavigator";
 import NetworkStackNavigator from "@/navigation/NetworkStackNavigator";
 import { useTheme } from "@/hooks/useTheme";
 import { WebDesktopTabBar, DESKTOP_SIDEBAR_WIDTH, DESKTOP_HEADER_HEIGHT } from "@/components/WebDesktopTabBar";
+import { usePairRequests } from "@/contexts/PairRequestsContext";
 
 export type MainTabParamList = {
   DashboardTab: undefined;
@@ -32,6 +33,8 @@ export default function MainTabNavigator() {
   const { theme, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && width >= 900;
+  const { pendingPairRequestCount } = usePairRequests();
+  const networkBadge = pendingPairRequestCount > 0 ? pendingPairRequestCount : undefined;
 
   if (isDesktop) {
     return (
@@ -50,7 +53,7 @@ export default function MainTabNavigator() {
         <Tab.Screen name="TransfersTab" component={TransfersStackNavigator} options={{ title: "الحوالات" }} />
         <Tab.Screen name="BankDepositsTab" component={BankDepositsStackNavigator} options={{ title: "الإيداعات" }} />
         <Tab.Screen name="JournalEntriesTab" component={JournalEntriesStackNavigator} options={{ title: "القيود" }} />
-        <Tab.Screen name="NetworkTab" component={NetworkStackNavigator} options={{ title: "الشبكة" }} />
+        <Tab.Screen name="NetworkTab" component={NetworkStackNavigator} options={{ title: "الشبكة", tabBarBadge: networkBadge }} />
         <Tab.Screen name="SettingsTab" component={SettingsStackNavigator} options={{ title: "الإعدادات" }} />
       </Tab.Navigator>
     );
@@ -166,6 +169,7 @@ export default function MainTabNavigator() {
           title: "الشبكة",
           tabBarIcon: ({ color, size }) => <Feather name="wifi" size={size} color={color} />,
           tabBarItemStyle: { display: "none" },
+          tabBarBadge: networkBadge,
         }}
       />
       <Tab.Screen
