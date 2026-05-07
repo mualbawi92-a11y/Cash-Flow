@@ -80,6 +80,10 @@ export default function AgentsScreen() {
   // ── modal QR الوكيل ───────────────────────────────────────────────────────
   const [agentQrModal, setAgentQrModal] = useState<Agent | null>(null);
 
+  // ── بديل الكاميرا على الويب ──────────────────────────────────────────────
+  const [webScanModal, setWebScanModal] = useState<"request" | "agent" | null>(null);
+  const [webScanInput, setWebScanInput] = useState("");
+
   // ── ماسح QR مشترك ─────────────────────────────────────────────────────────
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [scannerContext, setScannerContext] = useState<"request" | "agent">("request");
@@ -301,7 +305,8 @@ export default function AgentsScreen() {
   // ── ماسح QR مشترك ─────────────────────────────────────────────────────────
   const openScanner = async (context: "request" | "agent") => {
     if (Platform.OS === "web") {
-      Alert.alert("مسح QR", "هذه الميزة متاحة على تطبيق الجوال فقط");
+      setWebScanInput("");
+      setWebScanModal(context);
       return;
     }
     if (!cameraPermission?.granted) {
@@ -346,6 +351,36 @@ export default function AgentsScreen() {
       }
     }, 400);
   }, [scannerContext, name]);
+
+  const handleWebScanConfirm = () => {
+    const raw = webScanInput.trim().toUpperCase();
+    setWebScanModal(null);
+    if (!raw) return;
+
+    let peerId = "";
+    let officeName = "";
+
+    if (raw.startsWith("PEER_AGENT:")) {
+      const parts = raw.split(":");
+      peerId = (parts[1] || "").trim();
+      officeName = parts.slice(2).join(":").trim();
+    } else {
+      peerId = raw;
+    }
+
+    if (!peerId || !PEER_ID_RE.test(peerId)) {
+      Alert.alert("خطأ", "معرّف Peer ID غير صالح — تأكد من الصيغة: PEER-XXXXXXXX");
+      return;
+    }
+
+    if (webScanModal === "request") {
+      setRequestTargetPeerId(peerId);
+      if (officeName) setRequestTargetOfficeName(officeName);
+    } else {
+      setPeerId(peerId);
+      if (!name.trim() && officeName) setName(officeName);
+    }
+  };
 
   const myQrValue = myPeerId ? `PEER_AGENT:${myPeerId}:${myOfficeName}` : "";
 
@@ -834,6 +869,47 @@ export default function AgentsScreen() {
             </ThemedText>
           </Pressable>
         </ScrollView>
+      </Modal>
+
+      {/* ── modal إدخال Peer ID يدوياً (بديل الكاميرا على الويب) ──────────── */}
+      <Modal
+        visible={webScanModal !== null}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setWebScanModal(null)}
+      >
+        <Pressable style={styles.agentQrOverlay} onPress={() => setWebScanModal(null)}>
+          <Pressable
+            style={[styles.agentQrBox, { backgroundColor: theme.backgroundRoot, borderColor: theme.border }]}
+            onPress={() => {}}
+          >
+            <View style={[styles.modalHeader, { marginBottom: Spacing.lg }]}>
+              <ThemedText type="h3">أدخل معرّف الوكيل</ThemedText>
+              <Pressable onPress={() => setWebScanModal(null)}>
+                <Feather name="x" size={22} color={theme.text} />
+              </Pressable>
+            </View>
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>
+              الصق رمز QR أو Peer ID للمكتب الآخر
+            </ThemedText>
+            <TextInput
+              style={[styles.peerIdInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border, fontFamily: "monospace", marginBottom: Spacing.lg, width: "100%" }]}
+              placeholder="PEER-XXXXXXXX أو PEER_AGENT:PEER-XXXXXXXX:اسم المكتب"
+              placeholderTextColor={theme.textSecondary}
+              value={webScanInput}
+              onChangeText={(t) => setWebScanInput(t.toUpperCase())}
+              textAlign="right"
+              autoCapitalize="characters"
+              autoFocus
+            />
+            <Pressable
+              onPress={handleWebScanConfirm}
+              style={[styles.saveBtn, { backgroundColor: theme.primary }]}
+            >
+              <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>تأكيد</ThemedText>
+            </Pressable>
+          </Pressable>
+        </Pressable>
       </Modal>
 
       {/* ── modal QR الوكيل ────────────────────────────────────────────────── */}

@@ -130,6 +130,8 @@ export default function IncomingNetworkTransfersScreen() {
   const [showQrScanner, setShowQrScanner] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const qrScanned = useRef(false);
+  const [webOtpModal, setWebOtpModal] = useState(false);
+  const [webOtpInput, setWebOtpInput] = useState("");
 
   // ─── تسجيل الوصول المحاسبي للحوالات الجديدة ──────────────────────────────
   const recordArrival = useCallback(async (transfer: PeerTransfer) => {
@@ -336,7 +338,8 @@ export default function IncomingNetworkTransfersScreen() {
 
   const openQrScanner = useCallback(async () => {
     if (Platform.OS === "web") {
-      Alert.alert("مسح QR", "هذه الميزة متاحة على تطبيق الجوال فقط");
+      setWebOtpInput("");
+      setWebOtpModal(true);
       return;
     }
     if (!cameraPermission?.granted) {
@@ -728,6 +731,53 @@ export default function IncomingNetworkTransfersScreen() {
             </Pressable>
           </View>
         </View>
+      </Modal>
+
+      {/* مودال إدخال رمز الحوالة يدوياً على الويب */}
+      <Modal
+        visible={webOtpModal}
+        animationType="fade"
+        transparent
+        onRequestClose={() => setWebOtpModal(false)}
+      >
+        <Pressable
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: 24 }}
+          onPress={() => setWebOtpModal(false)}
+        >
+          <Pressable
+            style={[styles.deliveryModal, { backgroundColor: theme.backgroundRoot, borderRadius: 20, padding: 24, maxWidth: 340, width: "100%", flex: 0 }]}
+            onPress={() => {}}
+          >
+            <View style={[styles.modalHeader, { marginBottom: 16 }]}>
+              <ThemedText type="h3">أدخل رمز الحوالة</ThemedText>
+              <Pressable onPress={() => setWebOtpModal(false)}>
+                <Feather name="x" size={22} color={theme.text} />
+              </Pressable>
+            </View>
+            <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 12 }}>
+              أدخل رقم الحوالة أو OTP الموجود على إيصال الإرسال
+            </ThemedText>
+            <TextInput
+              style={[styles.otpInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border, marginBottom: 16 }]}
+              placeholder="رقم الحوالة أو OTP"
+              placeholderTextColor={theme.textSecondary}
+              value={webOtpInput}
+              onChangeText={setWebOtpInput}
+              textAlign="right"
+              autoFocus
+            />
+            <Pressable
+              onPress={() => {
+                const val = webOtpInput.trim();
+                setWebOtpModal(false);
+                if (val) findAndOpenTransfer(val);
+              }}
+              style={{ backgroundColor: theme.primary, borderRadius: 12, padding: 14, alignItems: "center" }}
+            >
+              <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>بحث عن الحوالة</ThemedText>
+            </Pressable>
+          </Pressable>
+        </Pressable>
       </Modal>
 
       {/* مودال التسليم */}
