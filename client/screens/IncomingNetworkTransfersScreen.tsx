@@ -418,7 +418,8 @@ export default function IncomingNetworkTransfersScreen() {
       setDelivering(true);
       const result = await generateOTP(selectedTransfer.id);
       setGeneratedOtp(result);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+
     } catch (e: any) {
       Alert.alert("خطأ", e.message || "فشل توليد الرمز");
     } finally { setDelivering(false); }
@@ -539,7 +540,7 @@ export default function IncomingNetworkTransfersScreen() {
       });
 
       await recalculateAllBalances();
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
       setShowDeliveryModal(false);
       load();
       Alert.alert("تم التسليم", `تم تسليم الحوالة لـ ${updated.beneficiaryName} بنجاح`);

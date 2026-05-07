@@ -400,7 +400,22 @@ export default function AgentsScreen() {
   const myQrValue = myPeerId ? `PEER_AGENT:${myPeerId}:${myOfficeName}` : "";
 
   // ── renderAgent ────────────────────────────────────────────────────────────
-  const renderAgent = ({ item }: { item: Agent }) => (
+  const renderAgent = ({ item }: { item: Agent }) => {
+    // تحديد حالة العلاقة مع هذا الوكيل
+    const sentReq = sentRequests.find((r) => r.toPeerId.trim().toUpperCase() === item.peerId.trim().toUpperCase());
+    const incomingReq = pairRequests.find((r) => r.fromPeerId.trim().toUpperCase() === item.peerId.trim().toUpperCase());
+    let statusLabel = "";
+    let statusColor = "";
+    let statusIcon: string = "";
+    if (incomingReq) {
+      statusLabel = "طلب وارد"; statusColor = "#F59E0B"; statusIcon = "user-plus";
+    } else if (sentReq) {
+      if (sentReq.status === "accepted") { statusLabel = "مرتبط"; statusColor = "#10B981"; statusIcon = "check-circle"; }
+      else if (sentReq.status === "pending") { statusLabel = "تم الإرسال"; statusColor = "#F59E0B"; statusIcon = "clock"; }
+      else { statusLabel = "مرفوض"; statusColor = "#EF4444"; statusIcon = "x-circle"; }
+    }
+
+    return (
     <Pressable
       onPress={() => openEdit(item)}
       style={[styles.agentCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
@@ -410,8 +425,16 @@ export default function AgentsScreen() {
           <Feather name="users" size={22} color={theme.primary} />
         </View>
         <View style={{ flex: 1, marginRight: Spacing.sm }}>
-          <ThemedText type="h4">{item.name}</ThemedText>
-          <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.peerId}</ThemedText>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <ThemedText type="h4">{item.name}</ThemedText>
+            {statusLabel ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: statusColor + "20", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
+                <Feather name={statusIcon as any} size={11} color={statusColor} />
+                <ThemedText type="small" style={{ color: statusColor, fontWeight: "700", fontSize: 11 }}>{statusLabel}</ThemedText>
+              </View>
+            ) : null}
+          </View>
+          <ThemedText type="small" style={{ color: theme.textSecondary, fontFamily: "monospace" }}>{item.peerId}</ThemedText>
           {item.city ? <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.city}</ThemedText> : null}
         </View>
         <Pressable
@@ -442,6 +465,7 @@ export default function AgentsScreen() {
       ) : null}
     </Pressable>
   );
+  };
 
   // ── Header Component ───────────────────────────────────────────────────────
   const ListHeader = (
@@ -485,86 +509,38 @@ export default function AgentsScreen() {
         </View>
       </View>
 
-      {/* ── طلبات الربط الواردة ── */}
+      {/* ── طلبات الربط الواردة (مضغوطة) ── */}
       {pairRequests.length > 0 ? (
-        <View style={{ marginBottom: Spacing.lg }}>
-          <View style={styles.sectionTitleRow}>
-            <View style={[styles.requestsBadge, { backgroundColor: "#F59E0B" }]}>
-              <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>{pairRequests.length}</ThemedText>
+        <View style={{ marginBottom: Spacing.md }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: Spacing.sm }}>
+            <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: "#F59E0B", alignItems: "center", justifyContent: "center" }}>
+              <ThemedText type="small" style={{ color: "#fff", fontWeight: "700", fontSize: 11 }}>{pairRequests.length}</ThemedText>
             </View>
-            <ThemedText type="h4" style={{ color: "#F59E0B" }}>طلبات الربط الواردة</ThemedText>
+            <ThemedText type="small" style={{ color: "#F59E0B", fontWeight: "700" }}>طلبات ربط واردة</ThemedText>
           </View>
           {pairRequests.map((req) => (
-            <View key={req.id} style={[styles.requestCard, { backgroundColor: "#FEF3C7", borderColor: "#F59E0B40" }]}>
-              <View style={[styles.requestIconWrap, { backgroundColor: "#F59E0B20" }]}>
-                <Feather name="user-plus" size={20} color="#F59E0B" />
+            <View key={req.id} style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, backgroundColor: "#FEF3C720", borderRadius: BorderRadius.md, borderWidth: 1, borderColor: "#F59E0B30", padding: Spacing.sm, marginBottom: Spacing.xs }}>
+              <Feather name="user-plus" size={15} color="#F59E0B" />
+              <View style={{ flex: 1 }}>
+                <ThemedText type="small" style={{ color: theme.text, fontWeight: "600" }}>{req.fromOfficeName || "مكتب غير معروف"}</ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11, fontFamily: "monospace" }}>{req.fromPeerId}</ThemedText>
               </View>
-              <View style={{ flex: 1, marginRight: Spacing.sm }}>
-                <ThemedText type="h4" style={{ color: "#92400E" }}>
-                  {req.fromOfficeName || "مكتب غير معروف"}
-                </ThemedText>
-                <ThemedText type="small" style={{ color: "#92400E", opacity: 0.7, fontFamily: "monospace" }}>
-                  {req.fromPeerId}
-                </ThemedText>
-              </View>
-              <View style={styles.requestActions}>
-                <Pressable
-                  onPress={() => handleAcceptRequest(req)}
-                  style={[styles.reqBtn, { backgroundColor: "#10B981" }]}
-                  testID={`button-accept-request-${req.id}`}
-                >
-                  <Feather name="check" size={16} color="#fff" />
-                  <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>قبول</ThemedText>
-                </Pressable>
-                <Pressable
-                  onPress={() => handleRejectRequest(req)}
-                  style={[styles.reqBtn, { backgroundColor: "#EF444420" }]}
-                  testID={`button-reject-request-${req.id}`}
-                >
-                  <Feather name="x" size={16} color="#EF4444" />
-                  <ThemedText type="small" style={{ color: "#EF4444" }}>رفض</ThemedText>
-                </Pressable>
-              </View>
+              <Pressable
+                onPress={() => handleAcceptRequest(req)}
+                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: "#10B981" }}
+                testID={`button-accept-request-${req.id}`}
+              >
+                <Feather name="check" size={14} color="#fff" />
+              </Pressable>
+              <Pressable
+                onPress={() => handleRejectRequest(req)}
+                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: "#EF444415" }}
+                testID={`button-reject-request-${req.id}`}
+              >
+                <Feather name="x" size={14} color="#EF4444" />
+              </Pressable>
             </View>
           ))}
-        </View>
-      ) : null}
-
-      {/* ── طلبات الربط المرسلة ── */}
-      {sentRequests.length > 0 ? (
-        <View style={{ marginBottom: Spacing.lg }}>
-          <View style={styles.sectionTitleRow}>
-            <Feather name="send" size={16} color={theme.primary} />
-            <ThemedText type="h4" style={{ color: theme.primary }}>طلباتي المرسلة</ThemedText>
-          </View>
-          {sentRequests.slice(0, 5).map((req) => {
-            const isPending = req.status === "pending";
-            const isAccepted = req.status === "accepted";
-            const badgeColor = isAccepted ? "#10B981" : isPending ? "#F59E0B" : "#EF4444";
-            const badgeLabel = isAccepted ? "تمت الموافقة" : isPending ? "بانتظار الرد" : "مرفوض";
-            const badgeIcon = isAccepted ? "check-circle" : isPending ? "clock" : "x-circle";
-            return (
-              <View key={req.id} style={[styles.requestCard, { backgroundColor: badgeColor + "12", borderColor: badgeColor + "40", flexDirection: "column" }]}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
-                  <View style={[styles.requestIconWrap, { backgroundColor: badgeColor + "20" }]}>
-                    <Feather name="user-plus" size={18} color={badgeColor} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <ThemedText type="body" style={{ color: theme.text, fontWeight: "600" }}>
-                      {req.toPeerId}
-                    </ThemedText>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      {new Date(req.createdAt).toLocaleDateString("ar-IQ")}
-                    </ThemedText>
-                  </View>
-                  <View style={[styles.pendingBadge, { backgroundColor: badgeColor + "20" }]}>
-                    <Feather name={badgeIcon as any} size={13} color={badgeColor} />
-                    <ThemedText type="small" style={{ color: badgeColor, fontWeight: "700" }}>{badgeLabel}</ThemedText>
-                  </View>
-                </View>
-              </View>
-            );
-          })}
         </View>
       ) : null}
 
