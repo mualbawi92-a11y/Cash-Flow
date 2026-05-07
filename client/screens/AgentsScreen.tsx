@@ -20,6 +20,7 @@ import {
   Agent, CommissionTier, AgentPairRequest,
   getAgents, saveAgent, deleteAgent, getOrCreatePeerId,
   sendPairRequest, getIncomingPairRequests, respondToPairRequest,
+  registerPeer, getSentPairRequests,
 } from "@/lib/network";
 import { formatAmountInput, parseAmountInput, Account } from "@/types/transaction";
 import { getAccounts, getSettings } from "@/lib/storage";
@@ -46,6 +47,7 @@ export default function AgentsScreen() {
   const [myOfficeName, setMyOfficeName] = useState("");
   const [copied, setCopied] = useState(false);
   const [pairRequests, setPairRequests] = useState<AgentPairRequest[]>([]);
+  const [sentRequests, setSentRequests] = useState<AgentPairRequest[]>([]);
 
   // ── modal الوكيل (إضافة/تعديل) ────────────────────────────────────────────
   const [showModal, setShowModal] = useState(false);
@@ -105,8 +107,14 @@ export default function AgentsScreen() {
     setCities(settings.cities || []);
 
     if (pid) {
-      const requests = await getIncomingPairRequests(pid);
+      const officeName = settings.company?.name || "مكتبي";
+      const [requests, sent] = await Promise.all([
+        getIncomingPairRequests(pid),
+        getSentPairRequests(pid),
+      ]);
       setPairRequests(requests);
+      setSentRequests(sent);
+      registerPeer(pid, officeName);
     }
   }, []);
 
@@ -473,6 +481,44 @@ export default function AgentsScreen() {
               </View>
             </View>
           ))}
+        </View>
+      ) : null}
+
+      {/* ── طلبات الربط المرسلة ── */}
+      {sentRequests.length > 0 ? (
+        <View style={{ marginBottom: Spacing.lg }}>
+          <View style={styles.sectionTitleRow}>
+            <Feather name="send" size={16} color={theme.primary} />
+            <ThemedText type="h4" style={{ color: theme.primary }}>طلباتي المرسلة</ThemedText>
+          </View>
+          {sentRequests.slice(0, 5).map((req) => {
+            const isPending = req.status === "pending";
+            const isAccepted = req.status === "accepted";
+            const badgeColor = isAccepted ? "#10B981" : isPending ? "#F59E0B" : "#EF4444";
+            const badgeLabel = isAccepted ? "تمت الموافقة" : isPending ? "بانتظار الرد" : "مرفوض";
+            const badgeIcon = isAccepted ? "check-circle" : isPending ? "clock" : "x-circle";
+            return (
+              <View key={req.id} style={[styles.requestCard, { backgroundColor: badgeColor + "12", borderColor: badgeColor + "40", flexDirection: "column" }]}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+                  <View style={[styles.requestIconWrap, { backgroundColor: badgeColor + "20" }]}>
+                    <Feather name="user-plus" size={18} color={badgeColor} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <ThemedText type="body" style={{ color: theme.text, fontWeight: "600" }}>
+                      {req.toPeerId}
+                    </ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                      {new Date(req.createdAt).toLocaleDateString("ar-IQ")}
+                    </ThemedText>
+                  </View>
+                  <View style={[styles.pendingBadge, { backgroundColor: badgeColor + "20" }]}>
+                    <Feather name={badgeIcon as any} size={13} color={badgeColor} />
+                    <ThemedText type="small" style={{ color: badgeColor, fontWeight: "700" }}>{badgeLabel}</ThemedText>
+                  </View>
+                </View>
+              </View>
+            );
+          })}
         </View>
       ) : null}
 
@@ -1063,6 +1109,7 @@ const styles = StyleSheet.create({
   requestIconWrap: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", marginLeft: Spacing.sm },
   requestActions: { flexDirection: "column", gap: Spacing.xs },
   reqBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md },
+  pendingBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: BorderRadius.sm },
   // أزرار
   addManualBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1 },
   // modal

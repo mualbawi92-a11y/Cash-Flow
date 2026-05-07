@@ -39,9 +39,42 @@ export interface PeerTransfer {
   commissionCurrency: string;
   otp?: string;
   otpExpiry?: string;
-  status: "pending" | "otp_generated" | "delivered" | "cancelled";
+  status: "awaiting_approval" | "pending" | "otp_generated" | "delivered" | "cancelled" | "rejected";
   createdAt: string;
   deliveredAt?: string;
+}
+
+export interface PendingOutgoingRecord {
+  transferId: string;
+  amount: number;
+  currency: string;
+  senderName: string;
+  beneficiaryName: string;
+  receivingCity?: string;
+  notes?: string;
+  debitAccountId: string;
+  debitAccountName: string;
+  agentAccountId: string;
+  agentAccountName: string;
+  commissionType: string;
+  commissionAmount: number;
+  commissionCurrency: string;
+  agentName: string;
+  agentPeerId: string;
+}
+
+export const PENDING_OUTGOING_KEY = "@pending_outgoing_approvals";
+
+export async function registerPeer(peerId: string, officeName: string): Promise<void> {
+  try {
+    const apiUrl = getApiUrl();
+    const url = new URL("/api/network/register-peer", apiUrl);
+    await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ peerId, officeName }),
+    });
+  } catch {}
 }
 
 export async function getOrCreatePeerId(): Promise<string> {
@@ -107,7 +140,7 @@ export function calculateAgentCommission(agent: Agent, amount: number, currency:
   return { commission: 0, commissionCurrency: currency };
 }
 
-export async function sendNetworkTransfer(transfer: Omit<PeerTransfer, "id" | "createdAt">): Promise<PeerTransfer> {
+export async function sendNetworkTransfer(transfer: Omit<PeerTransfer, "id" | "createdAt" | "status"> & { status?: string }): Promise<PeerTransfer> {
   const apiUrl = getApiUrl();
   const url = new URL("/api/network/transfers", apiUrl);
   const res = await fetch(url, {
@@ -168,6 +201,24 @@ export async function cancelNetworkTransfer(transferId: string): Promise<void> {
   if (!res.ok) throw new Error("فشل الإلغاء");
 }
 
+export async function approveNetworkTransfer(transferId: string): Promise<PeerTransfer> {
+  const apiUrl = getApiUrl();
+  const url = new URL(`/api/network/transfers/${transferId}/approve`, apiUrl);
+  const res = await fetch(url, { method: "POST" });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "فشل الموافقة" }));
+    throw new Error(err.error || "فشل الموافقة");
+  }
+  return res.json();
+}
+
+export async function rejectNetworkTransfer(transferId: string): Promise<void> {
+  const apiUrl = getApiUrl();
+  const url = new URL(`/api/network/transfers/${transferId}/reject`, apiUrl);
+  const res = await fetch(url, { method: "POST" });
+  if (!res.ok) throw new Error("فشل الرفض");
+}
+
 // ─── طلبات الربط بين المكاتب ───────────────────────────────────────────────
 
 export interface AgentPairRequest {
@@ -201,6 +252,14 @@ export async function sendPairRequest(
 export async function getIncomingPairRequests(toPeerId: string): Promise<AgentPairRequest[]> {
   const apiUrl = getApiUrl();
   const url = new URL(`/api/network/pair-requests?toPeerId=${encodeURIComponent(toPeerId)}`, apiUrl);
+  const res = await fetch(url);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function getSentPairRequests(fromPeerId: string): Promise<AgentPairRequest[]> {
+  const apiUrl = getApiUrl();
+  const url = new URL(`/api/network/pair-requests/sent?fromPeerId=${encodeURIComponent(fromPeerId)}`, apiUrl);
   const res = await fetch(url);
   if (!res.ok) return [];
   return res.json();

@@ -19,27 +19,17 @@ import { DatePickerField } from "@/components/DatePickerField";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import {
-  PeerTransfer,
-  getIncomingTransfers,
-  sendNetworkTransfer,
-  generateOTP,
-  confirmDelivery,
-  cancelNetworkTransfer,
-  getOrCreatePeerId,
-  getAgents,
-  saveAgent,
+  PeerTransfer, PendingOutgoingRecord, PENDING_OUTGOING_KEY,
+  getIncomingTransfers, getOutgoingTransfers, sendNetworkTransfer,
+  generateOTP, confirmDelivery, cancelNetworkTransfer,
+  approveNetworkTransfer, rejectNetworkTransfer,
+  getOrCreatePeerId, getAgents, saveAgent,
 } from "@/lib/network";
 import { Transaction, JournalLine, Account, formatCurrency, SYSTEM_ACCOUNTS } from "@/types/transaction";
 import {
-  getTransactions,
-  getAccounts,
-  getSystemAccount,
-  getAccountById,
-  generateId,
-  saveTransaction,
-  saveAccount,
-  updateAccountCurrencyBalance,
-  recalculateAllBalances,
+  getTransactions, getAccounts, getSystemAccount, getAccountById,
+  generateId, saveTransaction, saveAccount,
+  updateAccountCurrencyBalance, recalculateAllBalances, createCommissionFromTransaction,
 } from "@/lib/storage";
 
 const RECORDED_ARRIVALS_KEY = "@recorded_incoming_arrivals";
@@ -109,6 +99,8 @@ export default function IncomingNetworkTransfersScreen() {
   const [deliveredTxns, setDeliveredTxns] = useState<Transaction[]>([]);
   const [outgoingTxns, setOutgoingTxns] = useState<Transaction[]>([]);
   const [pendingNetwork, setPendingNetwork] = useState<PeerTransfer[]>([]);
+  const [awaitingApproval, setAwaitingApproval] = useState<PeerTransfer[]>([]);
+  const [approving, setApproving] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -249,46 +241,107 @@ export default function IncomingNetworkTransfersScreen() {
     }
   }, []);
 
+  // تسجيل حوالة صادرة (عند موافقة الطرف الآخر)
+  const recordOutgoingApproval = useCallback(async (rec: PendingOutgoingRecord) => {
+    try {
+      const txId = generateId();
+      await saveTransaction({
+        id: txId,
+        type: "network_outgoing",
+        amount: rec.amount,
+        currency: rec.currency,
+        senderName: rec.senderName,
+        beneficiaryName: rec.beneficiaryName,
+        accountId: rec.debitAccountId,
+        accountName: rec.debitAccountName,
+        toAccountId: rec.agentAccountId,
+        toAccountName: rec.agentAccountName,
+        receivingCity: rec.receivingCity,
+        notes: (rec.notes ? rec.notes + " - " : "") + `حوالة شبكة إلى ${rec.agentName} (تمت الموافقة)`,
+        status: "completed",
+        createdAt: new Date().toISOString(),
+      });
+      await updateAccountCurrencyBalance(rec.debitAccountId, rec.currency, rec.amount);
+      await updateAccountCurrencyBalance(rec.agentAccountId, rec.currency, rec.amount);
+      if (rec.commissionType !== "none" && rec.commissionAmount > 0) {
+        await createCommissionFromTransaction(
+          txId,
+          rec.commissionType === "earned" ? "earned" : "paid",
+          rec.commissionAmount,
+          rec.commissionCurrency,
+          `عمولة حوالة شبكة (${rec.commissionType === "earned" ? "محصلة" : "علينا"}) - ${rec.senderName} → ${rec.agentName}`,
+          rec.debitAccountId,
+          rec.debitAccountName,
+          new Date().toISOString()
+        );
+      }
+      await recalculateAllBalances();
+    } catch (e) {
+      console.error("[NETWORK] recordOutgoingApproval error:", e);
+    }
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const myId = await getOrCreatePeerId();
-      const [allTxns, networkIncoming] = await Promise.all([
+      const [allTxns, networkIncoming, networkOutgoing] = await Promise.all([
         getTransactions(),
         getIncomingTransfers(myId),
+        getOutgoingTransfers(myId),
       ]);
 
-      // كشف الحوالات الجديدة التي لم تُسجَّل بعد
-      const recordedRaw = await AsyncStorage.getItem(RECORDED_ARRIVALS_KEY);
-      const recordedSet: Set<string> = new Set(recordedRaw ? JSON.parse(recordedRaw) : []);
-
+      // ── واردة: فصل awaiting_approval عن pending/otp_generated ───────────────
+      const awaitingList = networkIncoming.filter((t) => t.status === "awaiting_approval");
       const pendingList = networkIncoming.filter(
         (t) => t.status === "pending" || t.status === "otp_generated"
       );
 
+      // تسجيل الحوالات الواردة الجديدة (pending فقط — ليس awaiting_approval)
+      const recordedRaw = await AsyncStorage.getItem(RECORDED_ARRIVALS_KEY);
+      const recordedSet: Set<string> = new Set(recordedRaw ? JSON.parse(recordedRaw) : []);
       const newArrivals = pendingList.filter((t) => !recordedSet.has(t.id));
-
       if (newArrivals.length > 0) {
         for (const transfer of newArrivals) {
           await recordArrival(transfer);
           recordedSet.add(transfer.id);
         }
         await AsyncStorage.setItem(RECORDED_ARRIVALS_KEY, JSON.stringify([...recordedSet]));
-        // إعادة جلب المعاملات بعد التسجيل
-        const refreshed = await getTransactions();
-        setDeliveredTxns(refreshed.filter((t) => t.type === "network_incoming"));
-        setOutgoingTxns(refreshed.filter((t) => t.type === "network_outgoing"));
-      } else {
-        setDeliveredTxns(allTxns.filter((t) => t.type === "network_incoming"));
-        setOutgoingTxns(allTxns.filter((t) => t.type === "network_outgoing"));
       }
 
+      // ── صادرة: تتبع الحوالات التي وافق عليها الطرف الآخر ───────────────────
+      const pendingOutRaw = await AsyncStorage.getItem(PENDING_OUTGOING_KEY);
+      const pendingOutList: PendingOutgoingRecord[] = pendingOutRaw ? JSON.parse(pendingOutRaw) : [];
+      const remainingPending: PendingOutgoingRecord[] = [];
+      let outgoingChanged = false;
+
+      for (const rec of pendingOutList) {
+        const serverTransfer = networkOutgoing.find((t) => t.id === rec.transferId);
+        if (!serverTransfer || serverTransfer.status === "awaiting_approval") {
+          // لا تزال بانتظار الموافقة — احتفظ بها
+          remainingPending.push(rec);
+        } else if (serverTransfer.status === "pending" || serverTransfer.status === "otp_generated" || serverTransfer.status === "delivered") {
+          // تمت الموافقة — سجّل القيود
+          await recordOutgoingApproval(rec);
+          outgoingChanged = true;
+        }
+        // إذا كانت مرفوضة أو ملغاة، لا نحتفظ بها (تُحذف)
+      }
+
+      if (pendingOutList.length !== remainingPending.length) {
+        await AsyncStorage.setItem(PENDING_OUTGOING_KEY, JSON.stringify(remainingPending));
+      }
+
+      const finalTxns = (outgoingChanged || newArrivals.length > 0) ? await getTransactions() : allTxns;
+      setDeliveredTxns(finalTxns.filter((t) => t.type === "network_incoming"));
+      setOutgoingTxns(finalTxns.filter((t) => t.type === "network_outgoing"));
+      setAwaitingApproval(awaitingList);
       setPendingNetwork(pendingList);
     } catch (e) {
       console.error("Error loading network transfers:", e);
     } finally {
       setLoading(false);
     }
-  }, [recordArrival]);
+  }, [recordArrival, recordOutgoingApproval]);
 
   useFocusEffect(useCallback(() => { setLoading(true); load(); }, [load]));
   const onRefresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
@@ -494,33 +547,37 @@ export default function IncomingNetworkTransfersScreen() {
     } finally { setDelivering(false); }
   };
 
+  // ─── موافقة/رفض حوالة واردة بانتظار الموافقة ────────────────────────────────
+  const handleApproveTransfer = useCallback(async (transfer: PeerTransfer) => {
+    setApproving(transfer.id);
+    try {
+      await approveNetworkTransfer(transfer.id);
+      // الحوالة الآن في pending — سيتم تسجيلها في load() القادم
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await load();
+      Alert.alert("تمت الموافقة", `تم قبول حوالة ${formatCurrency(transfer.amount, transfer.currency)} من ${transfer.fromOfficeName}\nستُسجَّل في سجل الحوالات الواردة تلقائياً.`);
+    } catch (e: any) {
+      Alert.alert("خطأ", e.message || "فشل الموافقة");
+    } finally { setApproving(null); }
+  }, [load]);
+
+  const handleRejectTransfer = useCallback((transfer: PeerTransfer) => {
+    Alert.alert("رفض الحوالة", `هل تريد رفض حوالة ${formatCurrency(transfer.amount, transfer.currency)} من ${transfer.fromOfficeName}؟`, [
+      { text: "لا", style: "cancel" },
+      { text: "رفض", style: "destructive", onPress: async () => {
+        try {
+          await rejectNetworkTransfer(transfer.id);
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          setAwaitingApproval((prev) => prev.filter((t) => t.id !== transfer.id));
+        } catch (e: any) {
+          Alert.alert("خطأ", e.message || "فشل الرفض");
+        }
+      }},
+    ]);
+  }, []);
+
   // ─── حوالة تيست ──────────────────────────────────────────────────────────────
   const [sendingTest, setSendingTest] = useState(false);
-  const handleSendTest = useCallback(async () => {
-    try {
-      setSendingTest(true);
-      const myId = await getOrCreatePeerId();
-      await sendNetworkTransfer({
-        fromPeerId: myId,
-        toPeerId: myId,
-        fromOfficeName: "مكتب التيست",
-        senderName: "أحمد محمد علي",
-        beneficiaryName: "علي حسين كريم",
-        beneficiaryPhone: "07701234567",
-        amount: 250,
-        currency: "USD",
-        receivingCity: "بغداد",
-        notes: "حوالة تيست للتجربة",
-        commission: 2,
-        commissionCurrency: "USD",
-        status: "pending",
-      });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      load();
-    } catch (e: any) {
-      Alert.alert("خطأ", e.message || "فشل إنشاء حوالة التيست");
-    } finally { setSendingTest(false); }
-  }, [load]);
 
   const handleCancelNetwork = (transfer: PeerTransfer) => {
     Alert.alert("إلغاء", "هل تريد إلغاء هذه الحوالة؟", [
@@ -611,7 +668,7 @@ export default function IncomingNetworkTransfersScreen() {
     );
   }
 
-  const isEmpty = pendingNetwork.length === 0 && deliveredTxns.length === 0 && outgoingTxns.length === 0;
+  const isEmpty = awaitingApproval.length === 0 && pendingNetwork.length === 0 && deliveredTxns.length === 0 && outgoingTxns.length === 0;
 
   return (
     <GradientBackground>
@@ -654,7 +711,80 @@ export default function IncomingNetworkTransfersScreen() {
                 {/* بحث بالرقم / QR — مكوّن منفصل */}
                 <LookupBar onSearch={findAndOpenTransfer} onScanQr={openQrScanner} />
 
-                {/* حوالات منتظرة */}
+                {/* ── حوالات بانتظار موافقتي (الطرف الثاني) ── */}
+                {awaitingApproval.length > 0 ? (
+                  <View style={{ marginBottom: Spacing.md }}>
+                    <View style={[styles.sectionLabel, { backgroundColor: "#F59E0B20", marginBottom: Spacing.sm }]}>
+                      <Feather name="clock" size={13} color="#F59E0B" />
+                      <ThemedText type="small" style={{ color: "#F59E0B", fontWeight: "700", flex: 1 }}>
+                        تحتاج موافقتي ({awaitingApproval.length})
+                      </ThemedText>
+                    </View>
+                    {awaitingApproval.map((item) => (
+                      <View key={item.id} style={[styles.pendingCard, { backgroundColor: "#FEF3C7", borderColor: "#F59E0B50" }]}>
+                        <View style={styles.pendingHeader}>
+                          <View style={[styles.pendingBadge, { backgroundColor: "#F59E0B20" }]}>
+                            <Feather name="alert-circle" size={12} color="#F59E0B" />
+                            <ThemedText type="small" style={{ color: "#F59E0B", fontWeight: "700" }}>طلب حوالة وارد</ThemedText>
+                          </View>
+                          <ThemedText type="small" style={{ color: "#92400E" }}>
+                            {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
+                          </ThemedText>
+                        </View>
+                        <View style={styles.pendingBody}>
+                          <ThemedText type="small" style={{ color: "#92400E" }}>
+                            من: {item.fromOfficeName}
+                          </ThemedText>
+                          <View style={styles.nameRow}>
+                            <View style={styles.nameBlock}>
+                              <ThemedText type="small" style={{ color: "#92400E" }}>المرسل</ThemedText>
+                              <ThemedText type="h4" numberOfLines={1} style={{ color: "#78350F" }}>{item.senderName}</ThemedText>
+                            </View>
+                            <Feather name="arrow-left" size={16} color="#F59E0B" />
+                            <View style={[styles.nameBlock, { alignItems: "flex-end" }]}>
+                              <ThemedText type="small" style={{ color: "#92400E" }}>المستفيد</ThemedText>
+                              <ThemedText type="h4" numberOfLines={1} style={{ color: "#78350F" }}>{item.beneficiaryName}</ThemedText>
+                            </View>
+                          </View>
+                          <View style={[styles.amountRow, { backgroundColor: "#F59E0B20" }]}>
+                            <ThemedText type="h3" style={{ color: "#92400E" }}>
+                              {formatCurrency(item.amount, item.currency)}
+                            </ThemedText>
+                          </View>
+                          {item.receivingCity ? (
+                            <ThemedText type="small" style={{ color: "#92400E" }}>المدينة: {item.receivingCity}</ThemedText>
+                          ) : null}
+                        </View>
+                        <View style={styles.pendingActions}>
+                          <Pressable
+                            onPress={() => handleApproveTransfer(item)}
+                            disabled={approving === item.id}
+                            style={[styles.actionBtn, { backgroundColor: "#10B981", flex: 2 }]}
+                          >
+                            {approving === item.id ? (
+                              <ActivityIndicator size="small" color="#fff" />
+                            ) : (
+                              <Feather name="check" size={15} color="#fff" />
+                            )}
+                            <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>
+                              {approving === item.id ? "جاري القبول..." : "قبول الحوالة"}
+                            </ThemedText>
+                          </Pressable>
+                          <Pressable
+                            onPress={() => handleRejectTransfer(item)}
+                            disabled={!!approving}
+                            style={[styles.actionBtn, { backgroundColor: "#EF444415", flex: 1 }]}
+                          >
+                            <Feather name="x" size={15} color="#EF4444" />
+                            <ThemedText type="small" style={{ color: "#EF4444" }}>رفض</ThemedText>
+                          </Pressable>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+
+                {/* حوالات منتظرة التسليم */}
                 <View style={{ marginBottom: Spacing.sm }}>
                   <View style={[styles.sectionLabel, { backgroundColor: theme.primary + "15", marginBottom: Spacing.sm }]}>
                     <Feather name="wifi" size={13} color={theme.primary} />

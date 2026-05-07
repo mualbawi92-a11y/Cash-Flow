@@ -11,9 +11,10 @@ import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer, saveAgent } from "@/lib/network";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer, saveAgent, PENDING_OUTGOING_KEY, PendingOutgoingRecord } from "@/lib/network";
 import { Account, CommissionType, COMMISSION_TYPES, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { getSettings, getAccounts, getSystemAccount, generateId, saveTransaction, saveAccount, updateAccountCurrencyBalance, recalculateAllBalances, createCommissionFromTransaction } from "@/lib/storage";
+import { getSettings, getAccounts, generateId, saveAccount } from "@/lib/storage";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useSubscription } from "@/hooks/useSubscription";
 
@@ -120,25 +121,6 @@ export default function NewNetworkTransferScreen() {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
     try {
-      // إرسال الحوالة عبر الشبكة
-      const networkTransfer = await sendNetworkTransfer({
-        fromPeerId: myPeerId,
-        toPeerId: selectedAgent.peerId,
-        fromOfficeName: officeName,
-        senderName: senderName.trim(),
-        beneficiaryName: beneficiaryName.trim(),
-        beneficiaryPhone: beneficiaryPhone.trim() || undefined,
-        amount: amountNum,
-        currency,
-        receivingCity: receivingCity.trim() || undefined,
-        notes: notes.trim() || undefined,
-        commission: commInfo.commission,
-        commissionCurrency: commInfo.commissionCurrency,
-        status: "pending",
-      });
-
-      const txNotes = `حوالة شبكة إلى ${selectedAgent.name} (${selectedAgent.peerId})${notes.trim() ? " - " + notes.trim() : ""}`;
-
       // حساب الوكيل الدائن — إنشاء تلقائي إن لم يكن موجوداً
       let resolvedAgentAccount = agentAccount;
       if (!resolvedAgentAccount) {
@@ -155,71 +137,55 @@ export default function NewNetworkTransferScreen() {
         };
         await saveAccount(newAcc);
         resolvedAgentAccount = newAcc;
-        // اربط الحساب بالوكيل
         await saveAgent({ ...selectedAgent, accountId: newAcc.id });
-        // تحديث القائمة المحلية
         setAllAccounts((prev) => [...prev, newAcc]);
       }
-      const creditAccountId = resolvedAgentAccount.id;
-      const creditAccountName = resolvedAgentAccount.name;
 
-      // حفظ المعاملة مع معلومات القيد
-      const txId = generateId();
-      await saveTransaction({
-        id: txId,
-        type: "network_outgoing",
+      // إرسال الحوالة عبر الشبكة (ستكون بحالة awaiting_approval)
+      const networkTransfer = await sendNetworkTransfer({
+        fromPeerId: myPeerId,
+        toPeerId: selectedAgent.peerId,
+        fromOfficeName: officeName,
+        senderName: senderName.trim(),
+        beneficiaryName: beneficiaryName.trim(),
+        beneficiaryPhone: beneficiaryPhone.trim() || undefined,
+        amount: amountNum,
+        currency,
+        receivingCity: receivingCity.trim() || undefined,
+        notes: notes.trim() || undefined,
+        commission: commInfo.commission,
+        commissionCurrency: commInfo.commissionCurrency,
+      });
+
+      // حفظ بيانات الحوالة مؤقتاً — ستُسجَّل القيود عند موافقة الطرف الآخر
+      const commAmountNum = parseFloat(parseAmountInput(commissionAmount)) || 0;
+      const pendingRecord: PendingOutgoingRecord = {
+        transferId: networkTransfer.id,
         amount: amountNum,
         currency,
         senderName: senderName.trim(),
         beneficiaryName: beneficiaryName.trim(),
-        // الحساب المدين (من حساب)
-        accountId: debitAccount.id,
-        accountName: debitAccount.name,
-        // الحساب الدائن (حساب الوكيل / الشبكة)
-        toAccountId: creditAccountId,
-        toAccountName: creditAccountName,
         receivingCity: receivingCity.trim() || undefined,
-        notes: txNotes,
-        status: "completed",
-        createdAt: new Date().toISOString(),
-      });
+        notes: notes.trim() || undefined,
+        debitAccountId: debitAccount.id,
+        debitAccountName: debitAccount.name,
+        agentAccountId: resolvedAgentAccount.id,
+        agentAccountName: resolvedAgentAccount.name,
+        commissionType,
+        commissionAmount: commAmountNum,
+        commissionCurrency: currency,
+        agentName: selectedAgent.name,
+        agentPeerId: selectedAgent.peerId,
+      };
 
-      // تحديث أرصدة الحسابات
-      // مدين: الصندوق أو الحساب المختار (يزيد رصيده — نقدية تدخل)
-      await updateAccountCurrencyBalance(debitAccount.id, currency, amountNum);
-
-      // دائن: حساب الوكيل (يزيد رصيده — مبلغ عليه/يطلع على الشبكة)
-      if (creditAccountId) {
-        await updateAccountCurrencyBalance(creditAccountId, currency, amountNum);
-      }
-
-      // قيد العمولة (إذا لم تكن "بدون" ومبلغها أكبر من صفر)
-      const commAmountNum = parseFloat(parseAmountInput(commissionAmount)) || 0;
-      if (commissionType !== "none" && commAmountNum > 0) {
-        const commTypeVal = commissionType === "earned" ? "earned" : "paid";
-        const commDesc = `عمولة حوالة شبكة (${commissionType === "earned" ? "محصلة" : "علينا"}) - ${senderName.trim()} → ${selectedAgent.name}`;
-
-        await createCommissionFromTransaction(
-          txId,
-          commTypeVal,
-          commAmountNum,
-          currency,
-          commDesc,
-          debitAccount.id,
-          debitAccount.name,
-          new Date().toISOString()
-        );
-      }
-
-      await recalculateAllBalances();
-
-      const commLabel = commissionType !== "none" && commAmountNum > 0
-        ? `\nالعمولة: ${formatCurrency(commAmountNum, currency)} (${commissionType === "earned" ? "محصلة" : "علينا"})`
-        : "";
+      const existingRaw = await AsyncStorage.getItem(PENDING_OUTGOING_KEY);
+      const existing: PendingOutgoingRecord[] = existingRaw ? JSON.parse(existingRaw) : [];
+      existing.push(pendingRecord);
+      await AsyncStorage.setItem(PENDING_OUTGOING_KEY, JSON.stringify(existing));
 
       Alert.alert(
         "تم الإرسال",
-        `تم إرسال الحوالة إلى ${selectedAgent.name} بنجاح\n\nالمبلغ: ${formatCurrency(amountNum, currency)}\nالمستفيد: ${beneficiaryName.trim()}\nمن حساب: ${debitAccount.name}${commLabel}`,
+        `تم إرسال طلب الحوالة إلى ${selectedAgent.name}\n\nالمبلغ: ${formatCurrency(amountNum, currency)}\nالمستفيد: ${beneficiaryName.trim()}\n\nبانتظار موافقة المكتب الآخر — ستُسجَّل القيود تلقائياً عند الموافقة.`,
         [{ text: "حسناً", onPress: () => navigation.goBack() }]
       );
     } catch (e: any) {

@@ -46,6 +46,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       ON agent_pair_requests (from_peer_id, to_peer_id)
       WHERE status = 'pending'`);
 
+    await pool.query(`CREATE TABLE IF NOT EXISTS peer_registry (
+      peer_id TEXT PRIMARY KEY,
+      office_name TEXT,
+      last_seen TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )`);
+
     await pool.query(`CREATE TABLE IF NOT EXISTS peer_transfers (
       id TEXT PRIMARY KEY,
       from_peer_id TEXT NOT NULL,
@@ -743,6 +749,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ─── شبكة الوكلاء P2P ──────────────────────────────────────────────────────
 
+  app.post("/api/network/register-peer", async (req: Request, res: Response) => {
+    try {
+      const { peerId, officeName } = req.body;
+      if (!peerId) return res.status(400).json({ error: "peerId مطلوب" });
+      await pool.query(
+        `INSERT INTO peer_registry (peer_id, office_name, last_seen)
+         VALUES ($1, $2, NOW())
+         ON CONFLICT (peer_id) DO UPDATE SET office_name = $2, last_seen = NOW()`,
+        [peerId, officeName || ""]
+      );
+      res.json({ success: true });
+    } catch (e: any) {
+      res.status(500).json({ error: "فشل التسجيل" });
+    }
+  });
+
   function generateTransferId(): string {
     return "TRF-" + Math.floor(100000000 + Math.random() * 900000000).toString();
   }
@@ -760,7 +782,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const id = generateTransferId();
       const result = await pool.query(
         `INSERT INTO peer_transfers (id, from_peer_id, to_peer_id, from_office_name, sender_name, beneficiary_name, beneficiary_phone, amount, currency, receiving_city, notes, commission, commission_currency, status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending') RETURNING *`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'awaiting_approval') RETURNING *`,
         [id, fromPeerId, toPeerId, fromOfficeName, senderName, beneficiaryName, beneficiaryPhone || null, amount, currency, receivingCity || null, notes || null, commission || 0, commissionCurrency || currency]
       );
       const row = result.rows[0];
@@ -889,17 +911,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/network/transfers/:id/approve", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const check = await pool.query("SELECT status FROM peer_transfers WHERE id = $1", [id]);
+      if (check.rows.length === 0) return res.status(404).json({ error: "الحوالة غير موجودة" });
+      if (check.rows[0].status !== "awaiting_approval") return res.status(400).json({ error: "الحوالة ليست بانتظار الموافقة" });
+      const result = await pool.query(
+        "UPDATE peer_transfers SET status = 'pending' WHERE id = $1 RETURNING *", [id]
+      );
+      const row = result.rows[0];
+      res.json({
+        id: row.id, fromPeerId: row.from_peer_id, toPeerId: row.to_peer_id, fromOfficeName: row.from_office_name,
+        senderName: row.sender_name, beneficiaryName: row.beneficiary_name, beneficiaryPhone: row.beneficiary_phone,
+        amount: parseFloat(row.amount), currency: row.currency, receivingCity: row.receiving_city, notes: row.notes,
+        commission: parseFloat(row.commission), commissionCurrency: row.commission_currency,
+        status: row.status, createdAt: row.created_at,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: "فشل الموافقة", details: error.message });
+    }
+  });
+
+  app.post("/api/network/transfers/:id/reject", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const check = await pool.query("SELECT status FROM peer_transfers WHERE id = $1", [id]);
+      if (check.rows.length === 0) return res.status(404).json({ error: "الحوالة غير موجودة" });
+      if (check.rows[0].status === "delivered") return res.status(400).json({ error: "لا يمكن رفض حوالة مُسلَّمة" });
+      await pool.query("UPDATE peer_transfers SET status = 'rejected' WHERE id = $1", [id]);
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: "فشل الرفض", details: error.message });
+    }
+  });
+
   // ─── طلبات الربط بين المكاتب ──────────────────────────────────────────────
 
   function generatePairRequestId(): string {
     return "REQ-" + Math.floor(100000000 + Math.random() * 900000000).toString();
   }
 
+  app.get("/api/network/pair-requests/sent", async (req: Request, res: Response) => {
+    try {
+      const { fromPeerId } = req.query;
+      if (!fromPeerId) return res.status(400).json({ error: "fromPeerId مطلوب" });
+      const result = await pool.query(
+        "SELECT * FROM agent_pair_requests WHERE from_peer_id = $1 ORDER BY created_at DESC LIMIT 50",
+        [fromPeerId]
+      );
+      res.json(result.rows.map((row: any) => ({
+        id: row.id, fromPeerId: row.from_peer_id, fromOfficeName: row.from_office_name,
+        toPeerId: row.to_peer_id, status: row.status, createdAt: row.created_at,
+      })));
+    } catch (error: any) {
+      res.status(500).json({ error: "فشل جلب الطلبات المرسلة" });
+    }
+  });
+
   app.post("/api/network/pair-requests", async (req: Request, res: Response) => {
     try {
       const { fromPeerId, fromOfficeName, toPeerId } = req.body;
       if (!fromPeerId || !toPeerId) return res.status(400).json({ error: "بيانات ناقصة: fromPeerId و toPeerId مطلوبان" });
       if (fromPeerId === toPeerId) return res.status(400).json({ error: "لا يمكن إرسال طلب ربط لنفسك" });
+
+      // التحقق من وجود المعرف في سجل الأجهزة
+      const registry = await pool.query("SELECT peer_id FROM peer_registry WHERE peer_id = $1", [toPeerId]);
+      if (registry.rows.length === 0) {
+        return res.status(404).json({ error: "لا يوجد مكتب بهذا المعرف — تأكد من صحة الكود", code: "PEER_NOT_FOUND" });
+      }
 
       const existing = await pool.query(
         "SELECT id FROM agent_pair_requests WHERE from_peer_id = $1 AND to_peer_id = $2 AND status = 'pending'",
