@@ -161,8 +161,9 @@ export default function IncomingNetworkTransfersScreen() {
         return;
       }
 
-      // إيجاد الوكيل المرسِل عبر peerId
-      let agent = agents.find((a) => a.peerId === transfer.fromPeerId);
+      // إيجاد الوكيل المرسِل عبر peerId (مقارنة غير حساسة للحالة وبدون مسافات)
+      const normFromPeerId = transfer.fromPeerId.trim().toUpperCase();
+      let agent = agents.find((a) => a.peerId.trim().toUpperCase() === normFromPeerId);
       let agentAccount = agent?.accountId ? await getAccountById(agent.accountId) : null;
 
       // إذا الوكيل موجود لكن بدون حساب مربوط — أنشئ له حساباً تلقائياً
