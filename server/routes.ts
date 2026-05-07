@@ -42,6 +42,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       status TEXT DEFAULT 'pending',
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )`);
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS agent_pair_requests_pending_unique
+      ON agent_pair_requests (from_peer_id, to_peer_id)
+      WHERE status = 'pending'`);
 
     await pool.query(`CREATE TABLE IF NOT EXISTS peer_transfers (
       id TEXT PRIMARY KEY,
@@ -941,10 +944,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { status } = req.body;
       if (!["accepted", "rejected"].includes(status)) return res.status(400).json({ error: "حالة غير صالحة" });
       const result = await pool.query(
-        "UPDATE agent_pair_requests SET status = $1 WHERE id = $2 RETURNING *",
+        "UPDATE agent_pair_requests SET status = $1 WHERE id = $2 AND status = 'pending' RETURNING *",
         [status, id]
       );
-      if (result.rows.length === 0) return res.status(404).json({ error: "الطلب غير موجود" });
+      if (result.rows.length === 0) return res.status(404).json({ error: "الطلب غير موجود أو تمت معالجته مسبقاً" });
       const row = result.rows[0];
       res.json({ id: row.id, fromPeerId: row.from_peer_id, fromOfficeName: row.from_office_name, toPeerId: row.to_peer_id, status: row.status, createdAt: row.created_at });
     } catch (error: any) {
