@@ -59,6 +59,7 @@ export default function AgentsScreen() {
   const [peerId, setPeerId] = useState("");
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("");
+  const [address, setAddress] = useState("");
   const [notes, setNotes] = useState("");
   const [tiers, setTiers] = useState<CommissionTier[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -210,6 +211,7 @@ export default function AgentsScreen() {
     setPeerId(prefill?.peerId || "");
     setPhone("");
     setCity("");
+    setAddress("");
     setNotes("");
     setTiers([]);
     setAccountSearch("");
@@ -225,6 +227,7 @@ export default function AgentsScreen() {
     setPeerId(prefill.peerId);
     setPhone("");
     setCity("");
+    setAddress("");
     setNotes("");
     setTiers([]);
     setAccountSearch("");
@@ -241,6 +244,7 @@ export default function AgentsScreen() {
     setPeerId(agent.peerId);
     setPhone(agent.phone || "");
     setCity(agent.city || "");
+    setAddress(agent.address || "");
     setNotes(agent.notes || "");
     setTiers([...agent.commissionTiers]);
     setAccountSearch("");
@@ -265,14 +269,12 @@ export default function AgentsScreen() {
     if (!name.trim()) { Alert.alert("خطأ", "اختر اسم الوكيل / المكتب"); return; }
     if (!peerId.trim()) { Alert.alert("خطأ", "أدخل معرف الوكيل (Peer ID)"); return; }
 
-    // الحساب إلزامي دائماً عند إضافة وكيل جديد (الطرف الأول والثاني)
+    // الحساب إلزامي دائماً
     if (!selectedAccountId) { Alert.alert("خطأ", "يجب اختيار الحساب المرتبط بهذا الوكيل"); return; }
 
-    // عند قبول طلب ربط: الموبايل والمدينة إلزاميتان أيضاً
-    if (pendingAcceptReq) {
-      if (!phone.trim()) { Alert.alert("خطأ", "يجب إدخال رقم الموبايل"); return; }
-      if (!city.trim()) { Alert.alert("خطأ", "يجب اختيار المدينة"); return; }
-    }
+    // الموبايل والمدينة إلزاميتان دائماً
+    if (!phone.trim()) { Alert.alert("خطأ", "يجب إدخال رقم الموبايل"); return; }
+    if (!city.trim()) { Alert.alert("خطأ", "يجب اختيار المدينة"); return; }
 
     const agent: Agent = {
       id: editingAgent?.id || generateId(),
@@ -281,6 +283,7 @@ export default function AgentsScreen() {
       peerId: peerId.trim().toUpperCase(),
       phone: phone.trim() || undefined,
       city: city.trim() || undefined,
+      address: address.trim() || undefined,
       notes: notes.trim() || undefined,
       commissionTiers: tiers,
       createdAt: editingAgent?.createdAt || new Date().toISOString(),
@@ -468,7 +471,26 @@ export default function AgentsScreen() {
             ) : null}
           </View>
           <ThemedText type="small" style={{ color: theme.textSecondary, fontFamily: "monospace" }}>{item.peerId}</ThemedText>
-          {item.city ? <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.city}</ThemedText> : null}
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 }}>
+            {item.phone ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                <Feather name="phone" size={11} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.phone}</ThemedText>
+              </View>
+            ) : null}
+            {item.city ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                <Feather name="map-pin" size={11} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.city}</ThemedText>
+              </View>
+            ) : null}
+            {item.address ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                <Feather name="home" size={11} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.address}</ThemedText>
+              </View>
+            ) : null}
+          </View>
         </View>
         <Pressable
           onPress={(e) => { e.stopPropagation(); setAgentQrModal(item); }}
@@ -883,11 +905,9 @@ export default function AgentsScreen() {
           </ThemedText>
 
           {/* الهاتف */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-            رقم الهاتف{pendingAcceptReq ? " *" : ""}
-          </ThemedText>
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>رقم الهاتف *</ThemedText>
           <TextInput
-            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: phone.trim() ? theme.primary + "80" : theme.error + "60" }]}
             placeholder="رقم الهاتف"
             placeholderTextColor={theme.textSecondary}
             value={phone}
@@ -898,9 +918,7 @@ export default function AgentsScreen() {
           />
 
           {/* المدينة */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
-            المدينة{pendingAcceptReq ? " *" : ""}
-          </ThemedText>
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>المدينة *</ThemedText>
           <Pressable
             onPress={() => { setShowCityDropdown(!showCityDropdown); setShowAccountDropdown(false); }}
             style={[styles.selectorBtn, { backgroundColor: theme.backgroundSecondary, borderColor: showCityDropdown ? theme.primary : (city ? theme.primary + "80" : theme.border) }]}
@@ -938,6 +956,18 @@ export default function AgentsScreen() {
               )}
             </View>
           ) : null}
+
+          {/* العنوان */}
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>العنوان</ThemedText>
+          <TextInput
+            style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+            placeholder="عنوان المكتب أو الوكيل"
+            placeholderTextColor={theme.textSecondary}
+            value={address}
+            onChangeText={setAddress}
+            textAlign="right"
+            onFocus={() => { setShowAccountDropdown(false); setShowCityDropdown(false); }}
+          />
 
           {/* الملاحظات */}
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>ملاحظات</ThemedText>

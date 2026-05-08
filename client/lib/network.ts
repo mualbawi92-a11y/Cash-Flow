@@ -18,6 +18,7 @@ export interface Agent {
   peerId: string;
   phone?: string;
   city?: string;
+  address?: string;
   notes?: string;
   commissionTiers: CommissionTier[];
   createdAt: string;
