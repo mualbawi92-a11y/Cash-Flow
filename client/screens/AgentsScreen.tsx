@@ -240,9 +240,11 @@ export default function AgentsScreen() {
     if (!name.trim()) { Alert.alert("خطأ", "اختر اسم الوكيل / المكتب"); return; }
     if (!peerId.trim()) { Alert.alert("خطأ", "أدخل معرف الوكيل (Peer ID)"); return; }
 
-    // عند قبول طلب ربط: الحساب والموبايل والمدينة إلزامية
+    // الحساب إلزامي دائماً عند إضافة وكيل جديد (الطرف الأول والثاني)
+    if (!selectedAccountId) { Alert.alert("خطأ", "يجب اختيار الحساب المرتبط بهذا الوكيل"); return; }
+
+    // عند قبول طلب ربط: الموبايل والمدينة إلزاميتان أيضاً
     if (pendingAcceptReq) {
-      if (!selectedAccountId) { Alert.alert("خطأ", "يجب اختيار الحساب المرتبط بهذا الوكيل"); return; }
       if (!phone.trim()) { Alert.alert("خطأ", "يجب إدخال رقم الموبايل"); return; }
       if (!city.trim()) { Alert.alert("خطأ", "يجب اختيار المدينة"); return; }
     }
@@ -726,7 +728,7 @@ export default function AgentsScreen() {
           ) : null}
 
           {/* اسم الوكيل */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>اسم الوكيل / المكتب *</ThemedText>
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>اسم الوكيل / المكتب * (الحساب إلزامي)</ThemedText>
           <Pressable
             onPress={() => { setShowAccountDropdown(!showAccountDropdown); setShowCityDropdown(false); }}
             style={[styles.selectorBtn, { backgroundColor: theme.backgroundSecondary, borderColor: showAccountDropdown ? theme.primary : (name ? theme.primary + "80" : theme.border) }]}
