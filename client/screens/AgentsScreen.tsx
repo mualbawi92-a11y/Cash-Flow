@@ -458,7 +458,7 @@ export default function AgentsScreen() {
         </View>
         <View style={{ flex: 1, marginRight: Spacing.sm }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <ThemedText type="h4">{item.name}</ThemedText>
+            <ThemedText type="h4">{item.accountId ? (accounts.find((a) => a.id === item.accountId)?.name || item.name) : item.name}</ThemedText>
             {statusLabel ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: statusColor + "20", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
                 <Feather name={statusIcon as any} size={11} color={statusColor} />
