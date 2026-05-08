@@ -235,7 +235,8 @@ export default function AgentsScreen() {
 
   const openEdit = (agent: Agent) => {
     setEditingAgent(agent);
-    setName(agent.name);
+    const linkedAccount = accounts.find((a) => a.id === agent.accountId);
+    setName(linkedAccount?.name || agent.name);
     setSelectedAccountId(agent.accountId || null);
     setPeerId(agent.peerId);
     setPhone(agent.phone || "");
@@ -250,7 +251,7 @@ export default function AgentsScreen() {
 
   const handleSelectAccount = (account: Account) => {
     setSelectedAccountId(account.id);
-    if (!name.trim()) setName(account.name);
+    setName(account.name);
     setShowAccountDropdown(false);
     setAccountSearch("");
   };
