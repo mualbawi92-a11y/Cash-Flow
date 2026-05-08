@@ -20,7 +20,7 @@ import {
   Agent, CommissionTier, AgentPairRequest,
   getAgents, saveAgent, deleteAgent, getOrCreatePeerId,
   sendPairRequest, getIncomingPairRequests, respondToPairRequest,
-  registerPeer, getSentPairRequests,
+  registerPeer, getSentPairRequests, checkAgentHasTransfers,
 } from "@/lib/network";
 import { usePairRequests } from "@/contexts/PairRequestsContext";
 import { formatAmountInput, parseAmountInput, Account } from "@/types/transaction";
@@ -90,6 +90,7 @@ export default function AgentsScreen() {
 
   // ── تأكيد الحذف ──────────────────────────────────────────────────────────
   const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Agent | null>(null);
 
   // ── طلب ربط معلق (قيد القبول) ────────────────────────────────────────────
   const [pendingAcceptReq, setPendingAcceptReq] = useState<AgentPairRequest | null>(null);
@@ -308,14 +309,40 @@ export default function AgentsScreen() {
     load();
   };
 
-  const handleDelete = (agent: Agent) => {
-    setDeleteTarget(agent);
+  const handleDelete = async (agent: Agent) => {
+    const hasTransfers = await checkAgentHasTransfers(agent.peerId, myPeerId);
+    if (hasTransfers) {
+      Alert.alert(
+        "لا يمكن حذف الوكيل",
+        `الوكيل "${agent.name}" لديه حوالات مسجّلة. هل تريد إلغاءه بدلاً من حذفه؟ (ستبقى جميع الحوالات القديمة)`,
+        [
+          { text: "لا", style: "cancel" },
+          { text: "إلغاء الوكيل", style: "destructive", onPress: () => setCancelTarget(agent) },
+        ]
+      );
+    } else {
+      setDeleteTarget(agent);
+    }
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
     await deleteAgent(deleteTarget.id);
     setDeleteTarget(null);
+    load();
+  };
+
+  const confirmCancelAgent = async () => {
+    if (!cancelTarget) return;
+    const updated: Agent = { ...cancelTarget, status: "cancelled" };
+    await saveAgent(updated);
+    setCancelTarget(null);
+    load();
+  };
+
+  const reactivateAgent = async (agent: Agent) => {
+    const updated: Agent = { ...agent, status: "active" };
+    await saveAgent(updated);
     load();
   };
 
@@ -462,8 +489,15 @@ export default function AgentsScreen() {
         </View>
         <View style={{ flex: 1, marginRight: Spacing.sm }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <ThemedText type="h4">{item.accountId ? (accounts.find((a) => a.id === item.accountId)?.name || item.name) : item.name}</ThemedText>
-            {statusLabel ? (
+            <ThemedText type="h4" style={item.status === "cancelled" ? { color: theme.textSecondary, textDecorationLine: "line-through" } : undefined}>
+              {item.accountId ? (accounts.find((a) => a.id === item.accountId)?.name || item.name) : item.name}
+            </ThemedText>
+            {item.status === "cancelled" ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "#EF444420", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
+                <Feather name="slash" size={11} color="#EF4444" />
+                <ThemedText type="small" style={{ color: "#EF4444", fontWeight: "700", fontSize: 11 }}>ملغي</ThemedText>
+              </View>
+            ) : statusLabel ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: statusColor + "20", borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
                 <Feather name={statusIcon as any} size={11} color={statusColor} />
                 <ThemedText type="small" style={{ color: statusColor, fontWeight: "700", fontSize: 11 }}>{statusLabel}</ThemedText>
@@ -499,9 +533,19 @@ export default function AgentsScreen() {
         >
           <Feather name="grid" size={18} color={theme.primary} />
         </Pressable>
-        <Pressable onPress={(e) => { e.stopPropagation(); handleDelete(item); }} style={styles.deleteBtn}>
-          <Feather name="trash-2" size={18} color={theme.error} />
-        </Pressable>
+        {item.status === "cancelled" ? (
+          <Pressable
+            onPress={(e) => { e.stopPropagation(); reactivateAgent(item); }}
+            style={[styles.deleteBtn, { backgroundColor: "#10B98120", borderRadius: BorderRadius.md, paddingHorizontal: Spacing.sm }]}
+            testID={`button-agent-reactivate-${item.id}`}
+          >
+            <Feather name="refresh-cw" size={16} color="#10B981" />
+          </Pressable>
+        ) : (
+          <Pressable onPress={(e) => { e.stopPropagation(); handleDelete(item); }} style={styles.deleteBtn}>
+            <Feather name="trash-2" size={18} color={theme.error} />
+          </Pressable>
+        )}
       </View>
       {(item.commissionTiers || []).length > 0 ? (
         <View style={[styles.tiersPreview, { backgroundColor: theme.backgroundSecondary }]}>
@@ -1194,6 +1238,35 @@ export default function AgentsScreen() {
               <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>حفظ الشريحة</ThemedText>
             </Pressable>
           </ScrollView>
+        </View>
+      </Modal>
+
+      {/* مودال تأكيد إلغاء الوكيل */}
+      <Modal visible={cancelTarget !== null} transparent animationType="fade" onRequestClose={() => setCancelTarget(null)}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: Spacing.xl }}>
+          <View style={{ backgroundColor: theme.backgroundRoot, borderRadius: BorderRadius.xl, padding: Spacing.xl, width: "100%", maxWidth: 340 }}>
+            <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: "#EF444415", alignItems: "center", justifyContent: "center", alignSelf: "center", marginBottom: Spacing.md }}>
+              <Feather name="slash" size={24} color="#EF4444" />
+            </View>
+            <ThemedText type="h3" style={{ textAlign: "center", marginBottom: Spacing.sm }}>إلغاء الوكيل</ThemedText>
+            <ThemedText type="body" style={{ textAlign: "center", color: theme.textSecondary, marginBottom: Spacing.xl }}>
+              سيُعلَّم الوكيل "{cancelTarget?.name}" كـ"ملغي" وستبقى جميع حوالاته السابقة. يمكنك إعادة تفعيله لاحقاً.
+            </ThemedText>
+            <View style={{ flexDirection: "row", gap: Spacing.md }}>
+              <Pressable
+                onPress={() => setCancelTarget(null)}
+                style={{ flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: theme.border, alignItems: "center" }}
+              >
+                <ThemedText type="body">تراجع</ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={confirmCancelAgent}
+                style={{ flex: 1, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, backgroundColor: "#EF4444", alignItems: "center" }}
+              >
+                <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>إلغاء الوكيل</ThemedText>
+              </Pressable>
+            </View>
+          </View>
         </View>
       </Modal>
 

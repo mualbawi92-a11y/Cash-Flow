@@ -22,6 +22,7 @@ export interface Agent {
   notes?: string;
   commissionTiers: CommissionTier[];
   createdAt: string;
+  status?: "active" | "cancelled";
 }
 
 export interface PeerTransfer {
@@ -124,6 +125,24 @@ export async function deleteAgent(id: string): Promise<void> {
   const agents = await getAgents();
   const filtered = agents.filter((a) => a.id !== id);
   await AsyncStorage.setItem(AGENTS_KEY, JSON.stringify(filtered));
+}
+
+export async function checkAgentHasTransfers(agentPeerId: string, myPeerId: string): Promise<boolean> {
+  try {
+    const apiUrl = getApiUrl();
+    const [outRes, inRes] = await Promise.all([
+      fetch(new URL(`/api/network/transfers/outgoing?peerId=${myPeerId}`, apiUrl)),
+      fetch(new URL(`/api/network/transfers/incoming?peerId=${myPeerId}`, apiUrl)),
+    ]);
+    const [outData, inData] = await Promise.all([outRes.json(), inRes.json()]);
+    const out: any[] = Array.isArray(outData) ? outData : (outData.transfers || []);
+    const inc: any[] = Array.isArray(inData) ? inData : (inData.transfers || []);
+    const peer = agentPeerId.trim().toUpperCase();
+    return out.some((t: any) => (t.to_peer_id || t.toPeerId || "").toUpperCase() === peer)
+        || inc.some((t: any) => (t.from_peer_id || t.fromPeerId || "").toUpperCase() === peer);
+  } catch {
+    return false;
+  }
 }
 
 export async function getAgentById(id: string): Promise<Agent | null> {
