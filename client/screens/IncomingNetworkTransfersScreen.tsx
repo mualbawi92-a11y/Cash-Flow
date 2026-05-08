@@ -585,9 +585,6 @@ export default function IncomingNetworkTransfersScreen() {
     }
   }, [rejectTarget]);
 
-  // ─── حوالة تيست ──────────────────────────────────────────────────────────────
-  const [sendingTest, setSendingTest] = useState(false);
-
   const handleCancelNetwork = (transfer: PeerTransfer) => {
     Alert.alert("إلغاء", "هل تريد إلغاء هذه الحوالة؟", [
       { text: "لا", style: "cancel" },
@@ -803,16 +800,6 @@ export default function IncomingNetworkTransfersScreen() {
                     <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700", flex: 1 }}>
                       منتظرة التسليم {pendingNetwork.length > 0 ? `(${pendingNetwork.length})` : ""}
                     </ThemedText>
-                    <Pressable
-                      onPress={handleSendTest}
-                      disabled={sendingTest}
-                      style={[styles.testBtn, { backgroundColor: theme.warning + "20", borderColor: theme.warning + "60" }]}
-                    >
-                      <Feather name="zap" size={11} color={theme.warning} />
-                      <ThemedText type="small" style={{ color: theme.warning, fontSize: 11 }}>
-                        {sendingTest ? "..." : "إنشاء تيست"}
-                      </ThemedText>
-                    </Pressable>
                   </View>
                   {pendingNetwork.map(renderPendingCard)}
                 </View>
@@ -851,7 +838,7 @@ export default function IncomingNetworkTransfersScreen() {
                       </ThemedText>
                     </View>
                     <View style={styles.pendingBody}>
-                      <ThemedText type="small" style={{ color: "#B71C1C" }}>إلى: {item.agentName}</ThemedText>
+                      <ThemedText type="small" style={{ color: "#B71C1C" }}>معرف الوجهة: {item.toPeerId}</ThemedText>
                       <View style={styles.nameRow}>
                         <View style={styles.nameBlock}>
                           <ThemedText type="small" style={{ color: "#B71C1C" }}>المرسل</ThemedText>
