@@ -21,6 +21,7 @@ import {
   getAgents, saveAgent, deleteAgent, getOrCreatePeerId,
   sendPairRequest, getIncomingPairRequests, respondToPairRequest,
   registerPeer, getSentPairRequests, checkAgentHasTransfers,
+  cancelPartnership, getCancelledPartnerships,
 } from "@/lib/network";
 import { usePairRequests } from "@/contexts/PairRequestsContext";
 import { formatAmountInput, parseAmountInput, Account } from "@/types/transaction";
@@ -121,13 +122,38 @@ export default function AgentsScreen() {
 
     if (pid) {
       const officeName = settings.company?.name || "مكتبي";
-      const [requests, sent] = await Promise.all([
+      const [requests, sent, cancelledList] = await Promise.all([
         getIncomingPairRequests(pid),
         getSentPairRequests(pid),
+        getCancelledPartnerships(pid),
       ]);
       setPairRequests(requests);
       setSentRequests(sent);
       registerPeer(pid, officeName);
+
+      // تحديث تلقائي: إذا الطرف الثاني ألغى الشراكة، نعلّم الوكيل محلياً كـ"ملغي"
+      if (cancelledList.length > 0) {
+        const currentAgents = await getAgents();
+        let changed = false;
+        for (const cancelled of cancelledList) {
+          const otherPeerId = cancelled.fromPeerId === pid ? cancelled.toPeerId : cancelled.fromPeerId;
+          const agent = currentAgents.find((a) => a.peerId.toUpperCase() === otherPeerId.toUpperCase());
+          if (agent && agent.status !== "cancelled") {
+            agent.status = "cancelled";
+            await saveAgent(agent);
+            changed = true;
+          }
+        }
+        if (changed) {
+          const updatedAgents = await getAgents();
+          setAgents(updatedAgents);
+          Alert.alert(
+            "إشعار إلغاء شراكة",
+            "قام أحد الوكلاء بإلغاء التعامل معك. تم تحديث قائمة الوكلاء.",
+            [{ text: "حسناً" }]
+          );
+        }
+      }
     }
   }, []);
 
@@ -333,6 +359,10 @@ export default function AgentsScreen() {
     if (!cancelTarget) return;
     const updated: Agent = { ...cancelTarget, status: "cancelled" };
     await saveAgent(updated);
+    // إشعار الطرف الثاني بإلغاء الشراكة عبر السيرفر
+    if (myPeerId && cancelTarget.peerId) {
+      await cancelPartnership(myPeerId, cancelTarget.peerId);
+    }
     setCancelTarget(null);
     load();
   };

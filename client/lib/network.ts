@@ -130,18 +130,42 @@ export async function deleteAgent(id: string): Promise<void> {
 export async function checkAgentHasTransfers(agentPeerId: string, myPeerId: string): Promise<boolean> {
   try {
     const apiUrl = getApiUrl();
+    const peer = agentPeerId.trim().toUpperCase();
+    const me = myPeerId.trim().toUpperCase();
+    if (!peer || !me) return false;
     const [outRes, inRes] = await Promise.all([
-      fetch(new URL(`/api/network/transfers/outgoing?peerId=${myPeerId}`, apiUrl)),
-      fetch(new URL(`/api/network/transfers/incoming?peerId=${myPeerId}`, apiUrl)),
+      fetch(new URL(`/api/network/transfers/outgoing/${me}`, apiUrl)),
+      fetch(new URL(`/api/network/transfers/incoming/${me}`, apiUrl)),
     ]);
     const [outData, inData] = await Promise.all([outRes.json(), inRes.json()]);
-    const out: any[] = Array.isArray(outData) ? outData : (outData.transfers || []);
-    const inc: any[] = Array.isArray(inData) ? inData : (inData.transfers || []);
-    const peer = agentPeerId.trim().toUpperCase();
+    const out: any[] = Array.isArray(outData) ? outData : [];
+    const inc: any[] = Array.isArray(inData) ? inData : [];
     return out.some((t: any) => (t.to_peer_id || t.toPeerId || "").toUpperCase() === peer)
         || inc.some((t: any) => (t.from_peer_id || t.fromPeerId || "").toUpperCase() === peer);
   } catch {
     return false;
+  }
+}
+
+export async function cancelPartnership(myPeerId: string, agentPeerId: string): Promise<void> {
+  try {
+    const apiUrl = getApiUrl();
+    await fetch(new URL("/api/network/pair-requests/cancel-partnership", apiUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ myPeerId, agentPeerId }),
+    });
+  } catch { /* نتجاهل الخطأ — الإلغاء المحلي يتم دائماً */ }
+}
+
+export async function getCancelledPartnerships(myPeerId: string): Promise<AgentPairRequest[]> {
+  try {
+    const apiUrl = getApiUrl();
+    const res = await fetch(new URL(`/api/network/pair-requests/cancelled?peerId=${encodeURIComponent(myPeerId)}`, apiUrl));
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
   }
 }
 

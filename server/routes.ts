@@ -1036,6 +1036,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ─── إلغاء شراكة (من أي طرف) ──────────────────────────────────────────────
+  app.post("/api/network/pair-requests/cancel-partnership", async (req: Request, res: Response) => {
+    try {
+      const { myPeerId, agentPeerId } = req.body;
+      if (!myPeerId || !agentPeerId) return res.status(400).json({ error: "myPeerId و agentPeerId مطلوبان" });
+      // يلغي الشراكة بغض النظر عن الاتجاه
+      const result = await pool.query(
+        `UPDATE agent_pair_requests SET status = 'partnership_cancelled'
+         WHERE status IN ('accepted','pending')
+           AND ((from_peer_id = $1 AND to_peer_id = $2) OR (from_peer_id = $2 AND to_peer_id = $1))
+         RETURNING *`,
+        [myPeerId, agentPeerId]
+      );
+      res.json({ cancelled: result.rowCount ?? 0 });
+    } catch (error: any) {
+      res.status(500).json({ error: "فشل إلغاء الشراكة", details: error.message });
+    }
+  });
+
+  // ─── جلب الشراكات الملغاة من الطرف الآخر ──────────────────────────────────
+  app.get("/api/network/pair-requests/cancelled", async (req: Request, res: Response) => {
+    try {
+      const { peerId } = req.query;
+      if (!peerId) return res.status(400).json({ error: "peerId مطلوب" });
+      const result = await pool.query(
+        `SELECT * FROM agent_pair_requests
+         WHERE status = 'partnership_cancelled'
+           AND (from_peer_id = $1 OR to_peer_id = $1)
+         ORDER BY created_at DESC`,
+        [peerId]
+      );
+      res.json(result.rows.map((row: any) => ({
+        id: row.id, fromPeerId: row.from_peer_id, fromOfficeName: row.from_office_name,
+        toPeerId: row.to_peer_id, status: row.status, createdAt: row.created_at,
+      })));
+    } catch (error: any) {
+      res.status(500).json({ error: "فشل جلب الشراكات الملغاة" });
+    }
+  });
+
   // ─── نسخ احتياطي بالبريد الإلكتروني ───────────────────────────────────────
   app.post("/api/backup/email", async (req: Request, res: Response) => {
     const { email, password, backupData, fileName } = req.body;
