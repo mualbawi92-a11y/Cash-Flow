@@ -80,6 +80,9 @@ export default function AgentsScreen() {
   const [requestTargetPeerId, setRequestTargetPeerId] = useState("");
   const [requestTargetOfficeName, setRequestTargetOfficeName] = useState("");
   const [isSendingRequest, setIsSendingRequest] = useState(false);
+  const [requestAccountId, setRequestAccountId] = useState<string | null>(null);
+  const [requestAccountSearch, setRequestAccountSearch] = useState("");
+  const [showRequestAccountDropdown, setShowRequestAccountDropdown] = useState(false);
 
   // ── modal QR الوكيل ───────────────────────────────────────────────────────
   const [agentQrModal, setAgentQrModal] = useState<Agent | null>(null);
@@ -151,17 +154,23 @@ export default function AgentsScreen() {
     if (!target) { Alert.alert("خطأ", "أدخل معرف المكتب المراد الربط به"); return; }
     if (!PEER_ID_RE.test(target)) { Alert.alert("خطأ", "صيغة المعرف غير صحيحة (مثال: PEER-ABCD1234)"); return; }
     if (target === myPeerId) { Alert.alert("خطأ", "لا يمكن إرسال طلب ربط لنفسك"); return; }
+    if (!requestAccountId) { Alert.alert("خطأ", "يجب اختيار الحساب المرتبط بهذا الوكيل"); return; }
 
     setIsSendingRequest(true);
     try {
       await sendPairRequest(myPeerId, myOfficeName, target);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
 
+      const chosenAccId = requestAccountId;
+      const chosenAccName = accounts.find((a) => a.id === chosenAccId)?.name || "";
       setShowSendRequestModal(false);
       setRequestTargetPeerId("");
       setRequestTargetOfficeName("");
-      // افتح نموذج الوكيل لإكمال البيانات (حساب / موبايل / مدينة)
-      openNew({ peerId: target, name: requestTargetOfficeName.trim() || `وكيل - ${target}` });
+      setRequestAccountId(null);
+      setRequestAccountSearch("");
+      setShowRequestAccountDropdown(false);
+      // افتح نموذج الوكيل مع تعبئة الحساب المختار مسبقاً
+      openNewWithAccount({ peerId: target, name: requestTargetOfficeName.trim() || `وكيل - ${target}`, accountId: chosenAccId });
     } catch (err: any) {
       Alert.alert("خطأ", err.message || "فشل إرسال طلب الربط");
     } finally {
@@ -199,6 +208,21 @@ export default function AgentsScreen() {
     setName(prefill?.name || "");
     setSelectedAccountId(null);
     setPeerId(prefill?.peerId || "");
+    setPhone("");
+    setCity("");
+    setNotes("");
+    setTiers([]);
+    setAccountSearch("");
+    setShowAccountDropdown(false);
+    setShowCityDropdown(false);
+    setShowModal(true);
+  };
+
+  const openNewWithAccount = (prefill: { peerId: string; name: string; accountId: string }) => {
+    setEditingAgent(null);
+    setName(prefill.name);
+    setSelectedAccountId(prefill.accountId);
+    setPeerId(prefill.peerId);
     setPhone("");
     setCity("");
     setNotes("");
@@ -625,6 +649,57 @@ export default function AgentsScreen() {
               سيصله الطلب ويختار قبوله أو رفضه.
             </ThemedText>
           </View>
+
+          {/* حساب الوكيل */}
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>حساب الوكيل في دفاترك *</ThemedText>
+          <Pressable
+            onPress={() => setShowRequestAccountDropdown(!showRequestAccountDropdown)}
+            style={[styles.selectorBtn, { backgroundColor: theme.backgroundSecondary, borderColor: showRequestAccountDropdown ? theme.primary : (requestAccountId ? theme.primary + "80" : theme.error + "80") }]}
+          >
+            <View style={{ flex: 1 }}>
+              {requestAccountId ? (
+                <ThemedText type="body" style={{ color: theme.text }}>
+                  {accounts.find((a) => a.id === requestAccountId)?.name || "—"}
+                </ThemedText>
+              ) : (
+                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب المرتبط بهذا الوكيل...</ThemedText>
+              )}
+            </View>
+            <Feather name={showRequestAccountDropdown ? "chevron-up" : "chevron-down"} size={18} color={theme.textSecondary} />
+          </Pressable>
+
+          {showRequestAccountDropdown ? (
+            <View style={[styles.dropdown, { backgroundColor: theme.backgroundDefault, borderColor: theme.border, marginBottom: Spacing.sm }]}>
+              <TextInput
+                style={[styles.searchInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
+                placeholder="بحث عن حساب..."
+                placeholderTextColor={theme.textSecondary}
+                value={requestAccountSearch}
+                onChangeText={setRequestAccountSearch}
+                textAlign="right"
+                autoFocus
+              />
+              <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+                {accounts.filter((a) => a.name.toLowerCase().includes(requestAccountSearch.toLowerCase())).length === 0 ? (
+                  <View style={styles.dropdownEmpty}>
+                    <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>لا توجد حسابات مطابقة</ThemedText>
+                  </View>
+                ) : accounts.filter((a) => a.name.toLowerCase().includes(requestAccountSearch.toLowerCase())).map((acc) => (
+                  <Pressable
+                    key={acc.id}
+                    onPress={() => { setRequestAccountId(acc.id); setRequestAccountSearch(""); setShowRequestAccountDropdown(false); }}
+                    style={[styles.dropdownItem, { borderBottomColor: theme.border, backgroundColor: requestAccountId === acc.id ? theme.primary + "15" : "transparent" }]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <ThemedText type="body" style={{ color: theme.text, fontWeight: requestAccountId === acc.id ? "700" : "400" }}>{acc.name}</ThemedText>
+                      <ThemedText type="small" style={{ color: theme.textSecondary }}>{ACCOUNT_TYPE_LABELS[acc.type] || acc.type} · {acc.currency}</ThemedText>
+                    </View>
+                    {requestAccountId === acc.id ? <Feather name="check" size={16} color={theme.primary} /> : null}
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
 
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>معرف المكتب الوجهة (Peer ID) *</ThemedText>
           <View style={styles.peerIdRow}>
