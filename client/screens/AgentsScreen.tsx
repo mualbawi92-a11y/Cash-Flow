@@ -314,11 +314,8 @@ export default function AgentsScreen() {
     if (hasTransfers) {
       Alert.alert(
         "لا يمكن حذف الوكيل",
-        `الوكيل "${agent.name}" لديه حوالات مسجّلة. هل تريد إلغاءه بدلاً من حذفه؟ (ستبقى جميع الحوالات القديمة)`,
-        [
-          { text: "لا", style: "cancel" },
-          { text: "إلغاء الوكيل", style: "destructive", onPress: () => setCancelTarget(agent) },
-        ]
+        `الوكيل "${agent.name}" لديه حوالات مسجّلة. استخدم زر الإلغاء (⊘) لإيقاف التعامل مع الاحتفاظ بالسجلات.`,
+        [{ text: "حسناً", style: "cancel" }]
       );
     } else {
       setDeleteTarget(agent);
@@ -536,15 +533,28 @@ export default function AgentsScreen() {
         {item.status === "cancelled" ? (
           <Pressable
             onPress={(e) => { e.stopPropagation(); reactivateAgent(item); }}
-            style={[styles.deleteBtn, { backgroundColor: "#10B98120", borderRadius: BorderRadius.md, paddingHorizontal: Spacing.sm }]}
+            style={[styles.agentActionBtn, { backgroundColor: "#10B98120" }]}
             testID={`button-agent-reactivate-${item.id}`}
           >
-            <Feather name="refresh-cw" size={16} color="#10B981" />
+            <Feather name="refresh-cw" size={15} color="#10B981" />
           </Pressable>
         ) : (
-          <Pressable onPress={(e) => { e.stopPropagation(); handleDelete(item); }} style={styles.deleteBtn}>
-            <Feather name="trash-2" size={18} color={theme.error} />
-          </Pressable>
+          <>
+            <Pressable
+              onPress={(e) => { e.stopPropagation(); setCancelTarget(item); }}
+              style={[styles.agentActionBtn, { backgroundColor: "#F59E0B20" }]}
+              testID={`button-agent-cancel-${item.id}`}
+            >
+              <Feather name="slash" size={15} color="#F59E0B" />
+            </Pressable>
+            <Pressable
+              onPress={(e) => { e.stopPropagation(); handleDelete(item); }}
+              style={[styles.agentActionBtn, { backgroundColor: theme.error + "15" }]}
+              testID={`button-agent-delete-${item.id}`}
+            >
+              <Feather name="trash-2" size={15} color={theme.error} />
+            </Pressable>
+          </>
         )}
       </View>
       {(item.commissionTiers || []).length > 0 ? (
@@ -1307,6 +1317,7 @@ const styles = StyleSheet.create({
   agentHeader: { flexDirection: "row", alignItems: "center" },
   agentIcon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", marginLeft: Spacing.md },
   agentQrBtn: { width: 36, height: 36, borderRadius: BorderRadius.md, borderWidth: 1, alignItems: "center", justifyContent: "center", marginLeft: Spacing.xs },
+  agentActionBtn: { width: 34, height: 34, borderRadius: BorderRadius.md, alignItems: "center", justifyContent: "center", marginLeft: Spacing.xs },
   deleteBtn: { padding: Spacing.sm },
   agentQrOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: Spacing.xl },
   agentQrBox: { width: "100%", maxWidth: 340, borderRadius: BorderRadius.xl, borderWidth: 1, padding: Spacing.xl },
