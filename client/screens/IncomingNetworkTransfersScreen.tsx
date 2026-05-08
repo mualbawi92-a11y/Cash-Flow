@@ -98,6 +98,7 @@ export default function IncomingNetworkTransfersScreen() {
 
   const [deliveredTxns, setDeliveredTxns] = useState<Transaction[]>([]);
   const [outgoingTxns, setOutgoingTxns] = useState<Transaction[]>([]);
+  const [rejectedOutgoing, setRejectedOutgoing] = useState<PeerTransfer[]>([]);
   const [pendingNetwork, setPendingNetwork] = useState<PeerTransfer[]>([]);
   const [awaitingApproval, setAwaitingApproval] = useState<PeerTransfer[]>([]);
   const [approving, setApproving] = useState<string | null>(null);
@@ -325,8 +326,11 @@ export default function IncomingNetworkTransfersScreen() {
           await recordOutgoingApproval(rec);
           outgoingChanged = true;
         }
-        // إذا كانت مرفوضة أو ملغاة، لا نحتفظ بها (تُحذف)
+        // إذا كانت مرفوضة أو ملغاة — لا تُحتفظ بها في pending لكن تظهر كإشعار
       }
+
+      // الحوالات الصادرة المرفوضة — لإشعار المرسِل
+      const rejectedList = networkOutgoing.filter((t) => t.status === "rejected" || t.status === "cancelled");
 
       if (pendingOutList.length !== remainingPending.length) {
         await AsyncStorage.setItem(PENDING_OUTGOING_KEY, JSON.stringify(remainingPending));
@@ -335,6 +339,7 @@ export default function IncomingNetworkTransfersScreen() {
       const finalTxns = (outgoingChanged || newArrivals.length > 0) ? await getTransactions() : allTxns;
       setDeliveredTxns(finalTxns.filter((t) => t.type === "network_incoming"));
       setOutgoingTxns(finalTxns.filter((t) => t.type === "network_outgoing"));
+      setRejectedOutgoing(rejectedList);
       setAwaitingApproval(awaitingList);
       setPendingNetwork(pendingList);
     } catch (e) {
@@ -653,14 +658,17 @@ export default function IncomingNetworkTransfersScreen() {
     // بحث وتسليم — دائماً أول سكشن (placeholder لعرض LookupBar + الانتظار)
     result.push({ title: "__lookup__", icon: "", color: "", data: [] });
 
+    // إشعار حوالات مرفوضة — يُعرض في الـ SectionHeader (data فارغة لتجنب renderItem)
+    if (rejectedOutgoing.length > 0) {
+      result.push({ title: "__rejected__", icon: "x-circle", color: "#E53935", data: [] });
+    }
+
     if (filteredDelivered.length > 0) {
       result.push({ title: "مُسلَّمة", icon: "check-circle", color: "#00A877", data: filteredDelivered });
     }
-    if (filteredOutgoing.length > 0) {
-      result.push({ title: "صادرة (مُرسَلة)", icon: "send", color: "#F5A623", data: filteredOutgoing });
-    }
+    // قسم "صادرة" محذوف — شاشة التسليم تعرض الواردة فقط
     return result;
-  }, [filteredDelivered, filteredOutgoing]);
+  }, [filteredDelivered, rejectedOutgoing]);
 
   if (loading) {
     return (
@@ -672,7 +680,7 @@ export default function IncomingNetworkTransfersScreen() {
     );
   }
 
-  const isEmpty = awaitingApproval.length === 0 && pendingNetwork.length === 0 && deliveredTxns.length === 0 && outgoingTxns.length === 0;
+  const isEmpty = awaitingApproval.length === 0 && pendingNetwork.length === 0 && deliveredTxns.length === 0 && rejectedOutgoing.length === 0;
 
   return (
     <GradientBackground>
@@ -820,6 +828,53 @@ export default function IncomingNetworkTransfersScreen() {
               </View>
             );
           }
+          if (section.title === "__rejected__") {
+            return (
+              <View style={{ marginBottom: Spacing.md }}>
+                <View style={[styles.sectionLabel, { backgroundColor: "#E5393520", marginBottom: Spacing.sm }]}>
+                  <Feather name="x-circle" size={13} color="#E53935" />
+                  <ThemedText type="small" style={{ color: "#E53935", fontWeight: "700", flex: 1 }}>
+                    حوالات مرفوضة — يرجى المراجعة ({rejectedOutgoing.length})
+                  </ThemedText>
+                </View>
+                {rejectedOutgoing.map((item) => (
+                  <View key={item.id} style={[styles.pendingCard, { backgroundColor: "#FFEBEE", borderColor: "#E5393550" }]}>
+                    <View style={styles.pendingHeader}>
+                      <View style={[styles.pendingBadge, { backgroundColor: "#E5393520" }]}>
+                        <Feather name="x-circle" size={12} color="#E53935" />
+                        <ThemedText type="small" style={{ color: "#E53935", fontWeight: "700" }}>
+                          {item.status === "cancelled" ? "ملغاة" : "مرفوضة"}
+                        </ThemedText>
+                      </View>
+                      <ThemedText type="small" style={{ color: "#B71C1C" }}>
+                        {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.pendingBody}>
+                      <ThemedText type="small" style={{ color: "#B71C1C" }}>إلى: {item.agentName}</ThemedText>
+                      <View style={styles.nameRow}>
+                        <View style={styles.nameBlock}>
+                          <ThemedText type="small" style={{ color: "#B71C1C" }}>المرسل</ThemedText>
+                          <ThemedText type="h4" numberOfLines={1} style={{ color: "#7F0000" }}>{item.senderName}</ThemedText>
+                        </View>
+                        <Feather name="arrow-left" size={16} color="#E53935" />
+                        <View style={[styles.nameBlock, { alignItems: "flex-end" }]}>
+                          <ThemedText type="small" style={{ color: "#B71C1C" }}>المستفيد</ThemedText>
+                          <ThemedText type="h4" numberOfLines={1} style={{ color: "#7F0000" }}>{item.beneficiaryName}</ThemedText>
+                        </View>
+                      </View>
+                      <View style={[styles.amountRow, { backgroundColor: "#E5393520" }]}>
+                        <ThemedText type="h3" style={{ color: "#B71C1C" }}>
+                          {formatCurrency(item.amount, item.currency)}
+                        </ThemedText>
+                      </View>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            );
+          }
+
           return (
             <View style={[styles.sectionLabel, { backgroundColor: theme.backgroundSecondary, marginBottom: Spacing.sm, marginTop: Spacing.sm }]}>
               <Feather name={section.icon as any} size={13} color={section.color} />

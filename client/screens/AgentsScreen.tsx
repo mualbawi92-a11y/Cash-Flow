@@ -87,6 +87,9 @@ export default function AgentsScreen() {
   // ── تأكيد الحذف ──────────────────────────────────────────────────────────
   const [deleteTarget, setDeleteTarget] = useState<Agent | null>(null);
 
+  // ── طلب ربط معلق (قيد القبول) ────────────────────────────────────────────
+  const [pendingAcceptReq, setPendingAcceptReq] = useState<AgentPairRequest | null>(null);
+
   // ── بديل الكاميرا على الويب ──────────────────────────────────────────────
   const [webScanModal, setWebScanModal] = useState<"request" | "agent" | null>(null);
   const [webScanInput, setWebScanInput] = useState("");
@@ -154,27 +157,11 @@ export default function AgentsScreen() {
       await sendPairRequest(myPeerId, myOfficeName, target);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-      // إضافة المكتب الآخر تلقائياً كوكيل حتى يمكن الإرسال إليه فوراً
-      const existingAgents = await getAgents();
-      const alreadyExists = existingAgents.some(
-        (a) => a.peerId.trim().toUpperCase() === target
-      );
-      if (!alreadyExists) {
-        const autoAgent: Agent = {
-          id: generateId(),
-          name: requestTargetOfficeName.trim() || `وكيل - ${target}`,
-          peerId: target,
-          commissionTiers: [],
-          createdAt: new Date().toISOString(),
-        };
-        await saveAgent(autoAgent);
-        await load();
-      }
-
-      Alert.alert("تم الإرسال", `تم إرسال طلب الربط بنجاح وأُضيف المكتب كوكيل.\nسيظهر الطلب لديه عند فتح شاشة الوكلاء.`);
       setShowSendRequestModal(false);
       setRequestTargetPeerId("");
       setRequestTargetOfficeName("");
+      // افتح نموذج الوكيل لإكمال البيانات (حساب / موبايل / مدينة)
+      openNew({ peerId: target, name: requestTargetOfficeName.trim() || `وكيل - ${target}` });
     } catch (err: any) {
       Alert.alert("خطأ", err.message || "فشل إرسال طلب الربط");
     } finally {
@@ -183,16 +170,10 @@ export default function AgentsScreen() {
   };
 
   // ── قبول / رفض طلب الربط ──────────────────────────────────────────────────
-  const handleAcceptRequest = async (req: AgentPairRequest) => {
-    try {
-      await respondToPairRequest(req.id, "accepted");
-      setPairRequests((prev) => prev.filter((r) => r.id !== req.id));
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      refreshPairRequests();
-      openNew({ peerId: req.fromPeerId, name: req.fromOfficeName });
-    } catch (err: any) {
-      Alert.alert("خطأ", err.message || "فشل قبول الطلب");
-    }
+  const handleAcceptRequest = (req: AgentPairRequest) => {
+    // احفظ الطلب مؤقتاً واعرض نموذج إكمال بيانات الوكيل
+    setPendingAcceptReq(req);
+    openNew({ peerId: req.fromPeerId, name: req.fromOfficeName });
   };
 
   const handleRejectRequest = (req: AgentPairRequest) => {
@@ -259,6 +240,13 @@ export default function AgentsScreen() {
     if (!name.trim()) { Alert.alert("خطأ", "اختر اسم الوكيل / المكتب"); return; }
     if (!peerId.trim()) { Alert.alert("خطأ", "أدخل معرف الوكيل (Peer ID)"); return; }
 
+    // عند قبول طلب ربط: الحساب والموبايل والمدينة إلزامية
+    if (pendingAcceptReq) {
+      if (!selectedAccountId) { Alert.alert("خطأ", "يجب اختيار الحساب المرتبط بهذا الوكيل"); return; }
+      if (!phone.trim()) { Alert.alert("خطأ", "يجب إدخال رقم الموبايل"); return; }
+      if (!city.trim()) { Alert.alert("خطأ", "يجب اختيار المدينة"); return; }
+    }
+
     const agent: Agent = {
       id: editingAgent?.id || generateId(),
       name: name.trim(),
@@ -271,7 +259,21 @@ export default function AgentsScreen() {
       createdAt: editingAgent?.createdAt || new Date().toISOString(),
     };
     await saveAgent(agent);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+    // إذا كان هذا قبولاً لطلب ربط — أرسل التأكيد للخادم الآن
+    if (pendingAcceptReq) {
+      try {
+        await respondToPairRequest(pendingAcceptReq.id, "accepted");
+        setPairRequests((prev) => prev.filter((r) => r.id !== pendingAcceptReq.id));
+        refreshPairRequests();
+      } catch (err: any) {
+        Alert.alert("خطأ", err.message || "فشل تأكيد قبول الطلب");
+        return;
+      }
+      setPendingAcceptReq(null);
+    }
+
+    try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
     setShowModal(false);
     load();
   };
@@ -705,11 +707,23 @@ export default function AgentsScreen() {
           nestedScrollEnabled
         >
           <View style={styles.modalHeader}>
-            <ThemedText type="h3">{editingAgent ? "تعديل الوكيل" : "إضافة وكيل"}</ThemedText>
-            <Pressable onPress={() => setShowModal(false)}>
+            <ThemedText type="h3">
+              {pendingAcceptReq
+                ? `قبول طلب ربط: ${pendingAcceptReq.fromOfficeName || pendingAcceptReq.fromPeerId}`
+                : editingAgent ? "تعديل الوكيل" : "إضافة وكيل"}
+            </ThemedText>
+            <Pressable onPress={() => { setShowModal(false); setPendingAcceptReq(null); }}>
               <Feather name="x" size={24} color={theme.text} />
             </Pressable>
           </View>
+
+          {pendingAcceptReq ? (
+            <View style={[styles.noTiers, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40", borderWidth: 1, marginBottom: Spacing.md }]}>
+              <ThemedText type="small" style={{ color: theme.primary, textAlign: "center" }}>
+                يجب إكمال بيانات الوكيل (الحساب والموبايل والمدينة) قبل تأكيد القبول
+              </ThemedText>
+            </View>
+          ) : null}
 
           {/* اسم الوكيل */}
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>اسم الوكيل / المكتب *</ThemedText>
@@ -791,7 +805,9 @@ export default function AgentsScreen() {
           </ThemedText>
 
           {/* الهاتف */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>رقم الهاتف</ThemedText>
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            رقم الهاتف{pendingAcceptReq ? " *" : ""}
+          </ThemedText>
           <TextInput
             style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
             placeholder="رقم الهاتف"
@@ -804,7 +820,9 @@ export default function AgentsScreen() {
           />
 
           {/* المدينة */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>المدينة</ThemedText>
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>
+            المدينة{pendingAcceptReq ? " *" : ""}
+          </ThemedText>
           <Pressable
             onPress={() => { setShowCityDropdown(!showCityDropdown); setShowAccountDropdown(false); }}
             style={[styles.selectorBtn, { backgroundColor: theme.backgroundSecondary, borderColor: showCityDropdown ? theme.primary : (city ? theme.primary + "80" : theme.border) }]}
@@ -898,7 +916,7 @@ export default function AgentsScreen() {
 
           <Pressable onPress={handleSave} style={[styles.saveBtn, { backgroundColor: theme.primary }]}>
             <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>
-              {editingAgent ? "حفظ التعديلات" : "إضافة الوكيل"}
+              {pendingAcceptReq ? "تأكيد القبول وحفظ الوكيل" : editingAgent ? "حفظ التعديلات" : "إضافة الوكيل"}
             </ThemedText>
           </Pressable>
         </ScrollView>
