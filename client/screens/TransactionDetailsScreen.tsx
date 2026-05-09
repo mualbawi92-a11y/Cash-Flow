@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { View, StyleSheet, ScrollView, Pressable, Modal, Share, Alert } from "react-native";
+import React, { useState, useCallback } from "react";
+import { View, StyleSheet, ScrollView, Pressable, Modal, Share, Alert, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -10,6 +10,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Transaction, JournalLine, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
 import { deleteTransaction, reverseCommission, cancelTransaction, saveTransaction, generateId, recalculateAllBalances, getCommissions, updateCommission } from "@/lib/storage";
+import { getApiUrl } from "@/lib/query-client";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -125,16 +126,37 @@ export default function TransactionDetailsScreen() {
     setSharing(false);
   };
 
-  const handlePrintReceipt = () => {
+  const [printLoading, setPrintLoading] = useState(false);
+
+  const handlePrintReceipt = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const displayNum = transaction.transferNumber
-      || (transaction.transferId ? transaction.transferId.replace(/[^0-9]/g, "") : null)
-      || transaction.id.replace(/[^0-9]/g, "");
-    const otpText = transaction.transferOtp || "—";
+    // رقم الحوالة: نفس ما يظهر في الـ chip تماماً
+    const displayNum = transaction.transferNumber || transaction.id;
+
+    // OTP: محلي أولاً — وإلا نجلبه من السيرفر بواسطة transferId
+    let otpText = transaction.transferOtp || "";
+    if (!otpText && transaction.transferId) {
+      setPrintLoading(true);
+      try {
+        const url = new URL(`/api/network/transfers/${transaction.transferId}`, getApiUrl());
+        const res = await fetch(url.toString());
+        if (res.ok) {
+          const data = await res.json();
+          otpText = data.otp || "";
+          // تحديث رقم الحوالة من السيرفر أيضاً إذا لم يكن محفوظاً
+          if (!transaction.transferNumber && data.transferNumber) {
+            (transaction as any).transferNumber = data.transferNumber;
+          }
+        }
+      } catch {}
+      setPrintLoading(false);
+    }
+
+    const finalNum = transaction.transferNumber || displayNum;
     Alert.alert(
       "وصل الحوالة الشبكية",
-      `رقم الحوالة:\n${displayNum}\n\n` +
-      `رمز التسليم (OTP):\n${otpText}\n\n` +
+      `رقم الحوالة: ${finalNum}\n\n` +
+      `رمز التسليم (OTP): ${otpText || "—"}\n\n` +
       `المستفيد: ${transaction.beneficiaryName || "—"}\n` +
       `المرسل: ${transaction.senderName || "—"}\n` +
       `المبلغ: ${formatCurrency(transaction.amount, transaction.currency)}\n` +
@@ -142,7 +164,7 @@ export default function TransactionDetailsScreen() {
       `التاريخ: ${new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}`,
       [{ text: "حسناً" }]
     );
-  };
+  }, [transaction]);
 
   const handleEdit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -391,7 +413,8 @@ export default function TransactionDetailsScreen() {
             <ThemedText type="small" style={{ color: theme.primary }}>{sharing ? "جاري..." : "مشاركة صورة"}</ThemedText>
           </Pressable>
 
-          {!isCancelled ? (
+          {/* زر التعديل: مخفي لحوالات الشبكة */}
+          {!isCancelled && transaction.type !== "network_outgoing" && transaction.type !== "network_incoming" ? (
             <Pressable
               onPress={handleEdit}
               disabled={loading}
@@ -407,10 +430,15 @@ export default function TransactionDetailsScreen() {
         {(transaction.type === "network_outgoing" || transaction.type === "network_incoming") ? (
           <Pressable
             onPress={handlePrintReceipt}
-            style={[styles.cancelButton, { backgroundColor: "#6366F115", borderColor: "#6366F150" }]}
+            disabled={printLoading}
+            style={[styles.cancelButton, { backgroundColor: "#6366F115", borderColor: "#6366F150", opacity: printLoading ? 0.6 : 1 }]}
           >
-            <Feather name="printer" size={20} color="#6366F1" />
-            <ThemedText type="body" style={{ color: "#6366F1" }}>طباعة الوصل</ThemedText>
+            {printLoading
+              ? <ActivityIndicator size="small" color="#6366F1" />
+              : <Feather name="printer" size={20} color="#6366F1" />}
+            <ThemedText type="body" style={{ color: "#6366F1" }}>
+              {printLoading ? "جاري الجلب..." : "طباعة الوصل"}
+            </ThemedText>
           </Pressable>
         ) : null}
 

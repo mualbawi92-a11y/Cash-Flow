@@ -969,6 +969,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // جلب تفاصيل حوالة شبكة بالـ ID (يشمل OTP ورقم الحوالة)
+  app.get("/api/network/transfers/:id", async (req: Request, res: Response) => {
+    try {
+      const { id } = req.params;
+      const result = await pool.query("SELECT * FROM peer_transfers WHERE id = $1", [id]);
+      if (result.rows.length === 0) return res.status(404).json({ error: "الحوالة غير موجودة" });
+      const row = result.rows[0];
+      res.json({
+        id: row.id,
+        transferNumber: row.transfer_number,
+        otp: row.otp,
+        fromPeerId: row.from_peer_id,
+        toPeerId: row.to_peer_id,
+        senderName: row.sender_name,
+        beneficiaryName: row.beneficiary_name,
+        amount: row.amount,
+        currency: row.currency,
+        status: row.status,
+        createdAt: row.created_at,
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: "فشل جلب بيانات الحوالة", details: error.message });
+    }
+  });
+
   // ─── طلبات الربط بين المكاتب ──────────────────────────────────────────────
 
   function generatePairRequestId(): string {
