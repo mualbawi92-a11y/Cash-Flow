@@ -217,6 +217,7 @@ export async function getSystemAccount(systemType: string): Promise<Account | nu
     currency_trading: "sys_currency_trading",
     exchange_diff: "sys_exchange_diff",
     pending_incoming: "sys_pending_incoming",
+    pending_outgoing: "sys_pending_outgoing",
   };
   return accounts.find((a) => a.systemType === systemType || a.id === idMap[systemType]) || null;
 }

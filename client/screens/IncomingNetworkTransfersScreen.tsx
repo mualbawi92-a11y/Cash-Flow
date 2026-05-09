@@ -200,6 +200,10 @@ export default function IncomingNetworkTransfersScreen() {
         console.log("[NETWORK] auto-created account for unknown sender:", transfer.fromOfficeName);
       }
 
+      if (!agentAccount) {
+        console.error("[NETWORK] agentAccount still null after all attempts");
+        return;
+      }
       console.log("[NETWORK] agentAccount:", agentAccount.name);
 
       // قيد: حساب الوكيل (مدين) ← حوالات واردة لم تسلَّم (دائن)
@@ -244,9 +248,31 @@ export default function IncomingNetworkTransfersScreen() {
   }, []);
 
   // تسجيل حوالة صادرة (عند موافقة الطرف الآخر)
+  // القيد: حوالات صادرة لم تُسلَّم (مدين) ← حساب الوكيل (دائن)
   const recordOutgoingApproval = useCallback(async (rec: PendingOutgoingRecord) => {
     try {
+      // جلب أو إنشاء حساب "حوالات صادرة لم تُسلَّم"
+      let pendingOutAccount = await getSystemAccount("pending_outgoing");
+      if (!pendingOutAccount) {
+        const sysTemplate = SYSTEM_ACCOUNTS.find((s) => s.systemType === "pending_outgoing");
+        if (sysTemplate) {
+          const newAcc: Account = {
+            id: sysTemplate.id,
+            name: sysTemplate.name,
+            type: "system",
+            systemType: "pending_outgoing",
+            currency: "IQD",
+            balance: 0,
+            balances: {},
+            createdAt: new Date().toISOString(),
+          };
+          await saveAccount(newAcc);
+          pendingOutAccount = newAcc;
+        }
+      }
+
       const txId = generateId();
+      // المعاملة الظاهرة (للعرض والسجل)
       await saveTransaction({
         id: txId,
         type: "network_outgoing",
@@ -254,17 +280,22 @@ export default function IncomingNetworkTransfersScreen() {
         currency: rec.currency,
         senderName: rec.senderName,
         beneficiaryName: rec.beneficiaryName,
-        accountId: rec.debitAccountId,
-        accountName: rec.debitAccountName,
+        accountId: pendingOutAccount?.id ?? rec.debitAccountId,
+        accountName: pendingOutAccount?.name ?? rec.debitAccountName,
         toAccountId: rec.agentAccountId,
         toAccountName: rec.agentAccountName,
         receivingCity: rec.receivingCity,
-        notes: (rec.notes ? rec.notes + " - " : "") + `حوالة شبكة إلى ${rec.agentName} (تمت الموافقة)`,
+        notes: (rec.notes ? rec.notes + " - " : "") + `حوالة شبكة إلى ${rec.agentName} (تمت الموافقة) - الحساب الأصلي: ${rec.debitAccountName}`,
         status: "completed",
         createdAt: new Date().toISOString(),
       });
-      await updateAccountCurrencyBalance(rec.debitAccountId, rec.currency, rec.amount);
+
+      // تحديث الأرصدة: حوالات صادرة لم تسلم ينزل، حساب الوكيل يرتفع
+      if (pendingOutAccount) {
+        await updateAccountCurrencyBalance(pendingOutAccount.id, rec.currency, -rec.amount);
+      }
       await updateAccountCurrencyBalance(rec.agentAccountId, rec.currency, rec.amount);
+
       if (rec.commissionType !== "none" && rec.commissionAmount > 0) {
         await createCommissionFromTransaction(
           txId,

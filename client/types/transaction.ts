@@ -7,6 +7,7 @@ export interface JournalLine {
   accountName: string;
   debit: number;
   credit: number;
+  currency?: string;
   description?: string;
 }
 
@@ -48,13 +49,14 @@ export interface Account {
   id: string;
   name: string;
   type: "client" | "supplier" | "bank" | "cash" | "expense" | "revenue" | "system";
-  systemType?: "commission_earned" | "commission_paid" | "exchange_diff" | "cash_box" | "currency_trading" | "pending_incoming";
+  systemType?: "commission_earned" | "commission_paid" | "exchange_diff" | "cash_box" | "currency_trading" | "pending_incoming" | "pending_outgoing";
   currency: string;
   currencies?: string[];
   balance: number;
   balances?: CurrencyBalance;
   address?: string;
   phone?: string;
+  accountNumber?: string;
   isLocked?: boolean;
   isEssential?: boolean;
   createdAt: string;
@@ -202,7 +204,8 @@ export const SYSTEM_ACCOUNTS = [
   { id: "sys_exchange_diff", name: "فروقات صرف العملات", type: "system", systemType: "exchange_diff" },
   { id: "sys_currency_trading", name: "بيع و شراء العملات", type: "system", systemType: "currency_trading" },
   { id: "sys_cash_box", name: "الصندوق الرئيسي", type: "system", systemType: "cash_box" },
-  { id: "sys_pending_incoming", name: "حوالات واردة لم تُسلّم", type: "system", systemType: "pending_incoming" },
+  { id: "sys_pending_incoming", name: "حوالات واردة لم تُسلَّم", type: "system", systemType: "pending_incoming" },
+  { id: "sys_pending_outgoing", name: "حوالات صادرة لم تُسلَّم", type: "system", systemType: "pending_outgoing" },
 ];
 
 export const COMMISSION_TYPES = [

@@ -14,7 +14,11 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Agent, AgentPairRequest, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer, saveAgent, PENDING_OUTGOING_KEY, PendingOutgoingRecord, getSentPairRequests } from "@/lib/network";
 import { Account, CommissionType, COMMISSION_TYPES, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { getSettings, getAccounts, generateId, saveAccount } from "@/lib/storage";
+import {
+  getSettings, getAccounts, generateId, saveAccount,
+  getSystemAccount, saveTransaction, recalculateAllBalances,
+} from "@/lib/storage";
+import { SYSTEM_ACCOUNTS } from "@/types/transaction";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
 import { useSubscription } from "@/hooks/useSubscription";
 
@@ -190,9 +194,59 @@ export default function NewNetworkTransferScreen() {
       existing.push(pendingRecord);
       await AsyncStorage.setItem(PENDING_OUTGOING_KEY, JSON.stringify(existing));
 
+      // ── القيد الفوري: الصندوق/المرسل مدين ← حوالات صادرة لم تُسلَّم دائن ──
+      let pendingOutAccount = await getSystemAccount("pending_outgoing");
+      if (!pendingOutAccount) {
+        const sysTemplate = SYSTEM_ACCOUNTS.find((s) => s.systemType === "pending_outgoing");
+        if (sysTemplate) {
+          const newAcc: Account = {
+            id: sysTemplate.id,
+            name: sysTemplate.name,
+            type: "system",
+            systemType: "pending_outgoing",
+            currency: "IQD",
+            balance: 0,
+            balances: {},
+            createdAt: new Date().toISOString(),
+          };
+          await saveAccount(newAcc);
+          pendingOutAccount = newAcc;
+        }
+      }
+      if (pendingOutAccount) {
+        await saveTransaction({
+          id: generateId(),
+          type: "journal_entry",
+          amount: amountNum,
+          currency,
+          senderName: senderName.trim(),
+          beneficiaryName: beneficiaryName.trim(),
+          notes: `حوالة شبكة صادرة إلى ${selectedAgent.name} - ${beneficiaryName.trim()} - بانتظار التسليم`,
+          status: "pending",
+          journalLines: [
+            {
+              accountId: debitAccount.id,
+              accountName: debitAccount.name,
+              debit: amountNum,
+              credit: 0,
+              currency,
+            },
+            {
+              accountId: pendingOutAccount.id,
+              accountName: pendingOutAccount.name,
+              debit: 0,
+              credit: amountNum,
+              currency,
+            },
+          ],
+          createdAt: new Date().toISOString(),
+        });
+        await recalculateAllBalances();
+      }
+
       Alert.alert(
         "تم الإرسال",
-        `تم إرسال طلب الحوالة إلى ${selectedAgent.name}\n\nالمبلغ: ${formatCurrency(amountNum, currency)}\nالمستفيد: ${beneficiaryName.trim()}\n\nبانتظار موافقة المكتب الآخر — ستُسجَّل القيود تلقائياً عند الموافقة.`,
+        `تم إرسال طلب الحوالة إلى ${selectedAgent.name}\n\nالمبلغ: ${formatCurrency(amountNum, currency)}\nالمستفيد: ${beneficiaryName.trim()}\n\nتم تسجيل القيد الأول فوراً — سيُغلق عند موافقة المكتب الآخر.`,
         [{ text: "حسناً", onPress: () => navigation.goBack() }]
       );
     } catch (e: any) {
