@@ -739,6 +739,15 @@ export default function AgentsScreen() {
                 const statusColor = req.status === "accepted" ? "#10B981" : req.status === "rejected" ? "#EF4444" : "#F59E0B";
                 const statusLabel = req.status === "accepted" ? "مقبول" : req.status === "rejected" ? "مرفوض" : "قيد الانتظار";
                 const statusIcon = req.status === "accepted" ? "check-circle" : req.status === "rejected" ? "x-circle" : "clock";
+                // ابحث عن الوكيل المرتبط بهذا الطلب في القائمة المحلية
+                const linkedAgent = agents.find(
+                  (a) => a.peerId.toUpperCase() === req.toPeerId.toUpperCase()
+                );
+                const agentDisplayName = linkedAgent
+                  ? (linkedAgent.accountId
+                      ? (accounts.find((ac) => ac.id === linkedAgent.accountId)?.name || linkedAgent.name)
+                      : linkedAgent.name)
+                  : null;
                 return (
                   <View
                     key={req.id}
@@ -748,10 +757,18 @@ export default function AgentsScreen() {
                       <Feather name={statusIcon as any} size={18} color={statusColor} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <ThemedText type="body" style={{ fontWeight: "700", color: theme.text }}>
+                      {agentDisplayName ? (
+                        <ThemedText type="body" style={{ fontWeight: "700", color: theme.text }}>
+                          {agentDisplayName}
+                        </ThemedText>
+                      ) : null}
+                      <ThemedText
+                        type="small"
+                        style={{ color: theme.textSecondary, fontFamily: "monospace", fontSize: 12, letterSpacing: 1 }}
+                      >
                         {req.toPeerId}
                       </ThemedText>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 }}>
                         <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: statusColor + "20" }}>
                           <ThemedText type="small" style={{ color: statusColor, fontWeight: "700", fontSize: 11 }}>
                             {statusLabel}
