@@ -244,14 +244,18 @@ export default function NewNetworkTransferScreen() {
         await recalculateAllBalances();
       }
 
+      // رقم الحوالة: digits only — fallback: أخذ الجزء الرقمي من الـ ID
+      const displayNumber = networkTransfer.transferNumber
+        || networkTransfer.id.replace(/[^0-9]/g, "");
+
       Alert.alert(
         "تم إرسال الحوالة",
         `المكتب المستلم: ${selectedAgent.name}\n` +
         `المبلغ: ${formatCurrency(amountNum, currency)}\n` +
         `المستفيد: ${beneficiaryName.trim()}\n\n` +
-        `رقم الحوالة:\n${networkTransfer.transferNumber || "—"}\n\n` +
-        `رمز التسليم (OTP) — أعطه للمستفيد:\n${networkTransfer.otp || "—"}\n\n` +
-        `احتفظ برمز التسليم وأعطه للمستفيد الحقيقي فقط — المكتب المستلم سيطلبه منه عند الاستلام.`,
+        `رقم الحوالة (أرقام فقط):\n${displayNumber}\n\n` +
+        `رمز التسليم (OTP):\n${networkTransfer.otp || "—"}\n\n` +
+        `أرسل رمز OTP للمكتب المستلم — سيُوصله للمستفيد الذي سيقدمه عند الاستلام.`,
         [{ text: "حسناً", onPress: () => navigation.goBack() }]
       );
     } catch (e: any) {

@@ -659,6 +659,16 @@ export default function IncomingNetworkTransfersScreen() {
         <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right" }}>
           من: {item.fromOfficeName}{item.receivingCity ? ` · ${item.receivingCity}` : ""}
         </ThemedText>
+        {/* رمز OTP — يظهر للوكيل ليرسله للمكتب المرسِل */}
+        {item.otp ? (
+          <View style={[styles.otpDisplayRow, { backgroundColor: theme.warning + "18", borderColor: theme.warning + "40" }]}>
+            <Feather name="key" size={13} color={theme.warning} />
+            <ThemedText type="small" style={{ color: theme.textSecondary, flex: 1 }}>رمز التسليم (OTP):</ThemedText>
+            <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700", letterSpacing: 4, fontSize: 16 }}>
+              {item.otp}
+            </ThemedText>
+          </View>
+        ) : null}
       </View>
       <View style={styles.pendingActions}>
         <Pressable onPress={() => openDelivery(item)} style={[styles.actionBtn, { backgroundColor: theme.primary, flex: 2 }]}>
@@ -1031,23 +1041,35 @@ export default function IncomingNetworkTransfersScreen() {
                 ) : null}
               </View>
 
-              {/* إرشاد التسليم */}
-              <View style={[styles.otpBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning + "50" }]}>
-                <Feather name="shield" size={22} color={theme.warning} style={{ marginBottom: 6 }} />
-                <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700", textAlign: "center", marginBottom: 4 }}>
-                  تأكيد هوية المستفيد
-                </ThemedText>
-                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-                  اطلب من المستفيد رمز التسليم (OTP) الذي تلقّاه من المرسل — أدخله أدناه لإتمام التسليم
-                </ThemedText>
-              </View>
+              {/* عرض OTP للوكيل */}
+              {selectedTransfer.otp ? (
+                <View style={[styles.otpBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning + "50" }]}>
+                  <Feather name="key" size={20} color={theme.warning} style={{ marginBottom: 6 }} />
+                  <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700", textAlign: "center", marginBottom: 6 }}>
+                    رمز التسليم (OTP)
+                  </ThemedText>
+                  <ThemedText style={{ color: theme.warning, fontWeight: "700", fontSize: 28, letterSpacing: 8, textAlign: "center", marginBottom: 6 }}>
+                    {selectedTransfer.otp}
+                  </ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
+                    أرسل هذا الرمز للمكتب المرسِل ليوصله للمستفيد — المستفيد يعطيك إياه عند الاستلام
+                  </ThemedText>
+                </View>
+              ) : (
+                <View style={[styles.otpBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning + "50" }]}>
+                  <Feather name="shield" size={22} color={theme.warning} style={{ marginBottom: 6 }} />
+                  <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
+                    اطلب من المستفيد رمز التسليم الذي تلقّاه من المرسل
+                  </ThemedText>
+                </View>
+              )}
 
               <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 6, textAlign: "right" }}>
-                رمز التسليم (OTP)
+                أدخل الرمز الذي أحضره المستفيد (6 أرقام)
               </ThemedText>
               <TextInput
                 style={[styles.otpInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.primary }]}
-                placeholder="أدخل الرمز المكوّن من 6 أرقام"
+                placeholder="• • • • • •"
                 placeholderTextColor={theme.textSecondary}
                 value={otp}
                 onChangeText={setOtp}
@@ -1136,4 +1158,5 @@ const styles = StyleSheet.create({
   otpInput: { borderRadius: BorderRadius.lg, borderWidth: 2, padding: Spacing.lg, fontSize: 28, fontWeight: "700", letterSpacing: 8, marginBottom: Spacing.lg, textAlign: "center" },
   confirmBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg },
   testBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: BorderRadius.sm, borderWidth: 1 },
+  otpDisplayRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm },
 });
