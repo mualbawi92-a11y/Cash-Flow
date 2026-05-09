@@ -172,6 +172,8 @@ export default function NewNetworkTransferScreen() {
       const commAmountNum = parseFloat(parseAmountInput(commissionAmount)) || 0;
       const pendingRecord: PendingOutgoingRecord = {
         transferId: networkTransfer.id,
+        transferNumber: networkTransfer.transferNumber,
+        otp: networkTransfer.otp,
         amount: amountNum,
         currency,
         senderName: senderName.trim(),

@@ -36,6 +36,9 @@ export interface Transaction {
   notes?: string;
   isClosingEntry?: boolean;
   dueDate?: string;
+  transferId?: string;
+  transferNumber?: string;
+  transferOtp?: string;
   status: TransactionStatus;
   createdAt: string;
   updatedAt?: string;

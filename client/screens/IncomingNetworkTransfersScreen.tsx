@@ -286,7 +286,10 @@ export default function IncomingNetworkTransfersScreen() {
         toAccountId: rec.agentAccountId,
         toAccountName: rec.agentAccountName,
         receivingCity: rec.receivingCity,
-        notes: (rec.notes ? rec.notes + " - " : "") + `حوالة شبكة إلى ${rec.agentName} (تمت الموافقة) - الحساب الأصلي: ${rec.debitAccountName}`,
+        notes: (rec.notes ? rec.notes + " - " : "") + `حوالة شبكة إلى ${rec.agentName} (${rec.agentPeerId})`,
+        transferId: rec.transferId,
+        transferNumber: rec.transferNumber,
+        transferOtp: rec.otp,
         status: "completed",
         createdAt: new Date().toISOString(),
       });

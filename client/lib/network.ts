@@ -49,6 +49,8 @@ export interface PeerTransfer {
 
 export interface PendingOutgoingRecord {
   transferId: string;
+  transferNumber?: string;
+  otp?: string;
   amount: number;
   currency: string;
   senderName: string;

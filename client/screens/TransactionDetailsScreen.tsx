@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, StyleSheet, ScrollView, Pressable, Modal, Share } from "react-native";
+import { View, StyleSheet, ScrollView, Pressable, Modal, Share, Alert } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -123,6 +123,25 @@ export default function TransactionDetailsScreen() {
       await Share.share({ message: lines.join("\n") });
     } catch {}
     setSharing(false);
+  };
+
+  const handlePrintReceipt = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const displayNum = transaction.transferNumber
+      || (transaction.transferId ? transaction.transferId.replace(/[^0-9]/g, "") : null)
+      || transaction.id.replace(/[^0-9]/g, "");
+    const otpText = transaction.transferOtp || "—";
+    Alert.alert(
+      "وصل الحوالة الشبكية",
+      `رقم الحوالة:\n${displayNum}\n\n` +
+      `رمز التسليم (OTP):\n${otpText}\n\n` +
+      `المستفيد: ${transaction.beneficiaryName || "—"}\n` +
+      `المرسل: ${transaction.senderName || "—"}\n` +
+      `المبلغ: ${formatCurrency(transaction.amount, transaction.currency)}\n` +
+      `المكتب: ${transaction.toAccountName || "—"}\n` +
+      `التاريخ: ${new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}`,
+      [{ text: "حسناً" }]
+    );
   };
 
   const handleEdit = () => {
@@ -285,7 +304,10 @@ export default function TransactionDetailsScreen() {
               <View style={[styles.infoChip, { backgroundColor: theme.backgroundSecondary }]}>
                 <Feather name="hash" size={13} color={theme.textSecondary} />
                 <ThemedText type="small" style={{ color: theme.textSecondary, fontFamily: "monospace" }} numberOfLines={1}>
-                  {transaction.id}
+                  {/* لحوالات الشبكة: رقم الحوالة بالأرقام فقط */}
+                  {(transaction.type === "network_outgoing" || transaction.type === "network_incoming") && transaction.transferNumber
+                    ? transaction.transferNumber
+                    : transaction.id}
                 </ThemedText>
               </View>
               <View style={[styles.infoChip, { backgroundColor: theme.backgroundSecondary }]}>
@@ -380,6 +402,17 @@ export default function TransactionDetailsScreen() {
             </Pressable>
           ) : null}
         </View>
+
+        {/* زر طباعة الوصل — للحوالات الشبكية فقط */}
+        {(transaction.type === "network_outgoing" || transaction.type === "network_incoming") ? (
+          <Pressable
+            onPress={handlePrintReceipt}
+            style={[styles.cancelButton, { backgroundColor: "#6366F115", borderColor: "#6366F150" }]}
+          >
+            <Feather name="printer" size={20} color="#6366F1" />
+            <ThemedText type="body" style={{ color: "#6366F1" }}>طباعة الوصل</ThemedText>
+          </Pressable>
+        ) : null}
 
         {!isCancelled ? (
           <Pressable
