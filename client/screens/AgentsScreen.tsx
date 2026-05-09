@@ -175,7 +175,7 @@ export default function AgentsScreen() {
   const handleAcceptRequest = (req: AgentPairRequest) => {
     // احفظ الطلب مؤقتاً واعرض نموذج إكمال بيانات الوكيل
     setPendingAcceptReq(req);
-    openNew({ peerId: req.fromPeerId, name: req.fromOfficeName });
+    openNew({ peerId: req.fromPeerId });
   };
 
   const handleRejectRequest = (req: AgentPairRequest) => {
