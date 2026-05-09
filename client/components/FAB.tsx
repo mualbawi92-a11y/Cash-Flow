@@ -14,11 +14,12 @@ import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 interface FABProps {
   onPress: () => void;
   bottom: number;
+  testID?: string;
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export function FAB({ onPress, bottom }: FABProps) {
+export function FAB({ onPress, bottom, testID }: FABProps) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
 
@@ -44,6 +45,7 @@ export function FAB({ onPress, bottom }: FABProps) {
       onPress={handlePress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
+      testID={testID}
       style={[
         styles.fab,
         {

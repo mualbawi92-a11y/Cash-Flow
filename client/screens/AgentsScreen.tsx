@@ -81,6 +81,9 @@ export default function AgentsScreen() {
   const [sendPairOnSave, setSendPairOnSave] = useState(false);
   const [isSendingRequest, setIsSendingRequest] = useState(false);
 
+  // ── التبويب النشط ─────────────────────────────────────────────────────────
+  const [activeTab, setActiveTab] = useState<"requests" | "agents">("agents");
+
   // ── modal QR الوكيل ───────────────────────────────────────────────────────
   const [agentQrModal, setAgentQrModal] = useState<Agent | null>(null);
 
@@ -559,121 +562,242 @@ export default function AgentsScreen() {
   );
   };
 
-  // ── Header Component ───────────────────────────────────────────────────────
-  const ListHeader = (
-    <View>
-      {/* ── بطاقة معرّفي في الشبكة ── */}
-      <View style={[styles.myIdCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40", marginBottom: Spacing.lg }]}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md }}>
-          <Feather name="wifi" size={20} color={theme.primary} />
-          <View style={{ flex: 1 }}>
-            <ThemedText type="small" style={{ color: theme.primary }}>معرّفك في الشبكة — أرسله للمكتب الآخر</ThemedText>
-            <ThemedText type="h4" style={{ color: theme.primary, letterSpacing: 2 }}>{myPeerId}</ThemedText>
-            {myOfficeName ? (
-              <ThemedText type="small" style={{ color: theme.primary + "AA" }}>{myOfficeName}</ThemedText>
-            ) : null}
-          </View>
-        </View>
-
-        {myQrValue ? (
-          <View style={[styles.qrInlineBox, { backgroundColor: "#fff" }]}>
-            <QRCode value={myQrValue} size={180} color="#000" backgroundColor="#fff" />
-          </View>
-        ) : null}
-
-        <View style={styles.qrActions}>
-          <Pressable
-            onPress={() => handleCopyPeerId(myPeerId)}
-            style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
-          >
-            <Feather name={copied ? "check" : "copy"} size={15} color={copied ? "#22c55e" : theme.primary} />
-            <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.primary }}>
-              {copied ? "تم النسخ" : "نسخ ID"}
-            </ThemedText>
-          </Pressable>
-          <Pressable
-            onPress={handleShareMyId}
-            style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
-          >
-            <Feather name="share-2" size={15} color={theme.primary} />
-            <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
-          </Pressable>
-        </View>
-      </View>
-
-      {/* ── طلبات الربط الواردة (مضغوطة) ── */}
-      {pairRequests.length > 0 ? (
-        <View style={{ marginBottom: Spacing.md }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: Spacing.sm }}>
-            <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: "#F59E0B", alignItems: "center", justifyContent: "center" }}>
-              <ThemedText type="small" style={{ color: "#fff", fontWeight: "700", fontSize: 11 }}>{pairRequests.length}</ThemedText>
-            </View>
-            <ThemedText type="small" style={{ color: "#F59E0B", fontWeight: "700" }}>طلبات ربط واردة</ThemedText>
-          </View>
-          {pairRequests.map((req) => (
-            <View key={req.id} style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, backgroundColor: "#FEF3C720", borderRadius: BorderRadius.md, borderWidth: 1, borderColor: "#F59E0B30", padding: Spacing.sm, marginBottom: Spacing.xs }}>
-              <Feather name="user-plus" size={15} color="#F59E0B" />
-              <View style={{ flex: 1 }}>
-                <ThemedText type="small" style={{ color: theme.text, fontWeight: "600" }}>{req.fromOfficeName || "مكتب غير معروف"}</ThemedText>
-                <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11, fontFamily: "monospace" }}>{req.fromPeerId}</ThemedText>
-              </View>
-              <Pressable
-                onPress={() => handleAcceptRequest(req)}
-                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: "#10B981" }}
-                testID={`button-accept-request-${req.id}`}
-              >
-                <Feather name="check" size={14} color="#fff" />
-              </Pressable>
-              <Pressable
-                onPress={() => handleRejectRequest(req)}
-                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: "#EF444415" }}
-                testID={`button-reject-request-${req.id}`}
-              >
-                <Feather name="x" size={14} color="#EF4444" />
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {/* ── رأس قائمة الوكلاء ── */}
-      <View style={[styles.sectionTitleRow, { marginBottom: Spacing.md }]}>
-        <ThemedText type="h3">وكلاء الشبكة ({agents.length})</ThemedText>
-        <Pressable
-          onPress={() => openNew()}
-          style={[styles.addManualBtn, { backgroundColor: theme.primary + "20", borderColor: theme.primary + "40" }]}
-          testID="button-add-agent-manual"
-        >
-          <Feather name="plus" size={16} color={theme.primary} />
-          <ThemedText type="small" style={{ color: theme.primary }}>يدوي</ThemedText>
-        </Pressable>
-      </View>
-    </View>
-  );
+  // عدد الطلبات الواردة + الصادرة المعلقة
+  const pendingRequestsCount = pairRequests.length + sentRequests.filter((r) => r.status === "pending").length;
 
   return (
     <GradientBackground>
-      <FlatList
+      <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingTop: Spacing.lg,
           paddingBottom: tabBarHeight + 80 + Spacing.xl,
           paddingHorizontal: Spacing.lg,
-          flexGrow: 1,
         }}
-        data={agents}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={ListHeader}
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Feather name="users" size={48} color={theme.textSecondary} />
-            <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md, textAlign: "center" }}>
-              لا يوجد وكلاء بعد{"\n"}أرسل طلب ربط للمكتب الآخر وانتظر قبوله
-            </ThemedText>
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* ── بطاقة معرّفي في الشبكة ── */}
+        <View style={[styles.myIdCard, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40", marginBottom: Spacing.lg }]}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.md }}>
+            <Feather name="wifi" size={20} color={theme.primary} />
+            <View style={{ flex: 1 }}>
+              <ThemedText type="small" style={{ color: theme.primary }}>معرّفك في الشبكة — أرسله للمكتب الآخر</ThemedText>
+              <ThemedText type="h4" style={{ color: theme.primary, letterSpacing: 2 }}>{myPeerId}</ThemedText>
+              {myOfficeName ? (
+                <ThemedText type="small" style={{ color: theme.primary + "AA" }}>{myOfficeName}</ThemedText>
+              ) : null}
+            </View>
           </View>
-        }
-        renderItem={renderAgent}
-      />
+          {myQrValue ? (
+            <View style={[styles.qrInlineBox, { backgroundColor: "#fff" }]}>
+              <QRCode value={myQrValue} size={160} color="#000" backgroundColor="#fff" />
+            </View>
+          ) : null}
+          <View style={styles.qrActions}>
+            <Pressable
+              onPress={() => handleCopyPeerId(myPeerId)}
+              style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
+            >
+              <Feather name={copied ? "check" : "copy"} size={15} color={copied ? "#22c55e" : theme.primary} />
+              <ThemedText type="small" style={{ color: copied ? "#22c55e" : theme.primary }}>
+                {copied ? "تم النسخ" : "نسخ ID"}
+              </ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={handleShareMyId}
+              style={[styles.qrActionBtn, { backgroundColor: theme.backgroundDefault, borderColor: theme.primary + "40" }]}
+            >
+              <Feather name="share-2" size={15} color={theme.primary} />
+              <ThemedText type="small" style={{ color: theme.primary }}>مشاركة</ThemedText>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* ── شريط التبويبين ── */}
+        <View style={[styles.tabBar, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+          <Pressable
+            onPress={() => setActiveTab("requests")}
+            style={[styles.tabItem, activeTab === "requests" && { backgroundColor: theme.primary }]}
+            testID="tab-requests"
+          >
+            <ThemedText type="small" style={{ color: activeTab === "requests" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
+              طلبات الربط
+            </ThemedText>
+            {pendingRequestsCount > 0 ? (
+              <View style={[styles.tabBadge, { backgroundColor: activeTab === "requests" ? "#ffffff50" : "#F59E0B" }]}>
+                <ThemedText type="small" style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>
+                  {pendingRequestsCount}
+                </ThemedText>
+              </View>
+            ) : null}
+          </Pressable>
+          <Pressable
+            onPress={() => setActiveTab("agents")}
+            style={[styles.tabItem, activeTab === "agents" && { backgroundColor: theme.primary }]}
+            testID="tab-agents"
+          >
+            <ThemedText type="small" style={{ color: activeTab === "agents" ? "#fff" : theme.textSecondary, fontWeight: "700" }}>
+              الوكلاء المقبولون
+            </ThemedText>
+            {agents.length > 0 ? (
+              <View style={[styles.tabBadge, { backgroundColor: activeTab === "agents" ? "#ffffff50" : theme.primary + "80" }]}>
+                <ThemedText type="small" style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>
+                  {agents.length}
+                </ThemedText>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+
+        {/* ══════════════ محتوى تبويب طلبات الربط ══════════════ */}
+        {activeTab === "requests" ? (
+          <View style={{ marginTop: Spacing.lg }}>
+
+            {/* الطلبات الواردة */}
+            <View style={[styles.sectionTitleRow, { marginBottom: Spacing.sm }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Feather name="download" size={16} color="#F59E0B" />
+                <ThemedText type="h4" style={{ color: theme.text }}>واردة</ThemedText>
+                {pairRequests.length > 0 ? (
+                  <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: "#F59E0B", alignItems: "center", justifyContent: "center" }}>
+                    <ThemedText type="small" style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>{pairRequests.length}</ThemedText>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+
+            {pairRequests.length === 0 ? (
+              <View style={[styles.emptySection, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="inbox" size={28} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 6, textAlign: "center" }}>
+                  لا توجد طلبات ربط واردة
+                </ThemedText>
+              </View>
+            ) : (
+              pairRequests.map((req) => (
+                <View
+                  key={req.id}
+                  style={[styles.requestCard, { backgroundColor: "#FEF3C710", borderColor: "#F59E0B40" }]}
+                >
+                  <View style={[styles.requestIcon, { backgroundColor: "#F59E0B20" }]}>
+                    <Feather name="user-plus" size={18} color="#F59E0B" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <ThemedText type="body" style={{ fontWeight: "700", color: theme.text }}>
+                      {req.fromOfficeName || "مكتب غير معروف"}
+                    </ThemedText>
+                    <ThemedText type="small" style={{ color: theme.textSecondary, fontFamily: "monospace", fontSize: 11 }}>
+                      {req.fromPeerId}
+                    </ThemedText>
+                  </View>
+                  <View style={{ flexDirection: "row", gap: Spacing.xs }}>
+                    <Pressable
+                      onPress={() => handleAcceptRequest(req)}
+                      style={[styles.reqActionBtn, { backgroundColor: "#10B981" }]}
+                      testID={`button-accept-request-${req.id}`}
+                    >
+                      <Feather name="check" size={15} color="#fff" />
+                      <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>قبول</ThemedText>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleRejectRequest(req)}
+                      style={[styles.reqActionBtn, { backgroundColor: "#EF444420", borderWidth: 1, borderColor: "#EF444450" }]}
+                      testID={`button-reject-request-${req.id}`}
+                    >
+                      <Feather name="x" size={15} color="#EF4444" />
+                    </Pressable>
+                  </View>
+                </View>
+              ))
+            )}
+
+            {/* الطلبات الصادرة */}
+            <View style={[styles.sectionTitleRow, { marginTop: Spacing.xl, marginBottom: Spacing.sm }]}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Feather name="upload" size={16} color={theme.primary} />
+                <ThemedText type="h4" style={{ color: theme.text }}>صادرة</ThemedText>
+              </View>
+              <Pressable
+                onPress={() => openNew({ sendPair: true })}
+                style={[styles.addManualBtn, { backgroundColor: theme.primary, borderColor: theme.primary }]}
+                testID="button-new-request"
+              >
+                <Feather name="plus" size={14} color="#fff" />
+                <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>طلب جديد</ThemedText>
+              </Pressable>
+            </View>
+
+            {sentRequests.length === 0 ? (
+              <View style={[styles.emptySection, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="send" size={28} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: 6, textAlign: "center" }}>
+                  لم ترسل أي طلبات ربط بعد
+                </ThemedText>
+              </View>
+            ) : (
+              sentRequests.map((req) => {
+                const statusColor = req.status === "accepted" ? "#10B981" : req.status === "rejected" ? "#EF4444" : "#F59E0B";
+                const statusLabel = req.status === "accepted" ? "مقبول" : req.status === "rejected" ? "مرفوض" : "قيد الانتظار";
+                const statusIcon = req.status === "accepted" ? "check-circle" : req.status === "rejected" ? "x-circle" : "clock";
+                return (
+                  <View
+                    key={req.id}
+                    style={[styles.requestCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+                  >
+                    <View style={[styles.requestIcon, { backgroundColor: statusColor + "20" }]}>
+                      <Feather name={statusIcon as any} size={18} color={statusColor} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <ThemedText type="body" style={{ fontWeight: "700", color: theme.text }}>
+                        {req.toPeerId}
+                      </ThemedText>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
+                        <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: statusColor + "20" }}>
+                          <ThemedText type="small" style={{ color: statusColor, fontWeight: "700", fontSize: 11 }}>
+                            {statusLabel}
+                          </ThemedText>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </View>
+        ) : null}
+
+        {/* ══════════════ محتوى تبويب الوكلاء ══════════════ */}
+        {activeTab === "agents" ? (
+          <View style={{ marginTop: Spacing.lg }}>
+            <View style={[styles.sectionTitleRow, { marginBottom: Spacing.md }]}>
+              <ThemedText type="h4" style={{ color: theme.text }}>وكلاء الشبكة ({agents.length})</ThemedText>
+              <Pressable
+                onPress={() => openNew()}
+                style={[styles.addManualBtn, { backgroundColor: theme.primary + "20", borderColor: theme.primary + "40" }]}
+                testID="button-add-agent-manual"
+              >
+                <Feather name="plus" size={14} color={theme.primary} />
+                <ThemedText type="small" style={{ color: theme.primary }}>يدوي</ThemedText>
+              </Pressable>
+            </View>
+
+            {agents.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Feather name="users" size={48} color={theme.textSecondary} />
+                <ThemedText type="body" style={{ color: theme.textSecondary, marginTop: Spacing.md, textAlign: "center" }}>
+                  لا يوجد وكلاء بعد{"\n"}أرسل طلب ربط للمكتب الآخر وانتظر قبوله
+                </ThemedText>
+              </View>
+            ) : (
+              agents.map((item) => (
+                <View key={item.id}>
+                  {renderAgent({ item } as any)}
+                </View>
+              ))
+            )}
+          </View>
+        ) : null}
+      </ScrollView>
 
       {/* FAB: إضافة وكيل وإرسال طلب ربط */}
       <FAB
@@ -1216,12 +1340,16 @@ const styles = StyleSheet.create({
   qrActionBtn: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1 },
   // طلبات الربط
   sectionTitleRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginBottom: Spacing.sm },
-  requestsBadge: { width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
-  requestCard: { flexDirection: "row", alignItems: "center", borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.md, marginBottom: Spacing.sm },
-  requestIconWrap: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", marginLeft: Spacing.sm },
-  requestActions: { flexDirection: "column", gap: Spacing.xs },
-  reqBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md },
-  pendingBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: BorderRadius.sm },
+  // تبويبات
+  tabBar: { flexDirection: "row", borderRadius: BorderRadius.lg, borderWidth: 1, padding: 3, gap: 3 },
+  tabItem: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md },
+  tabBadge: { minWidth: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  // بطاقة طلب الربط
+  requestCard: { flexDirection: "row", alignItems: "center", borderRadius: BorderRadius.lg, borderWidth: 1, padding: Spacing.md, marginBottom: Spacing.sm, gap: Spacing.sm },
+  requestIcon: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  reqActionBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md },
+  // قسم فارغ
+  emptySection: { padding: Spacing.xl, borderRadius: BorderRadius.lg, alignItems: "center", marginBottom: Spacing.md },
   // أزرار
   addManualBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.lg, borderWidth: 1 },
   // modal
