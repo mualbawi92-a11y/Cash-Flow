@@ -245,8 +245,13 @@ export default function NewNetworkTransferScreen() {
       }
 
       Alert.alert(
-        "تم الإرسال",
-        `تم إرسال طلب الحوالة إلى ${selectedAgent.name}\n\nالمبلغ: ${formatCurrency(amountNum, currency)}\nالمستفيد: ${beneficiaryName.trim()}\n\nتم تسجيل القيد الأول فوراً — سيُغلق عند موافقة المكتب الآخر.`,
+        "تم إرسال الحوالة",
+        `المكتب المستلم: ${selectedAgent.name}\n` +
+        `المبلغ: ${formatCurrency(amountNum, currency)}\n` +
+        `المستفيد: ${beneficiaryName.trim()}\n\n` +
+        `رقم الحوالة:\n${networkTransfer.transferNumber || "—"}\n\n` +
+        `رمز التسليم (OTP) — أعطه للمستفيد:\n${networkTransfer.otp || "—"}\n\n` +
+        `احتفظ برمز التسليم وأعطه للمستفيد الحقيقي فقط — المكتب المستلم سيطلبه منه عند الاستلام.`,
         [{ text: "حسناً", onPress: () => navigation.goBack() }]
       );
     } catch (e: any) {

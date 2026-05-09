@@ -39,6 +39,7 @@ export interface PeerTransfer {
   notes?: string;
   commission: number;
   commissionCurrency: string;
+  transferNumber?: string;
   otp?: string;
   otpExpiry?: string;
   status: "awaiting_approval" | "pending" | "otp_generated" | "delivered" | "cancelled" | "rejected";

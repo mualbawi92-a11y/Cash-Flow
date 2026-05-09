@@ -21,7 +21,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import {
   PeerTransfer, PendingOutgoingRecord, PENDING_OUTGOING_KEY,
   getIncomingTransfers, getOutgoingTransfers, sendNetworkTransfer,
-  generateOTP, confirmDelivery, cancelNetworkTransfer,
+  confirmDelivery, cancelNetworkTransfer,
   approveNetworkTransfer, rejectNetworkTransfer,
   getOrCreatePeerId, getAgents, saveAgent,
 } from "@/lib/network";
@@ -44,23 +44,24 @@ function LookupBar({ onSearch, onScanQr }: LookupBarProps) {
   const [text, setText] = useState("");
   const { theme } = useTheme();
 
-  const handleChange = (val: string) => setText(val.toUpperCase());
+  const handleChange = (val: string) => setText(val.replace(/[^0-9]/g, ""));
   const handleSubmit = () => { if (text.trim()) onSearch(text.trim()); };
 
   return (
     <View style={[lbStyles.box, { backgroundColor: theme.backgroundSecondary, borderColor: theme.primary + "40" }]}>
       <View style={lbStyles.header}>
         <Feather name="search" size={14} color={theme.primary} />
-        <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>تسليم بالرقم أو QR</ThemedText>
+        <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>بحث وتسليم برقم الحوالة</ThemedText>
       </View>
       <View style={lbStyles.row}>
         <TextInput
           style={[lbStyles.input, { color: theme.text, backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
-          placeholder="أدخل رقم الحوالة (8 أحرف)..."
+          placeholder="أدخل رقم الحوالة (8 أرقام)..."
           placeholderTextColor={theme.textSecondary}
           value={text}
           onChangeText={handleChange}
-          maxLength={36}
+          keyboardType="numeric"
+          maxLength={10}
           textAlign="right"
           returnKeyType="search"
           onSubmitEditing={handleSubmit}
@@ -117,7 +118,6 @@ export default function IncomingNetworkTransfersScreen() {
   const [selectedTransfer, setSelectedTransfer] = useState<PeerTransfer | null>(null);
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
   const [otp, setOtp] = useState("");
-  const [generatedOtp, setGeneratedOtp] = useState<{ otp: string; expiry: string } | null>(null);
   const [delivering, setDelivering] = useState(false);
 
   // ماسح QR
@@ -398,21 +398,23 @@ export default function IncomingNetworkTransfersScreen() {
 
   // ─── بحث QR ─────────────────────────────────────────────────────────────────
   const findAndOpenTransfer = useCallback((rawValue: string) => {
-    const val = rawValue.replace("TRANSFER:", "").trim().toUpperCase();
+    const val = rawValue.replace("TRANSFER:", "").trim();
     if (!val) return;
     const found = pendingNetwork.find((t) => {
+      // بحث أولاً بـ رقم الحوالة (أرقام فقط)
+      if (t.transferNumber && t.transferNumber === val) return true;
+      // احتياطي: البحث بـ UUID المختصر أو الكامل
       const shortId = t.id.replace(/-/g, "").substring(0, 8).toUpperCase();
-      return shortId === val || t.id.toUpperCase() === val || t.id.replace(/-/g, "").toUpperCase() === val;
+      return shortId === val.toUpperCase() || t.id.toUpperCase() === val.toUpperCase();
     });
     if (found) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setSelectedTransfer(found);
       setOtp("");
-      setGeneratedOtp(null);
       setShowDeliveryModal(true);
     } else {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-      Alert.alert("لم يُعثر على الحوالة", "تحقق من الرقم أو تأكد أن الحوالة لم تُسلَّم بعد");
+      Alert.alert("لم يُعثر على الحوالة", "تحقق من رقم الحوالة أو تأكد أن الحوالة لم تُسلَّم بعد");
     }
   }, [pendingNetwork]);
 
@@ -445,20 +447,7 @@ export default function IncomingNetworkTransfersScreen() {
 
   // ─── OTP / تسليم ────────────────────────────────────────────────────────────
   const openDelivery = (transfer: PeerTransfer) => {
-    setSelectedTransfer(transfer); setOtp(""); setGeneratedOtp(null); setShowDeliveryModal(true);
-  };
-
-  const handleGenerateOTP = async () => {
-    if (!selectedTransfer) return;
-    try {
-      setDelivering(true);
-      const result = await generateOTP(selectedTransfer.id);
-      setGeneratedOtp(result);
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
-
-    } catch (e: any) {
-      Alert.alert("خطأ", e.message || "فشل توليد الرمز");
-    } finally { setDelivering(false); }
+    setSelectedTransfer(transfer); setOtp(""); setShowDeliveryModal(true);
   };
 
   const handleConfirmDelivery = async () => {
@@ -632,13 +621,18 @@ export default function IncomingNetworkTransfersScreen() {
       <View style={styles.pendingHeader}>
         <View style={[styles.pendingBadge, { backgroundColor: theme.primary + "20" }]}>
           <Feather name="wifi" size={12} color={theme.primary} />
-          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>
-            {item.status === "otp_generated" ? "رمز مُولَّد" : "بانتظار التسليم"}
+          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>بانتظار التسليم</ThemedText>
+        </View>
+        <View style={{ alignItems: "flex-end", gap: 2 }}>
+          {item.transferNumber ? (
+            <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700", letterSpacing: 1 }}>
+              #{item.transferNumber}
+            </ThemedText>
+          ) : null}
+          <ThemedText type="small" style={{ color: theme.textSecondary }}>
+            {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
           </ThemedText>
         </View>
-        <ThemedText type="small" style={{ color: theme.textSecondary }}>
-          {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
-        </ThemedText>
       </View>
       <View style={styles.pendingBody}>
         <View style={styles.nameRow}>
@@ -1004,67 +998,71 @@ export default function IncomingNetworkTransfersScreen() {
 
           {selectedTransfer ? (
             <ScrollView contentContainerStyle={{ padding: Spacing.lg }} keyboardShouldPersistTaps="handled">
+              {/* معلومات الحوالة */}
               <View style={[styles.deliveryInfo, { backgroundColor: theme.backgroundSecondary }]}>
-                <ThemedText type="h4" style={{ textAlign: "center", marginBottom: Spacing.sm }}>
+                {selectedTransfer.transferNumber ? (
+                  <View style={{ flexDirection: "row", justifyContent: "center", marginBottom: Spacing.sm }}>
+                    <View style={[styles.pendingBadge, { backgroundColor: theme.primary + "20" }]}>
+                      <Feather name="hash" size={12} color={theme.primary} />
+                      <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700", letterSpacing: 2 }}>
+                        {selectedTransfer.transferNumber}
+                      </ThemedText>
+                    </View>
+                  </View>
+                ) : null}
+                <ThemedText type="h4" style={{ textAlign: "center", marginBottom: 4 }}>
                   {selectedTransfer.beneficiaryName}
                 </ThemedText>
-                <ThemedText type="h2" style={{ color: theme.primary, textAlign: "center" }}>
+                <ThemedText type="h2" style={{ color: theme.primary, textAlign: "center", marginBottom: 4 }}>
                   {formatCurrency(selectedTransfer.amount, selectedTransfer.currency)}
                 </ThemedText>
                 <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
                   من {selectedTransfer.fromOfficeName}
                 </ThemedText>
-              </View>
-
-              {generatedOtp ? (
-                <View style={[styles.otpBox, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40" }]}>
-                  <ThemedText type="small" style={{ color: theme.primary, marginBottom: 4 }}>رمز التسليم (OTP)</ThemedText>
-                  <ThemedText type="h1" style={{ color: theme.primary, letterSpacing: 8, textAlign: "center" }}>
-                    {generatedOtp.otp}
-                  </ThemedText>
+                {selectedTransfer.senderName ? (
                   <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-                    صالح حتى: {new Date(generatedOtp.expiry).toLocaleTimeString("ar-IQ")}
+                    المرسل: {selectedTransfer.senderName}
                   </ThemedText>
-                </View>
-              ) : (
-                <Pressable
-                  onPress={handleGenerateOTP}
-                  disabled={delivering}
-                  style={[styles.generateBtn, { backgroundColor: theme.warning }]}
-                >
-                  <Feather name="key" size={20} color="#fff" />
-                  <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>
-                    {delivering ? "جاري التوليد..." : "توليد رمز التسليم"}
+                ) : null}
+                {selectedTransfer.notes ? (
+                  <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginTop: 4 }}>
+                    {selectedTransfer.notes}
                   </ThemedText>
-                </Pressable>
-              )}
-
-              <View style={styles.divider}>
-                <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
-                <ThemedText type="small" style={{ color: theme.textSecondary, marginHorizontal: Spacing.md }}>أو</ThemedText>
-                <View style={[styles.dividerLine, { backgroundColor: theme.border }]} />
+                ) : null}
               </View>
 
-              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4 }}>
-                أدخل الرمز المُستلَم من المرسل
+              {/* إرشاد التسليم */}
+              <View style={[styles.otpBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning + "50" }]}>
+                <Feather name="shield" size={22} color={theme.warning} style={{ marginBottom: 6 }} />
+                <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700", textAlign: "center", marginBottom: 4 }}>
+                  تأكيد هوية المستفيد
+                </ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
+                  اطلب من المستفيد رمز التسليم (OTP) الذي تلقّاه من المرسل — أدخله أدناه لإتمام التسليم
+                </ThemedText>
+              </View>
+
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 6, textAlign: "right" }}>
+                رمز التسليم (OTP)
               </ThemedText>
               <TextInput
                 style={[styles.otpInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.primary }]}
-                placeholder="الرمز المكوّن من 6 أرقام"
+                placeholder="أدخل الرمز المكوّن من 6 أرقام"
                 placeholderTextColor={theme.textSecondary}
                 value={otp}
                 onChangeText={setOtp}
                 keyboardType="numeric"
                 maxLength={6}
                 textAlign="center"
+                autoFocus
               />
 
               <Pressable
                 onPress={handleConfirmDelivery}
-                disabled={delivering || !otp.trim()}
-                style={[styles.confirmBtn, { backgroundColor: delivering || !otp.trim() ? theme.textSecondary : theme.success }]}
+                disabled={delivering || otp.trim().length < 6}
+                style={[styles.confirmBtn, { backgroundColor: delivering || otp.trim().length < 6 ? theme.textSecondary : theme.success }]}
               >
-                <Feather name="check" size={20} color="#fff" />
+                <Feather name="check-circle" size={20} color="#fff" />
                 <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>
                   {delivering ? "جاري التأكيد..." : "تأكيد التسليم"}
                 </ThemedText>

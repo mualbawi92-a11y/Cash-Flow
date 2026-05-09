@@ -66,12 +66,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       notes TEXT,
       commission NUMERIC DEFAULT 0,
       commission_currency TEXT DEFAULT 'USD',
+      transfer_number TEXT,
       otp TEXT,
       otp_expiry TIMESTAMP,
       status TEXT DEFAULT 'pending',
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       delivered_at TIMESTAMP
     )`);
+    // ── ترقية الجداول الموجودة ──────────────────────────────────────────────
+    await pool.query(`ALTER TABLE peer_transfers ADD COLUMN IF NOT EXISTS transfer_number TEXT`).catch(() => {});
   } catch (e) { console.error("DB init error:", e); }
 
   // Admin password for accessing admin panel
@@ -769,6 +772,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return "TRF-" + Math.floor(100000000 + Math.random() * 900000000).toString();
   }
 
+  function generateTransferNumber(): string {
+    // 8 أرقام فقط بدون حروف
+    return Math.floor(10000000 + Math.random() * 90000000).toString();
+  }
+
   function generateOTPCode(): string {
     return Math.floor(100000 + Math.random() * 900000).toString();
   }
@@ -780,10 +788,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "بيانات غير مكتملة" });
       }
       const id = generateTransferId();
+      const transferNumber = generateTransferNumber();
+      // OTP يُولَّد فوراً ويُعطى للمستفيد الحقيقي — بدون انتهاء صلاحية
+      const otp = generateOTPCode();
       const result = await pool.query(
-        `INSERT INTO peer_transfers (id, from_peer_id, to_peer_id, from_office_name, sender_name, beneficiary_name, beneficiary_phone, amount, currency, receiving_city, notes, commission, commission_currency, status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'awaiting_approval') RETURNING *`,
-        [id, fromPeerId, toPeerId, fromOfficeName, senderName, beneficiaryName, beneficiaryPhone || null, amount, currency, receivingCity || null, notes || null, commission || 0, commissionCurrency || currency]
+        `INSERT INTO peer_transfers
+          (id, from_peer_id, to_peer_id, from_office_name, sender_name, beneficiary_name, beneficiary_phone,
+           amount, currency, receiving_city, notes, commission, commission_currency, transfer_number, otp, otp_expiry, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NULL,'awaiting_approval') RETURNING *`,
+        [id, fromPeerId, toPeerId, fromOfficeName, senderName, beneficiaryName, beneficiaryPhone || null,
+         amount, currency, receivingCity || null, notes || null, commission || 0, commissionCurrency || currency,
+         transferNumber, otp]
       );
       const row = result.rows[0];
       res.json({
@@ -791,6 +806,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         senderName: row.sender_name, beneficiaryName: row.beneficiary_name, beneficiaryPhone: row.beneficiary_phone,
         amount: parseFloat(row.amount), currency: row.currency, receivingCity: row.receiving_city, notes: row.notes,
         commission: parseFloat(row.commission), commissionCurrency: row.commission_currency,
+        transferNumber: row.transfer_number, otp: row.otp,
         status: row.status, createdAt: row.created_at,
       });
     } catch (error: any) {
@@ -811,7 +827,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         senderName: row.sender_name, beneficiaryName: row.beneficiary_name, beneficiaryPhone: row.beneficiary_phone,
         amount: parseFloat(row.amount), currency: row.currency, receivingCity: row.receiving_city, notes: row.notes,
         commission: parseFloat(row.commission), commissionCurrency: row.commission_currency,
-        otp: row.otp, otpExpiry: row.otp_expiry, status: row.status,
+        transferNumber: row.transfer_number, otp: row.otp, otpExpiry: row.otp_expiry, status: row.status,
         createdAt: row.created_at, deliveredAt: row.delivered_at,
       }));
       res.json(rows);
@@ -833,7 +849,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         senderName: row.sender_name, beneficiaryName: row.beneficiary_name, beneficiaryPhone: row.beneficiary_phone,
         amount: parseFloat(row.amount), currency: row.currency, receivingCity: row.receiving_city, notes: row.notes,
         commission: parseFloat(row.commission), commissionCurrency: row.commission_currency,
-        otp: row.otp, otpExpiry: row.otp_expiry, status: row.status,
+        transferNumber: row.transfer_number, otp: row.otp, otpExpiry: row.otp_expiry, status: row.status,
         createdAt: row.created_at, deliveredAt: row.delivered_at,
       }));
       res.json(rows);
@@ -851,6 +867,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (check.rows[0].status === "delivered") return res.status(400).json({ error: "الحوالة مُسلَّمة مسبقاً" });
       if (check.rows[0].status === "cancelled") return res.status(400).json({ error: "الحوالة ملغية" });
 
+      // إذا كان OTP مُولَّداً مسبقاً عند الإنشاء — نُعيده مباشرةً
+      if (check.rows[0].otp) {
+        return res.json({ otp: check.rows[0].otp, expiry: check.rows[0].otp_expiry || new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString() });
+      }
+
+      // حوالات قديمة بدون OTP — نولّده الآن (للتوافق مع الإصدارات السابقة)
       const otp = generateOTPCode();
       const expiry = new Date(Date.now() + 30 * 60 * 1000);
       await pool.query(
@@ -876,7 +898,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (transfer.status === "delivered") return res.status(400).json({ error: "الحوالة مُسلَّمة مسبقاً" });
       if (transfer.status === "cancelled") return res.status(400).json({ error: "الحوالة ملغية" });
       if (transfer.otp !== otp) return res.status(400).json({ error: "الرمز غير صحيح" });
-      if (transfer.otp_expiry && new Date(transfer.otp_expiry) < new Date()) return res.status(400).json({ error: "انتهت صلاحية الرمز - ولّد رمزاً جديداً" });
+      // انتهاء الصلاحية يُفحص فقط إذا كان مضبوطاً (حوالات قديمة بدون OTP فوري)
+      if (transfer.otp_expiry && new Date(transfer.otp_expiry) < new Date()) return res.status(400).json({ error: "انتهت صلاحية الرمز" });
 
       const deliveredAt = new Date();
       const result = await pool.query(
