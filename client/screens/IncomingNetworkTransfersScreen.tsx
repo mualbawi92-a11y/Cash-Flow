@@ -102,6 +102,7 @@ export default function IncomingNetworkTransfersScreen() {
   const [rejectedOutgoing, setRejectedOutgoing] = useState<PeerTransfer[]>([]);
   const [pendingNetwork, setPendingNetwork] = useState<PeerTransfer[]>([]);
   const [awaitingApproval, setAwaitingApproval] = useState<PeerTransfer[]>([]);
+  const [allOutgoing, setAllOutgoing] = useState<PeerTransfer[]>([]);
   const [approving, setApproving] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<PeerTransfer | null>(null);
 
@@ -373,6 +374,7 @@ export default function IncomingNetworkTransfersScreen() {
       setRejectedOutgoing(rejectedList);
       setAwaitingApproval(awaitingList);
       setPendingNetwork(pendingList);
+      setAllOutgoing(networkOutgoing);
     } catch (e) {
       console.error("Error loading network transfers:", e);
     } finally {
@@ -417,6 +419,34 @@ export default function IncomingNetworkTransfersScreen() {
       Alert.alert("لم يُعثر على الحوالة", "تحقق من رقم الحوالة أو تأكد أن الحوالة لم تُسلَّم بعد");
     }
   }, [pendingNetwork]);
+
+  // ─── طباعة الوصل ─────────────────────────────────────────────────────────────
+  const printReceipt = useCallback((transfer: PeerTransfer) => {
+    const displayNumber = transfer.transferNumber
+      ? transfer.transferNumber
+      : transfer.id.replace(/[^0-9]/g, "");
+    const otpText = transfer.otp ? transfer.otp : "—";
+    const statusLabel: Record<string, string> = {
+      awaiting_approval: "بانتظار الموافقة",
+      pending: "بانتظار التسليم",
+      otp_generated: "بانتظار التسليم",
+      delivered: "مُسلَّمة",
+      cancelled: "ملغاة",
+      rejected: "مرفوضة",
+    };
+    Alert.alert(
+      "وصل الحوالة",
+      `رقم الحوالة:\n${displayNumber}\n\n` +
+      `رمز التسليم (OTP):\n${otpText}\n\n` +
+      `المستفيد: ${transfer.beneficiaryName}\n` +
+      `المرسل: ${transfer.senderName}\n` +
+      `المبلغ: ${formatCurrency(transfer.amount, transfer.currency)}\n` +
+      `المكتب المستلم: ${transfer.fromOfficeName}\n` +
+      `الحالة: ${statusLabel[transfer.status] || transfer.status}\n` +
+      `التاريخ: ${new Date(transfer.createdAt).toLocaleDateString("ar-IQ")}`,
+      [{ text: "حسناً" }]
+    );
+  }, []);
 
   const handleQrScanned = useCallback(({ data }: { data: string }) => {
     if (qrScanned.current) return;
@@ -712,7 +742,7 @@ export default function IncomingNetworkTransfersScreen() {
     );
   }
 
-  const isEmpty = awaitingApproval.length === 0 && pendingNetwork.length === 0 && deliveredTxns.length === 0 && rejectedOutgoing.length === 0;
+  const isEmpty = awaitingApproval.length === 0 && pendingNetwork.length === 0 && deliveredTxns.length === 0 && rejectedOutgoing.length === 0 && allOutgoing.length === 0;
 
   return (
     <GradientBackground>
@@ -798,6 +828,14 @@ export default function IncomingNetworkTransfersScreen() {
                           {item.receivingCity ? (
                             <ThemedText type="small" style={{ color: "#92400E" }}>المدينة: {item.receivingCity}</ThemedText>
                           ) : null}
+                          {/* OTP للحوالة الواردة — يظهر للوكيل حتى يرسله */}
+                          {item.otp ? (
+                            <View style={[styles.otpDisplayRow, { backgroundColor: "#FEF3C710", borderColor: "#F59E0B40", marginTop: Spacing.xs }]}>
+                              <Feather name="key" size={12} color="#B45309" />
+                              <ThemedText type="small" style={{ color: "#92400E", flex: 1 }}>رمز التسليم:</ThemedText>
+                              <ThemedText style={{ color: "#B45309", fontWeight: "700", letterSpacing: 4, fontSize: 15 }}>{item.otp}</ThemedText>
+                            </View>
+                          ) : null}
                         </View>
                         <View style={styles.pendingActions}>
                           <Pressable
@@ -838,6 +876,88 @@ export default function IncomingNetworkTransfersScreen() {
                   </View>
                   {pendingNetwork.map(renderPendingCard)}
                 </View>
+
+                {/* ── حوالاتي الصادرة (مع زر طباعة الوصل) ── */}
+                {allOutgoing.length > 0 ? (
+                  <View style={{ marginBottom: Spacing.md }}>
+                    <View style={[styles.sectionLabel, { backgroundColor: "#6366F120", marginBottom: Spacing.sm }]}>
+                      <Feather name="send" size={13} color="#6366F1" />
+                      <ThemedText type="small" style={{ color: "#6366F1", fontWeight: "700", flex: 1 }}>
+                        حوالاتي الصادرة ({allOutgoing.length})
+                      </ThemedText>
+                    </View>
+                    {allOutgoing.map((item) => {
+                      const displayNum = item.transferNumber ? item.transferNumber : item.id.replace(/[^0-9]/g, "");
+                      const statusColors: Record<string, string> = {
+                        awaiting_approval: "#F59E0B",
+                        pending: "#6366F1",
+                        otp_generated: "#6366F1",
+                        delivered: "#10B981",
+                        cancelled: "#6B7280",
+                        rejected: "#EF4444",
+                      };
+                      const statusLabels: Record<string, string> = {
+                        awaiting_approval: "بانتظار الموافقة",
+                        pending: "بانتظار التسليم",
+                        otp_generated: "بانتظار التسليم",
+                        delivered: "مُسلَّمة",
+                        cancelled: "ملغاة",
+                        rejected: "مرفوضة",
+                      };
+                      const sc = statusColors[item.status] || theme.textSecondary;
+                      return (
+                        <View key={item.id} style={[styles.pendingCard, { backgroundColor: theme.backgroundDefault, borderColor: sc + "40" }]}>
+                          <View style={styles.pendingHeader}>
+                            <View style={[styles.pendingBadge, { backgroundColor: sc + "20" }]}>
+                              <Feather name="send" size={12} color={sc} />
+                              <ThemedText type="small" style={{ color: sc, fontWeight: "700" }}>{statusLabels[item.status] || item.status}</ThemedText>
+                            </View>
+                            <View style={{ alignItems: "flex-end", gap: 2 }}>
+                              <ThemedText type="small" style={{ color: sc, fontWeight: "700", letterSpacing: 1 }}>#{displayNum}</ThemedText>
+                              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                                {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
+                              </ThemedText>
+                            </View>
+                          </View>
+                          <View style={styles.pendingBody}>
+                            <View style={styles.nameRow}>
+                              <View style={styles.nameBlock}>
+                                <ThemedText type="small" style={{ color: theme.textSecondary }}>المرسل</ThemedText>
+                                <ThemedText type="h4" numberOfLines={1}>{item.senderName}</ThemedText>
+                              </View>
+                              <Feather name="arrow-left" size={16} color={sc} />
+                              <View style={[styles.nameBlock, { alignItems: "flex-end" }]}>
+                                <ThemedText type="small" style={{ color: theme.textSecondary }}>المستفيد</ThemedText>
+                                <ThemedText type="h4" numberOfLines={1}>{item.beneficiaryName}</ThemedText>
+                              </View>
+                            </View>
+                            <View style={[styles.amountRow, { backgroundColor: sc + "12" }]}>
+                              <ThemedText type="h3" style={{ color: sc }}>{formatCurrency(item.amount, item.currency)}</ThemedText>
+                            </View>
+                            <ThemedText type="small" style={{ color: theme.textSecondary }}>إلى: {item.fromOfficeName}</ThemedText>
+                            {/* OTP للصادرة */}
+                            {item.otp ? (
+                              <View style={[styles.otpDisplayRow, { backgroundColor: "#6366F115", borderColor: "#6366F140", marginTop: Spacing.xs }]}>
+                                <Feather name="key" size={12} color="#6366F1" />
+                                <ThemedText type="small" style={{ color: theme.textSecondary, flex: 1 }}>رمز التسليم:</ThemedText>
+                                <ThemedText style={{ color: "#6366F1", fontWeight: "700", letterSpacing: 4, fontSize: 15 }}>{item.otp}</ThemedText>
+                              </View>
+                            ) : null}
+                          </View>
+                          <View style={[styles.pendingActions]}>
+                            <Pressable
+                              onPress={() => printReceipt(item)}
+                              style={[styles.actionBtn, { backgroundColor: "#6366F115", flex: 1, borderWidth: 1, borderColor: "#6366F140" }]}
+                            >
+                              <Feather name="printer" size={14} color="#6366F1" />
+                              <ThemedText type="small" style={{ color: "#6366F1", fontWeight: "700" }}>طباعة الوصل</ThemedText>
+                            </Pressable>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
 
                 {isEmpty ? (
                   <View style={styles.empty}>
