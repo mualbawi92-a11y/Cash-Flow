@@ -77,14 +77,9 @@ export default function AgentsScreen() {
   const [tierCurrency, setTierCurrency] = useState("USD");
   const [editTierIdx, setEditTierIdx] = useState<number | null>(null);
 
-  // ── modal إرسال طلب الربط ─────────────────────────────────────────────────
-  const [showSendRequestModal, setShowSendRequestModal] = useState(false);
-  const [requestTargetPeerId, setRequestTargetPeerId] = useState("");
-  const [requestTargetOfficeName, setRequestTargetOfficeName] = useState("");
+  // ── وضع النموذج: إرسال طلب + حفظ وكيل بخطوة واحدة ─────────────────────────
+  const [sendPairOnSave, setSendPairOnSave] = useState(false);
   const [isSendingRequest, setIsSendingRequest] = useState(false);
-  const [requestAccountId, setRequestAccountId] = useState<string | null>(null);
-  const [requestAccountSearch, setRequestAccountSearch] = useState("");
-  const [showRequestAccountDropdown, setShowRequestAccountDropdown] = useState(false);
 
   // ── modal QR الوكيل ───────────────────────────────────────────────────────
   const [agentQrModal, setAgentQrModal] = useState<Agent | null>(null);
@@ -176,36 +171,6 @@ export default function AgentsScreen() {
     } catch (_) {}
   };
 
-  // ── إرسال طلب الربط ───────────────────────────────────────────────────────
-  const handleSendRequest = async () => {
-    const target = requestTargetPeerId.trim().toUpperCase();
-    if (!target) { Alert.alert("خطأ", "أدخل معرف المكتب المراد الربط به"); return; }
-    if (!PEER_ID_RE.test(target)) { Alert.alert("خطأ", "صيغة المعرف غير صحيحة (مثال: PEER-ABCD1234)"); return; }
-    if (target === myPeerId) { Alert.alert("خطأ", "لا يمكن إرسال طلب ربط لنفسك"); return; }
-    if (!requestAccountId) { Alert.alert("خطأ", "يجب اختيار الحساب المرتبط بهذا الوكيل"); return; }
-
-    setIsSendingRequest(true);
-    try {
-      await sendPairRequest(myPeerId, myOfficeName, target);
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
-
-      const chosenAccId = requestAccountId;
-      const chosenAccName = accounts.find((a) => a.id === chosenAccId)?.name || "";
-      setShowSendRequestModal(false);
-      setRequestTargetPeerId("");
-      setRequestTargetOfficeName("");
-      setRequestAccountId(null);
-      setRequestAccountSearch("");
-      setShowRequestAccountDropdown(false);
-      // افتح نموذج الوكيل مع تعبئة الحساب المختار مسبقاً
-      openNewWithAccount({ peerId: target, name: requestTargetOfficeName.trim() || `وكيل - ${target}`, accountId: chosenAccId });
-    } catch (err: any) {
-      Alert.alert("خطأ", err.message || "فشل إرسال طلب الربط");
-    } finally {
-      setIsSendingRequest(false);
-    }
-  };
-
   // ── قبول / رفض طلب الربط ──────────────────────────────────────────────────
   const handleAcceptRequest = (req: AgentPairRequest) => {
     // احفظ الطلب مؤقتاً واعرض نموذج إكمال بيانات الوكيل
@@ -231,7 +196,7 @@ export default function AgentsScreen() {
   };
 
   // ── modal إضافة / تعديل الوكيل ────────────────────────────────────────────
-  const openNew = (prefill?: { peerId?: string; name?: string }) => {
+  const openNew = (prefill?: { peerId?: string; name?: string; sendPair?: boolean }) => {
     setEditingAgent(null);
     setName(prefill?.name || "");
     setSelectedAccountId(null);
@@ -244,22 +209,7 @@ export default function AgentsScreen() {
     setAccountSearch("");
     setShowAccountDropdown(false);
     setShowCityDropdown(false);
-    setShowModal(true);
-  };
-
-  const openNewWithAccount = (prefill: { peerId: string; name: string; accountId: string }) => {
-    setEditingAgent(null);
-    setName(prefill.name);
-    setSelectedAccountId(prefill.accountId);
-    setPeerId(prefill.peerId);
-    setPhone("");
-    setCity("");
-    setAddress("");
-    setNotes("");
-    setTiers([]);
-    setAccountSearch("");
-    setShowAccountDropdown(false);
-    setShowCityDropdown(false);
+    setSendPairOnSave(prefill?.sendPair ?? false);
     setShowModal(true);
   };
 
@@ -293,46 +243,59 @@ export default function AgentsScreen() {
   };
 
   const handleSave = async () => {
+    const targetPeerId = peerId.trim().toUpperCase();
+    if (!targetPeerId) { Alert.alert("خطأ", "أدخل كود الوكيل (Peer ID)"); return; }
+    if (!PEER_ID_RE.test(targetPeerId)) { Alert.alert("خطأ", "صيغة الكود غير صحيحة (مثال: PEER-ABCD1234)"); return; }
+    if (sendPairOnSave && targetPeerId === myPeerId) { Alert.alert("خطأ", "لا يمكن إرسال طلب ربط لنفسك"); return; }
     if (!name.trim()) { Alert.alert("خطأ", "اختر اسم الوكيل / المكتب"); return; }
-    if (!peerId.trim()) { Alert.alert("خطأ", "أدخل معرف الوكيل (Peer ID)"); return; }
-
-    // الحساب إلزامي دائماً
     if (!selectedAccountId) { Alert.alert("خطأ", "يجب اختيار الحساب المرتبط بهذا الوكيل"); return; }
-
-    // الموبايل والمدينة إلزاميتان دائماً
     if (!phone.trim()) { Alert.alert("خطأ", "يجب إدخال رقم الموبايل"); return; }
     if (!city.trim()) { Alert.alert("خطأ", "يجب اختيار المدينة"); return; }
 
-    const agent: Agent = {
-      id: editingAgent?.id || generateId(),
-      name: name.trim(),
-      accountId: selectedAccountId || undefined,
-      peerId: peerId.trim().toUpperCase(),
-      phone: phone.trim() || undefined,
-      city: city.trim() || undefined,
-      address: address.trim() || undefined,
-      notes: notes.trim() || undefined,
-      commissionTiers: tiers,
-      createdAt: editingAgent?.createdAt || new Date().toISOString(),
-    };
-    await saveAgent(agent);
+    setIsSendingRequest(true);
+    try {
+      const agent: Agent = {
+        id: editingAgent?.id || generateId(),
+        name: name.trim(),
+        accountId: selectedAccountId || undefined,
+        peerId: targetPeerId,
+        phone: phone.trim() || undefined,
+        city: city.trim() || undefined,
+        address: address.trim() || undefined,
+        notes: notes.trim() || undefined,
+        commissionTiers: tiers,
+        createdAt: editingAgent?.createdAt || new Date().toISOString(),
+      };
+      await saveAgent(agent);
 
-    // إذا كان هذا قبولاً لطلب ربط — أرسل التأكيد للخادم الآن
-    if (pendingAcceptReq) {
-      try {
-        await respondToPairRequest(pendingAcceptReq.id, "accepted");
-        setPairRequests((prev) => prev.filter((r) => r.id !== pendingAcceptReq.id));
-        refreshPairRequests();
-      } catch (err: any) {
-        Alert.alert("خطأ", err.message || "فشل تأكيد قبول الطلب");
-        return;
+      // إرسال طلب الربط إذا كان المستخدم فتح النموذج من زر الإضافة الرئيسي
+      if (sendPairOnSave && myPeerId) {
+        try {
+          await sendPairRequest(myPeerId, myOfficeName, targetPeerId);
+        } catch (err: any) {
+          Alert.alert("تنبيه", err.message || "حُفظ الوكيل لكن فشل إرسال طلب الربط — يمكنك إعادة المحاولة لاحقاً");
+        }
       }
-      setPendingAcceptReq(null);
-    }
 
-    try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
-    setShowModal(false);
-    load();
+      // إذا كان هذا قبولاً لطلب ربط — أرسل التأكيد للخادم الآن
+      if (pendingAcceptReq) {
+        try {
+          await respondToPairRequest(pendingAcceptReq.id, "accepted");
+          setPairRequests((prev) => prev.filter((r) => r.id !== pendingAcceptReq.id));
+          refreshPairRequests();
+        } catch (err: any) {
+          Alert.alert("خطأ", err.message || "فشل تأكيد قبول الطلب");
+          return;
+        }
+        setPendingAcceptReq(null);
+      }
+
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+      setShowModal(false);
+      load();
+    } finally {
+      setIsSendingRequest(false);
+    }
   };
 
   const handleDelete = async (agent: Agent) => {
@@ -447,13 +410,8 @@ export default function AgentsScreen() {
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-      if (scannerContext === "request") {
-        setRequestTargetPeerId(scannedPeerId);
-        if (scannedName) setRequestTargetOfficeName(scannedName);
-      } else {
-        setPeerId(scannedPeerId);
-        if (!name.trim() && scannedName) setName(scannedName);
-      }
+      setPeerId(scannedPeerId);
+      if (!name.trim() && scannedName) setName(scannedName);
     }, 400);
   }, [scannerContext, name]);
 
@@ -478,13 +436,8 @@ export default function AgentsScreen() {
       return;
     }
 
-    if (webScanModal === "request") {
-      setRequestTargetPeerId(peerId);
-      if (officeName) setRequestTargetOfficeName(officeName);
-    } else {
-      setPeerId(peerId);
-      if (!name.trim() && officeName) setName(officeName);
-    }
+    setPeerId(peerId);
+    if (!name.trim() && officeName) setName(officeName);
   };
 
   const myQrValue = myPeerId ? `PEER_AGENT:${myPeerId}:${myOfficeName}` : "";
@@ -722,133 +675,12 @@ export default function AgentsScreen() {
         renderItem={renderAgent}
       />
 
-      {/* FAB: إرسال طلب ربط */}
+      {/* FAB: إضافة وكيل وإرسال طلب ربط */}
       <FAB
-        onPress={() => { setRequestTargetPeerId(""); setRequestTargetOfficeName(""); setShowSendRequestModal(true); }}
+        onPress={() => openNew({ sendPair: true })}
         bottom={tabBarHeight + Spacing.lg}
         testID="button-fab-send-request"
       />
-
-      {/* ── modal إرسال طلب الربط ──────────────────────────────────────────── */}
-      <Modal
-        visible={showSendRequestModal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setShowSendRequestModal(false)}
-      >
-        <ScrollView
-          style={[styles.formModal, { backgroundColor: theme.backgroundRoot }]}
-          contentContainerStyle={{ padding: Spacing.lg, paddingBottom: insets.bottom + Spacing["3xl"] }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.modalHeader}>
-            <ThemedText type="h3">إرسال طلب ربط</ThemedText>
-            <Pressable onPress={() => setShowSendRequestModal(false)}>
-              <Feather name="x" size={24} color={theme.text} />
-            </Pressable>
-          </View>
-
-          {/* شرح */}
-          <View style={[styles.infoBox, { backgroundColor: theme.primary + "12", borderColor: theme.primary + "30" }]}>
-            <Feather name="info" size={16} color={theme.primary} />
-            <ThemedText type="small" style={{ color: theme.primary, flex: 1, lineHeight: 20 }}>
-              أدخل Peer ID المكتب الآخر أو امسح رمز QR الخاص به.
-              سيصله الطلب ويختار قبوله أو رفضه.
-            </ThemedText>
-          </View>
-
-          {/* حساب الوكيل */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>حساب الوكيل في دفاترك *</ThemedText>
-          <Pressable
-            onPress={() => setShowRequestAccountDropdown(!showRequestAccountDropdown)}
-            style={[styles.selectorBtn, { backgroundColor: theme.backgroundSecondary, borderColor: showRequestAccountDropdown ? theme.primary : (requestAccountId ? theme.primary + "80" : theme.error + "80") }]}
-          >
-            <View style={{ flex: 1 }}>
-              {requestAccountId ? (
-                <ThemedText type="body" style={{ color: theme.text }}>
-                  {accounts.find((a) => a.id === requestAccountId)?.name || "—"}
-                </ThemedText>
-              ) : (
-                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب المرتبط بهذا الوكيل...</ThemedText>
-              )}
-            </View>
-            <Feather name={showRequestAccountDropdown ? "chevron-up" : "chevron-down"} size={18} color={theme.textSecondary} />
-          </Pressable>
-
-          {showRequestAccountDropdown ? (
-            <View style={[styles.dropdown, { backgroundColor: theme.backgroundDefault, borderColor: theme.border, marginBottom: Spacing.sm }]}>
-              <TextInput
-                style={[styles.searchInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
-                placeholder="بحث عن حساب..."
-                placeholderTextColor={theme.textSecondary}
-                value={requestAccountSearch}
-                onChangeText={setRequestAccountSearch}
-                textAlign="right"
-                autoFocus
-              />
-              <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
-                {accounts.filter((a) => a.name.toLowerCase().includes(requestAccountSearch.toLowerCase())).length === 0 ? (
-                  <View style={styles.dropdownEmpty}>
-                    <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>لا توجد حسابات مطابقة</ThemedText>
-                  </View>
-                ) : accounts.filter((a) => a.name.toLowerCase().includes(requestAccountSearch.toLowerCase())).map((acc) => (
-                  <Pressable
-                    key={acc.id}
-                    onPress={() => { setRequestAccountId(acc.id); setRequestAccountSearch(""); setShowRequestAccountDropdown(false); }}
-                    style={[styles.dropdownItem, { borderBottomColor: theme.border, backgroundColor: requestAccountId === acc.id ? theme.primary + "15" : "transparent" }]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <ThemedText type="body" style={{ color: theme.text, fontWeight: requestAccountId === acc.id ? "700" : "400" }}>{acc.name}</ThemedText>
-                      <ThemedText type="small" style={{ color: theme.textSecondary }}>{ACCOUNT_TYPE_LABELS[acc.type] || acc.type} · {acc.currency}</ThemedText>
-                    </View>
-                    {requestAccountId === acc.id ? <Feather name="check" size={16} color={theme.primary} /> : null}
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </View>
-          ) : null}
-
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>معرف المكتب الوجهة (Peer ID) *</ThemedText>
-          <View style={styles.peerIdRow}>
-            <TextInput
-              style={[styles.peerIdInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border, fontFamily: "monospace" }]}
-              placeholder="PEER-XXXXXXXX"
-              placeholderTextColor={theme.textSecondary}
-              value={requestTargetPeerId}
-              onChangeText={(t) => setRequestTargetPeerId(t.toUpperCase())}
-              textAlign="right"
-              autoCapitalize="characters"
-              testID="input-request-target-peer-id"
-            />
-            <Pressable
-              onPress={() => openScanner("request")}
-              style={[styles.scanQrBtn, { backgroundColor: theme.primary }]}
-              testID="button-scan-request-qr"
-            >
-              <Feather name="camera" size={20} color="#fff" />
-            </Pressable>
-          </View>
-          <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.lg, fontSize: 11 }}>
-            معرفك: {myPeerId} ({myOfficeName})
-          </ThemedText>
-
-          <Pressable
-            onPress={handleSendRequest}
-            style={[styles.saveBtn, { backgroundColor: isSendingRequest ? theme.primary + "80" : theme.primary }]}
-            disabled={isSendingRequest}
-            testID="button-confirm-send-request"
-          >
-            {isSendingRequest ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
-                <Feather name="send" size={18} color="#fff" />
-                <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>إرسال طلب الربط</ThemedText>
-              </View>
-            )}
-          </Pressable>
-        </ScrollView>
-      </Modal>
 
       {/* ── modal ماسح QR مشترك ────────────────────────────────────────────── */}
       <Modal visible={showScannerModal} animationType="slide" onRequestClose={() => setShowScannerModal(false)}>
@@ -882,8 +714,8 @@ export default function AgentsScreen() {
         </View>
       </Modal>
 
-      {/* ── modal إضافة/تعديل الوكيل ─────────────────────────────────────────── */}
-      <Modal visible={showModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowModal(false)}>
+      {/* ── modal إضافة/تعديل الوكيل (موحّد مع إرسال طلب الربط) ─────────────── */}
+      <Modal visible={showModal} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { setShowModal(false); setPendingAcceptReq(null); }}>
         <ScrollView
           style={[styles.formModal, { backgroundColor: theme.backgroundRoot }]}
           contentContainerStyle={{ padding: Spacing.lg, paddingBottom: insets.bottom + Spacing["3xl"] }}
@@ -893,33 +725,68 @@ export default function AgentsScreen() {
           <View style={styles.modalHeader}>
             <ThemedText type="h3">
               {pendingAcceptReq
-                ? `قبول طلب ربط: ${pendingAcceptReq.fromOfficeName || pendingAcceptReq.fromPeerId}`
-                : editingAgent ? "تعديل الوكيل" : "إضافة وكيل"}
+                ? `قبول طلب: ${pendingAcceptReq.fromOfficeName || pendingAcceptReq.fromPeerId}`
+                : editingAgent ? "تعديل الوكيل" : sendPairOnSave ? "إضافة وكيل" : "إضافة وكيل يدوي"}
             </ThemedText>
             <Pressable onPress={() => { setShowModal(false); setPendingAcceptReq(null); }}>
               <Feather name="x" size={24} color={theme.text} />
             </Pressable>
           </View>
 
-          {pendingAcceptReq ? (
+          {/* شرح سياقي */}
+          {sendPairOnSave && !pendingAcceptReq && !editingAgent ? (
+            <View style={[styles.infoBox, { backgroundColor: theme.primary + "12", borderColor: theme.primary + "30" }]}>
+              <Feather name="info" size={16} color={theme.primary} />
+              <ThemedText type="small" style={{ color: theme.primary, flex: 1, lineHeight: 20 }}>
+                أدخل كود الوكيل (Peer ID) أو امسح رمز QR. سيصله طلب الربط ويختار قبوله أو رفضه.
+              </ThemedText>
+            </View>
+          ) : pendingAcceptReq ? (
             <View style={[styles.noTiers, { backgroundColor: theme.primary + "15", borderColor: theme.primary + "40", borderWidth: 1, marginBottom: Spacing.md }]}>
               <ThemedText type="small" style={{ color: theme.primary, textAlign: "center" }}>
-                يجب إكمال بيانات الوكيل (الحساب والموبايل والمدينة) قبل تأكيد القبول
+                أكمل بيانات الوكيل (الحساب والموبايل والمدينة) ثم اضغط تأكيد
               </ThemedText>
             </View>
           ) : null}
 
-          {/* اسم الوكيل */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>اسم الوكيل / المكتب * (الحساب إلزامي)</ThemedText>
+          {/* ① كود الوكيل (Peer ID) — أول */}
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>كود الوكيل (Peer ID) *</ThemedText>
+          <View style={styles.peerIdRow}>
+            <TextInput
+              style={[styles.peerIdInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: peerId.trim() ? theme.primary + "80" : theme.border, fontFamily: "monospace" }]}
+              placeholder="PEER-XXXXXXXX"
+              placeholderTextColor={theme.textSecondary}
+              value={peerId}
+              onChangeText={(t) => setPeerId(t.toUpperCase())}
+              textAlign="right"
+              autoCapitalize="characters"
+              onFocus={() => { setShowAccountDropdown(false); setShowCityDropdown(false); }}
+              testID="input-agent-peer-id"
+              editable={!pendingAcceptReq}
+            />
+            <Pressable
+              onPress={() => openScanner("agent")}
+              style={[styles.scanQrBtn, { backgroundColor: theme.primary }]}
+              testID="button-scan-agent-qr"
+            >
+              <Feather name="camera" size={20} color="#fff" />
+            </Pressable>
+          </View>
+          <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm, fontSize: 11 }}>
+            {pendingAcceptReq ? "تم ملؤه تلقائياً من طلب الربط" : `معرّفي: ${myPeerId}`}
+          </ThemedText>
+
+          {/* ② اسم الحساب */}
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>اسم الحساب *</ThemedText>
           <Pressable
             onPress={() => { setShowAccountDropdown(!showAccountDropdown); setShowCityDropdown(false); }}
-            style={[styles.selectorBtn, { backgroundColor: theme.backgroundSecondary, borderColor: showAccountDropdown ? theme.primary : (name ? theme.primary + "80" : theme.border) }]}
+            style={[styles.selectorBtn, { backgroundColor: theme.backgroundSecondary, borderColor: showAccountDropdown ? theme.primary : (name ? theme.primary + "80" : theme.error + "80") }]}
           >
             <View style={{ flex: 1 }}>
               {name ? (
                 <ThemedText type="body" style={{ color: theme.text }}>{name}</ThemedText>
               ) : (
-                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر من قائمة الحسابات...</ThemedText>
+                <ThemedText type="body" style={{ color: theme.textSecondary }}>اختر الحساب المرتبط بهذا الوكيل...</ThemedText>
               )}
             </View>
             <Feather name={showAccountDropdown ? "chevron-up" : "chevron-down"} size={18} color={theme.textSecondary} />
@@ -962,37 +829,11 @@ export default function AgentsScreen() {
             </View>
           ) : null}
 
-          {/* Peer ID */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>معرف الوكيل (Peer ID) *</ThemedText>
-          <View style={styles.peerIdRow}>
-            <TextInput
-              style={[styles.peerIdInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border, fontFamily: "monospace" }]}
-              placeholder="PEER-XXXXXXXX"
-              placeholderTextColor={theme.textSecondary}
-              value={peerId}
-              onChangeText={(t) => setPeerId(t.toUpperCase())}
-              textAlign="right"
-              autoCapitalize="characters"
-              onFocus={() => { setShowAccountDropdown(false); setShowCityDropdown(false); }}
-              testID="input-agent-peer-id"
-            />
-            <Pressable
-              onPress={() => openScanner("agent")}
-              style={[styles.scanQrBtn, { backgroundColor: theme.primary }]}
-              testID="button-scan-agent-qr"
-            >
-              <Feather name="camera" size={20} color="#fff" />
-            </Pressable>
-          </View>
-          <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm, fontSize: 11 }}>
-            يُملأ تلقائياً عند قبول طلب الربط أو مسح رمز QR
-          </ThemedText>
-
-          {/* الهاتف */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>رقم الهاتف *</ThemedText>
+          {/* ③ رقم الموبايل */}
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>رقم موبايل الوكيل *</ThemedText>
           <TextInput
             style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: phone.trim() ? theme.primary + "80" : theme.error + "60" }]}
-            placeholder="رقم الهاتف"
+            placeholder="رقم الموبايل"
             placeholderTextColor={theme.textSecondary}
             value={phone}
             onChangeText={setPhone}
@@ -1001,8 +842,8 @@ export default function AgentsScreen() {
             onFocus={() => { setShowAccountDropdown(false); setShowCityDropdown(false); }}
           />
 
-          {/* المدينة */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>المدينة *</ThemedText>
+          {/* ④ مدينة الوكيل */}
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>مدينة الوكيل *</ThemedText>
           <Pressable
             onPress={() => { setShowCityDropdown(!showCityDropdown); setShowAccountDropdown(false); }}
             style={[styles.selectorBtn, { backgroundColor: theme.backgroundSecondary, borderColor: showCityDropdown ? theme.primary : (city ? theme.primary + "80" : theme.border) }]}
@@ -1041,8 +882,8 @@ export default function AgentsScreen() {
             </View>
           ) : null}
 
-          {/* العنوان */}
-          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>العنوان</ThemedText>
+          {/* ⑤ عنوان الوكيل */}
+          <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>عنوان الوكيل</ThemedText>
           <TextInput
             style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
             placeholder="عنوان المكتب أو الوكيل"
@@ -1053,7 +894,7 @@ export default function AgentsScreen() {
             onFocus={() => { setShowAccountDropdown(false); setShowCityDropdown(false); }}
           />
 
-          {/* الملاحظات */}
+          {/* ملاحظات */}
           <ThemedText type="small" style={[styles.label, { color: theme.textSecondary }]}>ملاحظات</ThemedText>
           <TextInput
             style={[styles.input, styles.notesInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}
@@ -1106,10 +947,25 @@ export default function AgentsScreen() {
             )}
           </View>
 
-          <Pressable onPress={handleSave} style={[styles.saveBtn, { backgroundColor: theme.primary }]}>
-            <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>
-              {pendingAcceptReq ? "تأكيد القبول وحفظ الوكيل" : editingAgent ? "حفظ التعديلات" : "إضافة الوكيل"}
-            </ThemedText>
+          <Pressable
+            onPress={handleSave}
+            style={[styles.saveBtn, { backgroundColor: isSendingRequest ? theme.primary + "80" : theme.primary }]}
+            disabled={isSendingRequest}
+            testID="button-confirm-send-request"
+          >
+            {isSendingRequest ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: Spacing.sm }}>
+                {sendPairOnSave && !pendingAcceptReq ? <Feather name="send" size={16} color="#fff" /> : null}
+                <ThemedText type="body" style={{ color: "#fff", fontWeight: "700" }}>
+                  {pendingAcceptReq ? "تأكيد القبول وحفظ الوكيل"
+                    : editingAgent ? "حفظ التعديلات"
+                    : sendPairOnSave ? "إرسال طلب الربط وحفظ"
+                    : "إضافة الوكيل"}
+                </ThemedText>
+              </View>
+            )}
           </Pressable>
         </ScrollView>
       </Modal>
