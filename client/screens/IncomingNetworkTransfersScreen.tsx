@@ -22,7 +22,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import {
   PeerTransfer, PendingOutgoingRecord, PENDING_OUTGOING_KEY,
   getIncomingTransfers, getOutgoingTransfers, sendNetworkTransfer,
-  confirmDelivery, cancelNetworkTransfer, generateOTP,
+  confirmDelivery, cancelNetworkTransfer,
   rejectNetworkTransfer,
   getOrCreatePeerId, getAgents, saveAgent,
 } from "@/lib/network";
@@ -490,16 +490,8 @@ export default function IncomingNetworkTransfersScreen() {
   }, [cameraPermission, requestCameraPermission]);
 
   // ─── OTP / تسليم ────────────────────────────────────────────────────────────
-  const openDelivery = useCallback(async (transfer: PeerTransfer) => {
-    let fullTransfer = transfer;
-    // إذا لم يكن الـ OTP موجوداً في البيانات، اجلبه من السيرفر
-    if (!fullTransfer.otp) {
-      try {
-        const { otp: fetchedOtp } = await generateOTP(transfer.id);
-        fullTransfer = { ...transfer, otp: fetchedOtp };
-      } catch {}
-    }
-    setSelectedTransfer(fullTransfer);
+  const openDelivery = useCallback((transfer: PeerTransfer) => {
+    setSelectedTransfer(transfer);
     setOtp("");
     setShowDeliveryModal(true);
   }, []);
@@ -699,16 +691,6 @@ export default function IncomingNetworkTransfersScreen() {
         <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right" }}>
           من: {item.fromOfficeName}{item.receivingCity ? ` · ${item.receivingCity}` : ""}
         </ThemedText>
-        {/* رمز التسليم — يظهر للوكيل المُسلِّم للتحقق مع المستفيد */}
-        {item.otp ? (
-          <View style={[styles.otpDisplayRow, { backgroundColor: theme.warning + "18", borderColor: theme.warning + "40" }]}>
-            <Feather name="key" size={13} color={theme.warning} />
-            <ThemedText type="small" style={{ color: theme.textSecondary, flex: 1 }}>رمز التسليم (OTP):</ThemedText>
-            <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700", letterSpacing: 4, fontSize: 16 }}>
-              {item.otp}
-            </ThemedText>
-          </View>
-        ) : null}
       </View>
       <View style={styles.pendingActions}>
         <Pressable onPress={() => openDelivery(item)} style={[styles.actionBtn, { backgroundColor: theme.primary, flex: 2 }]}>
@@ -1139,24 +1121,15 @@ export default function IncomingNetworkTransfersScreen() {
                 ) : null}
               </View>
 
-              {/* رمز التسليم — يظهر للوكيل المُسلِّم ليتحقق مع المستفيد */}
-              <View style={[styles.otpBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning + "50" }]}>
-                <Feather name="key" size={20} color={theme.warning} style={{ marginBottom: 6 }} />
-                <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700", textAlign: "center", marginBottom: 6 }}>
-                  رمز التسليم (OTP)
-                </ThemedText>
-                {selectedTransfer.otp ? (
-                  <ThemedText style={{ color: theme.warning, fontWeight: "700", fontSize: 32, letterSpacing: 10, textAlign: "center", marginBottom: 6 }}>
-                    {selectedTransfer.otp}
-                  </ThemedText>
-                ) : null}
+              <View style={[styles.otpBox, { backgroundColor: theme.backgroundSecondary, borderColor: theme.border }]}>
+                <Feather name="shield" size={22} color={theme.primary} style={{ marginBottom: 6 }} />
                 <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-                  تحقق من هذا الرمز مع المستفيد قبل تسليم الحوالة
+                  اطلب من المستفيد رمز التسليم الذي تلقّاه من المرسِل وأدخله أدناه
                 </ThemedText>
               </View>
 
               <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 6, textAlign: "right" }}>
-                أدخل رمز التسليم للتأكيد
+                رمز التسليم (OTP)
               </ThemedText>
               <TextInput
                 style={[styles.otpInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.primary }]}
