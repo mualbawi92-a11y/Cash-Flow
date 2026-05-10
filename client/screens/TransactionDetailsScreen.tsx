@@ -10,8 +10,9 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Transaction, JournalLine, formatCurrency, getTransactionTypeName, getTransactionStatusName } from "@/types/transaction";
-import { deleteTransaction, reverseCommission, cancelTransaction, saveTransaction, generateId, recalculateAllBalances, getCommissions, updateCommission } from "@/lib/storage";
+import { deleteTransaction, reverseCommission, cancelTransaction, saveTransaction, generateId, recalculateAllBalances, getCommissions, updateCommission, getSettings } from "@/lib/storage";
 import { getApiUrl } from "@/lib/query-client";
+import NetworkTransferReceipt, { NetworkReceiptData } from "@/components/NetworkTransferReceipt";
 import { GradientBackground } from "@/components/GradientBackground";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
@@ -128,6 +129,7 @@ export default function TransactionDetailsScreen() {
   };
 
   const [printLoading, setPrintLoading] = useState(false);
+  const [networkReceiptData, setNetworkReceiptData] = useState<NetworkReceiptData | null>(null);
   const isNetworkTransfer = transaction.type === "network_outgoing" || transaction.type === "network_incoming";
 
   // تحميل OTP ورقم الحوالة الحي عند فتح الشاشة
@@ -166,20 +168,27 @@ export default function TransactionDetailsScreen() {
 
   const handlePrintReceipt = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // استخدام نفس القيم الحية المعروضة في الشاشة
-    const finalNum = liveTransferNumber || transaction.id;
-    Alert.alert(
-      "وصل الحوالة الشبكية",
-      `رقم الحوالة: ${finalNum}\n\n` +
-      `رمز التسليم (OTP): ${liveOtp || "—"}\n\n` +
-      `المستفيد: ${transaction.beneficiaryName || "—"}\n` +
-      `المرسل: ${transaction.senderName || "—"}\n` +
-      `المبلغ: ${formatCurrency(transaction.amount, transaction.currency)}\n` +
-      `المكتب: ${transaction.toAccountName || "—"}\n` +
-      `التاريخ: ${new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}`,
-      [{ text: "حسناً" }]
-    );
-  }, [liveOtp, liveTransferNumber, transaction]);
+    setPrintLoading(true);
+    try {
+      const settings = await getSettings();
+      const officeName = settings?.company?.name || "مكتبي";
+      setNetworkReceiptData({
+        transferId: transaction.transferId || transaction.id,
+        transferNumber: liveTransferNumber || transaction.id,
+        senderName: transaction.senderName || "—",
+        beneficiaryName: transaction.beneficiaryName || "—",
+        beneficiaryPhone: (transaction as any).beneficiaryPhone || undefined,
+        amount: transaction.amount,
+        currency: transaction.currency,
+        agentName: transaction.toAccountName || transaction.accountName || "—",
+        receivingCity: transaction.receivingCity || undefined,
+        fromOfficeName: officeName,
+        debitAccountName: transaction.accountName || "—",
+        createdAt: transaction.createdAt,
+      });
+    } catch {}
+    setPrintLoading(false);
+  }, [liveTransferNumber, transaction]);
 
   const handleEdit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -591,6 +600,11 @@ export default function TransactionDetailsScreen() {
           </View>
         </Pressable>
       </Modal>
+      <NetworkTransferReceipt
+        visible={networkReceiptData !== null}
+        data={networkReceiptData}
+        onClose={() => setNetworkReceiptData(null)}
+      />
     </GradientBackground>
   );
 }
