@@ -21,7 +21,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import {
   PeerTransfer, PendingOutgoingRecord, PENDING_OUTGOING_KEY,
-  getIncomingTransfers, getOutgoingTransfers, sendNetworkTransfer,
+  getIncomingTransfers, getOutgoingTransfers,
   confirmDelivery, cancelNetworkTransfer,
   rejectNetworkTransfer,
   getOrCreatePeerId, getAgents, saveAgent,
@@ -127,120 +127,23 @@ export default function IncomingNetworkTransfersScreen() {
   const [webOtpModal, setWebOtpModal] = useState(false);
   const [webOtpInput, setWebOtpInput] = useState("");
 
-  // ─── تسجيل الوصول المحاسبي للحوالات الجديدة ──────────────────────────────
+  // ─── تسجيل وصول الحوالة (للعرض فقط — بدون أي تأثير محاسبي على الأرصدة) ───
+  // القيد المحاسبي يُسجَّل فقط عند التسليم الفعلي في handleConfirmDelivery
   const recordArrival = useCallback(async (transfer: PeerTransfer) => {
     try {
-      console.log("[NETWORK] recordArrival start:", transfer.id, transfer.amount, transfer.currency);
-
-      const [agents, pendingAccountRaw] = await Promise.all([
-        getAgents(),
-        getSystemAccount("pending_incoming"),
-      ]);
-
-      // إذا لم يكن حساب الانتظار موجوداً، أنشئه تلقائياً
-      let pendingAccount = pendingAccountRaw;
-      if (!pendingAccount) {
-        const sysTemplate = SYSTEM_ACCOUNTS.find((s) => s.systemType === "pending_incoming");
-        if (sysTemplate) {
-          const newAcc: any = {
-            ...sysTemplate,
-            balances: {},
-            createdAt: new Date().toISOString(),
-          };
-          await saveAccount(newAcc);
-          pendingAccount = newAcc;
-          console.log("[NETWORK] auto-created sys_pending_incoming");
-        }
-      }
-
-      if (!pendingAccount) {
-        console.error("[NETWORK] pendingAccount still null after creation attempt");
-        return;
-      }
-
-      // إيجاد الوكيل المرسِل عبر peerId (مقارنة غير حساسة للحالة وبدون مسافات)
-      const normFromPeerId = transfer.fromPeerId.trim().toUpperCase();
-      let agent = agents.find((a) => a.peerId.trim().toUpperCase() === normFromPeerId);
-      let agentAccount = agent?.accountId ? await getAccountById(agent.accountId) : null;
-
-      // إذا الوكيل موجود لكن بدون حساب مربوط — أنشئ له حساباً تلقائياً
-      if (agent && !agentAccount) {
-        const newAgentAcc: any = {
-          id: generateId(),
-          name: agent.name || transfer.fromOfficeName,
-          type: "supplier",
-          currency: transfer.currency,
-          currencies: [transfer.currency],
-          balance: 0,
-          balances: {},
-          phone: agent.phone || "",
-          createdAt: new Date().toISOString(),
-        };
-        await saveAccount(newAgentAcc);
-        agentAccount = newAgentAcc;
-        // اربط الحساب بالوكيل
-        await saveAgent({ ...agent, accountId: newAgentAcc.id });
-        console.log("[NETWORK] auto-created account for agent:", agent.name);
-      }
-
-      // إذا لا يوجد وكيل مطابق — أنشئ حساباً باسم المكتب المرسِل
-      if (!agentAccount) {
-        const newAgentAcc: any = {
-          id: generateId(),
-          name: transfer.fromOfficeName || `وكيل - ${transfer.fromPeerId}`,
-          type: "supplier",
-          currency: transfer.currency,
-          currencies: [transfer.currency],
-          balance: 0,
-          balances: {},
-          createdAt: new Date().toISOString(),
-        };
-        await saveAccount(newAgentAcc);
-        agentAccount = newAgentAcc;
-        console.log("[NETWORK] auto-created account for unknown sender:", transfer.fromOfficeName);
-      }
-
-      if (!agentAccount) {
-        console.error("[NETWORK] agentAccount still null after all attempts");
-        return;
-      }
-      console.log("[NETWORK] agentAccount:", agentAccount.name);
-
-      // قيد: حساب الوكيل (مدين) ← حوالات واردة لم تسلَّم (دائن)
-      const journalLines: any[] = [
-        {
-          accountId: agentAccount.id,
-          accountName: agentAccount.name,
-          debit: transfer.amount,
-          credit: 0,
-          currency: transfer.currency,
-        },
-        {
-          accountId: pendingAccount.id,
-          accountName: pendingAccount.name,
-          debit: 0,
-          credit: transfer.amount,
-          currency: transfer.currency,
-        },
-      ];
-
+      console.log("[NETWORK] recordArrival:", transfer.id, transfer.amount, transfer.currency);
+      // سجل فقط للعرض في قائمة الانتظار — بدون journalLines ولا accountId
       await saveTransaction({
         id: generateId(),
-        type: "journal_entry",
+        type: "network_incoming",
         amount: transfer.amount,
         currency: transfer.currency,
         senderName: transfer.senderName,
         beneficiaryName: transfer.beneficiaryName,
-        notes: `حوالة شبكة واردة من ${transfer.fromOfficeName} - المستفيد: ${transfer.beneficiaryName}`,
+        notes: `حوالة شبكة واردة (بانتظار التسليم) من ${transfer.fromOfficeName} - المستفيد: ${transfer.beneficiaryName}`,
         status: "pending",
-        journalLines,
         createdAt: new Date().toISOString(),
       });
-
-      // تحديث الأرصدة
-      await updateAccountCurrencyBalance(agentAccount.id, transfer.currency, transfer.amount);
-      await updateAccountCurrencyBalance(pendingAccount.id, transfer.currency, transfer.amount);
-      await recalculateAllBalances();
       console.log("[NETWORK] recordArrival done:", transfer.id);
     } catch (e) {
       console.error("[NETWORK] recordArrival error:", e);
@@ -570,20 +473,19 @@ export default function IncomingNetworkTransfersScreen() {
         agentAccount = newAcc;
       }
 
-      // ─── قيد إغلاق الدورة: pending_incoming (مدين) ← حساب الوكيل (دائن) ──
-      // يُحفَظ كـ journal_entry لأنه النوع الوحيد الذي يُطبَّق journalLines في
-      // recalculateAllBalances، مما يضمن تعديل الأرصدة بشكل صحيح ودائم.
+      // ─── قيد التسليم الفعلي: حساب الوكيل (مدين) ← واردة لم تُسلَّم (دائن) ──
+      // حساب الوكيل يرتفع = الطرف الأول مدين لنا، واردة لم تُسلَّم تنخفض = تمت التسوية
       if (pendingAccount && agentAccount) {
         const closingJournalLines: JournalLine[] = [
           {
-            accountId: pendingAccount.id,
-            accountName: pendingAccount.name,
+            accountId: agentAccount.id,
+            accountName: agentAccount.name,
             debit: updated.amount,
             credit: 0,
           },
           {
-            accountId: agentAccount.id,
-            accountName: agentAccount.name,
+            accountId: pendingAccount.id,
+            accountName: pendingAccount.name,
             debit: 0,
             credit: updated.amount,
           },
@@ -593,7 +495,7 @@ export default function IncomingNetworkTransfersScreen() {
           type: "journal_entry",
           amount: updated.amount,
           currency: updated.currency,
-          notes: `إغلاق حوالة شبكة مُسلَّمة - ${updated.beneficiaryName} من ${updated.fromOfficeName}`,
+          notes: `تسليم حوالة شبكة - ${updated.beneficiaryName} من ${updated.fromOfficeName}`,
           status: "completed",
           journalLines: closingJournalLines,
           createdAt: new Date().toISOString(),
@@ -631,7 +533,7 @@ export default function IncomingNetworkTransfersScreen() {
     try {
       await rejectNetworkTransfer(t.id);
       try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error); } catch {}
-      setAwaitingApproval((prev) => prev.filter((x) => x.id !== t.id));
+      load();
     } catch (e: any) {
       Alert.alert("خطأ", e.message || "فشل الرفض");
     }
