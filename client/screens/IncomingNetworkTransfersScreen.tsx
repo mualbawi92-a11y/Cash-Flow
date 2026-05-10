@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useRef } from "react";
+import { getApiUrl } from "@/lib/query-client";
 import {
   View, StyleSheet, SectionList, Pressable, RefreshControl,
   ActivityIndicator, Modal, TextInput, Alert, ScrollView, Platform,
@@ -252,6 +253,21 @@ export default function IncomingNetworkTransfersScreen() {
   // القيد: حوالات صادرة لم تُسلَّم (مدين) ← حساب الوكيل (دائن)
   const recordOutgoingApproval = useCallback(async (rec: PendingOutgoingRecord) => {
     try {
+      // جلب بيانات الحوالة من السيرفر دائماً للحصول على رقم الحوالة وOTP الصحيحين
+      let transferNumber = rec.transferNumber;
+      let transferOtp = rec.otp;
+      if (rec.transferId) {
+        try {
+          const url = new URL(`/api/network/transfers/${rec.transferId}`, getApiUrl());
+          const resp = await fetch(url.toString());
+          if (resp.ok) {
+            const data = await resp.json();
+            transferNumber = transferNumber || data.transferNumber;
+            transferOtp = transferOtp || data.otp;
+          }
+        } catch {}
+      }
+
       // جلب أو إنشاء حساب "حوالات صادرة لم تُسلَّم"
       let pendingOutAccount = await getSystemAccount("pending_outgoing");
       if (!pendingOutAccount) {
@@ -288,8 +304,8 @@ export default function IncomingNetworkTransfersScreen() {
         receivingCity: rec.receivingCity,
         notes: (rec.notes ? rec.notes + " - " : "") + `حوالة شبكة إلى ${rec.agentName} (${rec.agentPeerId})`,
         transferId: rec.transferId,
-        transferNumber: rec.transferNumber,
-        transferOtp: rec.otp,
+        transferNumber: transferNumber,
+        transferOtp: transferOtp,
         status: "completed",
         createdAt: new Date().toISOString(),
       });

@@ -130,20 +130,29 @@ export default function TransactionDetailsScreen() {
   const [printLoading, setPrintLoading] = useState(false);
   const isNetworkTransfer = transaction.type === "network_outgoing" || transaction.type === "network_incoming";
 
-  // تحميل OTP عند فتح الشاشة لحوالات الشبكة
+  // تحميل OTP ورقم الحوالة الحي عند فتح الشاشة
   const [liveOtp, setLiveOtp] = useState<string>(transaction.transferOtp || "");
+  const [liveTransferNumber, setLiveTransferNumber] = useState<string>(transaction.transferNumber || "");
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpCopied, setOtpCopied] = useState(false);
 
   useEffect(() => {
     if (!isNetworkTransfer) return;
-    if (transaction.transferOtp) { setLiveOtp(transaction.transferOtp); return; }
+    // إذا كان كلاهما موجودَين محلياً نكتفي
+    if (transaction.transferOtp && transaction.transferNumber) {
+      setLiveOtp(transaction.transferOtp);
+      setLiveTransferNumber(transaction.transferNumber);
+      return;
+    }
     if (!transaction.transferId) return;
     setOtpLoading(true);
     const url = new URL(`/api/network/transfers/${transaction.transferId}`, getApiUrl());
     fetch(url.toString())
       .then(r => r.ok ? r.json() : null)
-      .then(data => { if (data?.otp) setLiveOtp(data.otp); })
+      .then(data => {
+        if (data?.otp) setLiveOtp(data.otp);
+        if (data?.transferNumber) setLiveTransferNumber(data.transferNumber);
+      })
       .catch(() => {})
       .finally(() => setOtpLoading(false));
   }, []);
@@ -157,33 +166,12 @@ export default function TransactionDetailsScreen() {
 
   const handlePrintReceipt = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    // رقم الحوالة: نفس ما يظهر في الـ chip تماماً
-    const displayNum = transaction.transferNumber || transaction.id;
-
-    // OTP: محلي أولاً — وإلا نجلبه من السيرفر بواسطة transferId
-    let otpText = transaction.transferOtp || "";
-    if (!otpText && transaction.transferId) {
-      setPrintLoading(true);
-      try {
-        const url = new URL(`/api/network/transfers/${transaction.transferId}`, getApiUrl());
-        const res = await fetch(url.toString());
-        if (res.ok) {
-          const data = await res.json();
-          otpText = data.otp || "";
-          // تحديث رقم الحوالة من السيرفر أيضاً إذا لم يكن محفوظاً
-          if (!transaction.transferNumber && data.transferNumber) {
-            (transaction as any).transferNumber = data.transferNumber;
-          }
-        }
-      } catch {}
-      setPrintLoading(false);
-    }
-
-    const finalNum = transaction.transferNumber || displayNum;
+    // استخدام نفس القيم الحية المعروضة في الشاشة
+    const finalNum = liveTransferNumber || transaction.id;
     Alert.alert(
       "وصل الحوالة الشبكية",
       `رقم الحوالة: ${finalNum}\n\n` +
-      `رمز التسليم (OTP): ${otpText || "—"}\n\n` +
+      `رمز التسليم (OTP): ${liveOtp || "—"}\n\n` +
       `المستفيد: ${transaction.beneficiaryName || "—"}\n` +
       `المرسل: ${transaction.senderName || "—"}\n` +
       `المبلغ: ${formatCurrency(transaction.amount, transaction.currency)}\n` +
@@ -191,7 +179,7 @@ export default function TransactionDetailsScreen() {
       `التاريخ: ${new Date(transaction.createdAt).toLocaleDateString("ar-IQ")}`,
       [{ text: "حسناً" }]
     );
-  }, [transaction]);
+  }, [liveOtp, liveTransferNumber, transaction]);
 
   const handleEdit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -367,9 +355,9 @@ export default function TransactionDetailsScreen() {
               <View style={[styles.infoChip, { backgroundColor: theme.backgroundSecondary }]}>
                 <Feather name="hash" size={13} color={theme.textSecondary} />
                 <ThemedText type="small" style={{ color: theme.textSecondary, fontFamily: "monospace" }} numberOfLines={1}>
-                  {/* لحوالات الشبكة: رقم الحوالة بالأرقام فقط */}
-                  {(transaction.type === "network_outgoing" || transaction.type === "network_incoming") && transaction.transferNumber
-                    ? transaction.transferNumber
+                  {/* لحوالات الشبكة: رقم الحوالة الحي أو معرف المعاملة */}
+                  {isNetworkTransfer && liveTransferNumber
+                    ? liveTransferNumber
                     : transaction.id}
                 </ThemedText>
               </View>
@@ -470,36 +458,33 @@ export default function TransactionDetailsScreen() {
 
         {/* أزرار الإجراءات */}
         {isNetworkTransfer ? (
-          /* ترتيب أزرار حوالات الشبكة */
+          /* ترتيب أزرار حوالات الشبكة — كل زر بعرض كامل */
           <View>
-            {/* مشاركة صورة — صف مع طباعة الوصل */}
-            <View style={styles.actionsRow}>
-              <Pressable
-                onPress={handleShare}
-                disabled={sharing}
-                style={[styles.actionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
-              >
-                <Feather name="share-2" size={20} color={theme.primary} />
-                <ThemedText type="small" style={{ color: theme.primary }}>{sharing ? "جاري..." : "مشاركة صورة"}</ThemedText>
-              </Pressable>
-              <Pressable
-                onPress={handlePrintReceipt}
-                disabled={printLoading}
-                style={[styles.actionButton, { backgroundColor: "#6366F115", borderColor: "#6366F150", opacity: printLoading ? 0.7 : 1 }]}
-              >
-                {printLoading
-                  ? <ActivityIndicator size="small" color="#6366F1" />
-                  : <Feather name="printer" size={20} color="#6366F1" />}
-                <ThemedText type="small" style={{ color: "#6366F1" }}>
-                  {printLoading ? "جاري..." : "طباعة الوصل"}
-                </ThemedText>
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={handleShare}
+              disabled={sharing}
+              style={[styles.fullBtn, { backgroundColor: theme.primary + "15", borderColor: theme.primary, marginBottom: Spacing.md }]}
+            >
+              <Feather name="share-2" size={20} color={theme.primary} />
+              <ThemedText type="body" style={{ color: theme.primary }}>{sharing ? "جاري..." : "مشاركة صورة"}</ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={handlePrintReceipt}
+              disabled={printLoading}
+              style={[styles.fullBtn, { backgroundColor: "#6366F115", borderColor: "#6366F150", opacity: printLoading ? 0.7 : 1, marginBottom: Spacing.md }]}
+            >
+              {printLoading
+                ? <ActivityIndicator size="small" color="#6366F1" />
+                : <Feather name="printer" size={20} color="#6366F1" />}
+              <ThemedText type="body" style={{ color: "#6366F1" }}>
+                {printLoading ? "جاري..." : "طباعة الوصل"}
+              </ThemedText>
+            </Pressable>
             {!isCancelled ? (
               <Pressable
                 onPress={() => setShowCancelModal(true)}
                 disabled={loading}
-                style={[styles.cancelButton, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}
+                style={[styles.fullBtn, { backgroundColor: theme.warning + "15", borderColor: theme.warning, marginBottom: Spacing.md }]}
                 testID="button-cancel-transaction"
               >
                 <Feather name="x-circle" size={20} color={theme.warning} />
@@ -509,7 +494,7 @@ export default function TransactionDetailsScreen() {
             <Pressable
               onPress={() => setShowDeleteModal(true)}
               disabled={loading}
-              style={[styles.deleteButton, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
+              style={[styles.fullBtn, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
               testID="button-delete-transaction"
             >
               <Feather name="trash-2" size={20} color={theme.error} />
@@ -634,6 +619,7 @@ const styles = StyleSheet.create({
   actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
   cancelButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md, marginTop: Spacing.xs },
   deleteButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginTop: Spacing.xs },
+  fullBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
   otpRow: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginTop: Spacing.sm, marginBottom: Spacing.xs },
   otpIconBadge: { width: 40, height: 40, borderRadius: BorderRadius.md, alignItems: "center", justifyContent: "center" },
   copyBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1 },
