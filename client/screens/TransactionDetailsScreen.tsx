@@ -1,5 +1,6 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { View, StyleSheet, ScrollView, Pressable, Modal, Share, Alert, ActivityIndicator } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRoute, RouteProp, useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -127,6 +128,32 @@ export default function TransactionDetailsScreen() {
   };
 
   const [printLoading, setPrintLoading] = useState(false);
+  const isNetworkTransfer = transaction.type === "network_outgoing" || transaction.type === "network_incoming";
+
+  // تحميل OTP عند فتح الشاشة لحوالات الشبكة
+  const [liveOtp, setLiveOtp] = useState<string>(transaction.transferOtp || "");
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpCopied, setOtpCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isNetworkTransfer) return;
+    if (transaction.transferOtp) { setLiveOtp(transaction.transferOtp); return; }
+    if (!transaction.transferId) return;
+    setOtpLoading(true);
+    const url = new URL(`/api/network/transfers/${transaction.transferId}`, getApiUrl());
+    fetch(url.toString())
+      .then(r => r.ok ? r.json() : null)
+      .then(data => { if (data?.otp) setLiveOtp(data.otp); })
+      .catch(() => {})
+      .finally(() => setOtpLoading(false));
+  }, []);
+
+  const handleCopyOtp = useCallback(async () => {
+    if (!liveOtp) return;
+    await Clipboard.setStringAsync(liveOtp);
+    setOtpCopied(true);
+    setTimeout(() => setOtpCopied(false), 2000);
+  }, [liveOtp]);
 
   const handlePrintReceipt = useCallback(async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -292,6 +319,20 @@ export default function TransactionDetailsScreen() {
         if (t.exchangeRate) fields.push(<DetailRow key="rate" label="سعر الصرف" value={t.exchangeRate.toLocaleString("en")} icon="trending-up" />);
         break;
 
+      case "network_outgoing":
+        if (t.senderName) fields.push(<DetailRow key="sender" label="اسم المرسل" value={t.senderName} icon="user" />);
+        if (t.beneficiaryName) fields.push(<DetailRow key="beneficiary" label="اسم المستفيد" value={t.beneficiaryName} icon="user-check" />);
+        if (t.receivingCity) fields.push(<DetailRow key="city" label="مدينة الاستلام" value={t.receivingCity} icon="map-pin" />);
+        if (t.toAccountName) fields.push(<DetailRow key="agent" label="الوكيل المستلم" value={t.toAccountName} icon="users" />);
+        break;
+
+      case "network_incoming":
+        if (t.senderName) fields.push(<DetailRow key="sender" label="اسم المرسل" value={t.senderName} icon="user" />);
+        if (t.beneficiaryName) fields.push(<DetailRow key="beneficiary" label="اسم المستفيد" value={t.beneficiaryName} icon="user-check" />);
+        if (t.receivingCity) fields.push(<DetailRow key="city" label="مدينة الاستلام" value={t.receivingCity} icon="map-pin" />);
+        if (t.accountName) fields.push(<DetailRow key="fromOffice" label="المكتب المرسل" value={t.accountName} icon="send" />);
+        break;
+
       case "accounting_entry":
         if (t.entryNumber) fields.push(<DetailRow key="entryNum" label="رقم القيد" value={`#${t.entryNumber}`} icon="hash" />);
         break;
@@ -352,7 +393,32 @@ export default function TransactionDetailsScreen() {
                 />
               ) : null}
 
-              {transaction.notes ? (
+              {/* حقل OTP قابل للنسخ — لحوالات الشبكة فقط */}
+              {isNetworkTransfer ? (
+                <View style={[styles.otpRow, { backgroundColor: "#6366F108", borderColor: "#6366F130" }]}>
+                  <View style={[styles.otpIconBadge, { backgroundColor: "#6366F120" }]}>
+                    <Feather name="key" size={18} color="#6366F1" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 2 }}>رمز التسليم (OTP)</ThemedText>
+                    {otpLoading ? (
+                      <ActivityIndicator size="small" color="#6366F1" />
+                    ) : (
+                      <ThemedText type="h3" style={{ color: "#6366F1", letterSpacing: 6, fontFamily: "monospace" }}>
+                        {liveOtp || "—"}
+                      </ThemedText>
+                    )}
+                  </View>
+                  {liveOtp ? (
+                    <Pressable onPress={handleCopyOtp} style={[styles.copyBtn, { backgroundColor: otpCopied ? "#22C55E20" : "#6366F115", borderColor: otpCopied ? "#22C55E" : "#6366F150" }]}>
+                      <Feather name={otpCopied ? "check" : "copy"} size={15} color={otpCopied ? "#22C55E" : "#6366F1"} />
+                      <ThemedText type="small" style={{ color: otpCopied ? "#22C55E" : "#6366F1" }}>{otpCopied ? "تم" : "نسخ"}</ThemedText>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
+
+              {!isNetworkTransfer && transaction.notes ? (
                 <DetailRow label="ملاحظات" value={transaction.notes} icon="file-text" />
               ) : null}
             </View>
@@ -403,66 +469,98 @@ export default function TransactionDetailsScreen() {
         </View>
 
         {/* أزرار الإجراءات */}
-        <View style={styles.actionsRow}>
-          <Pressable
-            onPress={handleShare}
-            disabled={sharing}
-            style={[styles.actionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
-          >
-            <Feather name="share-2" size={20} color={theme.primary} />
-            <ThemedText type="small" style={{ color: theme.primary }}>{sharing ? "جاري..." : "مشاركة صورة"}</ThemedText>
-          </Pressable>
-
-          {/* زر التعديل: مخفي لحوالات الشبكة */}
-          {!isCancelled && transaction.type !== "network_outgoing" && transaction.type !== "network_incoming" ? (
+        {isNetworkTransfer ? (
+          /* ترتيب أزرار حوالات الشبكة */
+          <View>
+            {/* مشاركة صورة — صف مع طباعة الوصل */}
+            <View style={styles.actionsRow}>
+              <Pressable
+                onPress={handleShare}
+                disabled={sharing}
+                style={[styles.actionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
+              >
+                <Feather name="share-2" size={20} color={theme.primary} />
+                <ThemedText type="small" style={{ color: theme.primary }}>{sharing ? "جاري..." : "مشاركة صورة"}</ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={handlePrintReceipt}
+                disabled={printLoading}
+                style={[styles.actionButton, { backgroundColor: "#6366F115", borderColor: "#6366F150", opacity: printLoading ? 0.7 : 1 }]}
+              >
+                {printLoading
+                  ? <ActivityIndicator size="small" color="#6366F1" />
+                  : <Feather name="printer" size={20} color="#6366F1" />}
+                <ThemedText type="small" style={{ color: "#6366F1" }}>
+                  {printLoading ? "جاري..." : "طباعة الوصل"}
+                </ThemedText>
+              </Pressable>
+            </View>
+            {!isCancelled ? (
+              <Pressable
+                onPress={() => setShowCancelModal(true)}
+                disabled={loading}
+                style={[styles.cancelButton, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}
+                testID="button-cancel-transaction"
+              >
+                <Feather name="x-circle" size={20} color={theme.warning} />
+                <ThemedText type="body" style={{ color: theme.warning }}>إلغاء المعاملة</ThemedText>
+              </Pressable>
+            ) : null}
             <Pressable
-              onPress={handleEdit}
+              onPress={() => setShowDeleteModal(true)}
               disabled={loading}
-              style={[styles.actionButton, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
+              style={[styles.deleteButton, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
+              testID="button-delete-transaction"
             >
-              <Feather name="edit-2" size={20} color={theme.primary} />
-              <ThemedText type="small" style={{ color: theme.primary }}>تعديل</ThemedText>
+              <Feather name="trash-2" size={20} color={theme.error} />
+              <ThemedText type="body" style={{ color: theme.error }}>حذف نهائي</ThemedText>
             </Pressable>
-          ) : null}
-        </View>
-
-        {/* زر طباعة الوصل — للحوالات الشبكية فقط */}
-        {(transaction.type === "network_outgoing" || transaction.type === "network_incoming") ? (
-          <Pressable
-            onPress={handlePrintReceipt}
-            disabled={printLoading}
-            style={[styles.cancelButton, { backgroundColor: "#6366F115", borderColor: "#6366F150", opacity: printLoading ? 0.6 : 1 }]}
-          >
-            {printLoading
-              ? <ActivityIndicator size="small" color="#6366F1" />
-              : <Feather name="printer" size={20} color="#6366F1" />}
-            <ThemedText type="body" style={{ color: "#6366F1" }}>
-              {printLoading ? "جاري الجلب..." : "طباعة الوصل"}
-            </ThemedText>
-          </Pressable>
-        ) : null}
-
-        {!isCancelled ? (
-          <Pressable
-            onPress={() => setShowCancelModal(true)}
-            disabled={loading}
-            style={[styles.cancelButton, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}
-            testID="button-cancel-transaction"
-          >
-            <Feather name="x-circle" size={20} color={theme.warning} />
-            <ThemedText type="body" style={{ color: theme.warning }}>إلغاء المعاملة</ThemedText>
-          </Pressable>
-        ) : null}
-
-        <Pressable
-          onPress={() => setShowDeleteModal(true)}
-          disabled={loading}
-          style={[styles.deleteButton, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
-          testID="button-delete-transaction"
-        >
-          <Feather name="trash-2" size={20} color={theme.error} />
-          <ThemedText type="body" style={{ color: theme.error }}>حذف نهائي</ThemedText>
-        </Pressable>
+          </View>
+        ) : (
+          /* ترتيب أزرار المعاملات العادية */
+          <View>
+            <View style={styles.actionsRow}>
+              <Pressable
+                onPress={handleShare}
+                disabled={sharing}
+                style={[styles.actionButton, { backgroundColor: theme.primary + "15", borderColor: theme.primary }]}
+              >
+                <Feather name="share-2" size={20} color={theme.primary} />
+                <ThemedText type="small" style={{ color: theme.primary }}>{sharing ? "جاري..." : "مشاركة صورة"}</ThemedText>
+              </Pressable>
+              {!isCancelled ? (
+                <Pressable
+                  onPress={handleEdit}
+                  disabled={loading}
+                  style={[styles.actionButton, { backgroundColor: theme.backgroundDefault, borderColor: theme.cardBorder }]}
+                >
+                  <Feather name="edit-2" size={20} color={theme.primary} />
+                  <ThemedText type="small" style={{ color: theme.primary }}>تعديل</ThemedText>
+                </Pressable>
+              ) : null}
+            </View>
+            {!isCancelled ? (
+              <Pressable
+                onPress={() => setShowCancelModal(true)}
+                disabled={loading}
+                style={[styles.cancelButton, { backgroundColor: theme.warning + "15", borderColor: theme.warning }]}
+                testID="button-cancel-transaction"
+              >
+                <Feather name="x-circle" size={20} color={theme.warning} />
+                <ThemedText type="body" style={{ color: theme.warning }}>إلغاء المعاملة</ThemedText>
+              </Pressable>
+            ) : null}
+            <Pressable
+              onPress={() => setShowDeleteModal(true)}
+              disabled={loading}
+              style={[styles.deleteButton, { backgroundColor: theme.error + "15", borderColor: theme.error }]}
+              testID="button-delete-transaction"
+            >
+              <Feather name="trash-2" size={20} color={theme.error} />
+              <ThemedText type="body" style={{ color: theme.error }}>حذف نهائي</ThemedText>
+            </Pressable>
+          </View>
+        )}
       </ScrollView>
 
       <Modal transparent animationType="fade" visible={showCancelModal}>
@@ -532,10 +630,13 @@ const styles = StyleSheet.create({
   journalTh: { color: "#FFFFFF", fontWeight: "600", fontSize: 12, textAlign: "center" },
   journalRow: { flexDirection: "row", borderWidth: 1, borderTopWidth: 0, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.sm, alignItems: "center" },
   journalCell: { fontSize: 12, textAlign: "center" },
-  actionsRow: { flexDirection: "row", gap: Spacing.md, marginBottom: Spacing.lg },
+  actionsRow: { flexDirection: "row", gap: Spacing.md, marginBottom: Spacing.md },
   actionButton: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
-  cancelButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md },
-  deleteButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1 },
+  cancelButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginBottom: Spacing.md, marginTop: Spacing.xs },
+  deleteButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, padding: Spacing.lg, borderRadius: BorderRadius.lg, borderWidth: 1, marginTop: Spacing.xs },
+  otpRow: { flexDirection: "row", alignItems: "center", gap: Spacing.md, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1, marginTop: Spacing.sm, marginBottom: Spacing.xs },
+  otpIconBadge: { width: 40, height: 40, borderRadius: BorderRadius.md, alignItems: "center", justifyContent: "center" },
+  copyBtn: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: BorderRadius.md, borderWidth: 1 },
   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center", padding: Spacing.xl },
   modalContent: { width: "100%", borderRadius: BorderRadius.xl, padding: Spacing.xl, alignItems: "center" },
   modalIconContainer: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", marginBottom: Spacing.lg },
