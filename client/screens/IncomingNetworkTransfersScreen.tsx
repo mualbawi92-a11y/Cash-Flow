@@ -23,7 +23,7 @@ import {
   PeerTransfer, PendingOutgoingRecord, PENDING_OUTGOING_KEY,
   getIncomingTransfers, getOutgoingTransfers, sendNetworkTransfer,
   confirmDelivery, cancelNetworkTransfer,
-  approveNetworkTransfer, rejectNetworkTransfer,
+  rejectNetworkTransfer,
   getOrCreatePeerId, getAgents, saveAgent,
 } from "@/lib/network";
 import { Transaction, JournalLine, Account, formatCurrency, SYSTEM_ACCOUNTS } from "@/types/transaction";
@@ -102,9 +102,7 @@ export default function IncomingNetworkTransfersScreen() {
   const [outgoingTxns, setOutgoingTxns] = useState<Transaction[]>([]);
   const [rejectedOutgoing, setRejectedOutgoing] = useState<PeerTransfer[]>([]);
   const [pendingNetwork, setPendingNetwork] = useState<PeerTransfer[]>([]);
-  const [awaitingApproval, setAwaitingApproval] = useState<PeerTransfer[]>([]);
   const [allOutgoing, setAllOutgoing] = useState<PeerTransfer[]>([]);
-  const [approving, setApproving] = useState<string | null>(null);
   const [rejectTarget, setRejectTarget] = useState<PeerTransfer | null>(null);
 
   const [loading, setLoading] = useState(true);
@@ -343,13 +341,12 @@ export default function IncomingNetworkTransfersScreen() {
         getOutgoingTransfers(myId),
       ]);
 
-      // ── واردة: فصل awaiting_approval عن pending/otp_generated ───────────────
-      const awaitingList = networkIncoming.filter((t) => t.status === "awaiting_approval");
+      // ── واردة: الحوالات الجاهزة للتسليم (pending أو otp_generated) ──────────
       const pendingList = networkIncoming.filter(
         (t) => t.status === "pending" || t.status === "otp_generated"
       );
 
-      // تسجيل الحوالات الواردة الجديدة (pending فقط — ليس awaiting_approval)
+      // تسجيل الحوالات الواردة الجديدة
       const recordedRaw = await AsyncStorage.getItem(RECORDED_ARRIVALS_KEY);
       const recordedSet: Set<string> = new Set(recordedRaw ? JSON.parse(recordedRaw) : []);
       const newArrivals = pendingList.filter((t) => !recordedSet.has(t.id));
@@ -361,7 +358,7 @@ export default function IncomingNetworkTransfersScreen() {
         await AsyncStorage.setItem(RECORDED_ARRIVALS_KEY, JSON.stringify([...recordedSet]));
       }
 
-      // ── صادرة: تتبع الحوالات التي وافق عليها الطرف الآخر ───────────────────
+      // ── صادرة: سجّل القيود عند التسليم الفعلي (delivered) فقط ──────────────
       const pendingOutRaw = await AsyncStorage.getItem(PENDING_OUTGOING_KEY);
       const pendingOutList: PendingOutgoingRecord[] = pendingOutRaw ? JSON.parse(pendingOutRaw) : [];
       const remainingPending: PendingOutgoingRecord[] = [];
@@ -369,15 +366,15 @@ export default function IncomingNetworkTransfersScreen() {
 
       for (const rec of pendingOutList) {
         const serverTransfer = networkOutgoing.find((t) => t.id === rec.transferId);
-        if (!serverTransfer || serverTransfer.status === "awaiting_approval") {
-          // لا تزال بانتظار الموافقة — احتفظ بها
+        if (!serverTransfer || serverTransfer.status === "pending" || serverTransfer.status === "otp_generated") {
+          // لا تزال بانتظار التسليم — احتفظ بها
           remainingPending.push(rec);
-        } else if (serverTransfer.status === "pending" || serverTransfer.status === "otp_generated" || serverTransfer.status === "delivered") {
-          // تمت الموافقة — سجّل القيود
+        } else if (serverTransfer.status === "delivered") {
+          // تم التسليم الفعلي — سجّل القيد: صادرة لم تسلم → حساب الوكيل
           await recordOutgoingApproval(rec);
           outgoingChanged = true;
         }
-        // إذا كانت مرفوضة أو ملغاة — لا تُحتفظ بها في pending لكن تظهر كإشعار
+        // إذا كانت مرفوضة أو ملغاة — لا تُحتفظ بها
       }
 
       // الحوالات الصادرة المرفوضة — لإشعار المرسِل
@@ -391,7 +388,6 @@ export default function IncomingNetworkTransfersScreen() {
       setDeliveredTxns(finalTxns.filter((t) => t.type === "network_incoming"));
       setOutgoingTxns(finalTxns.filter((t) => t.type === "network_outgoing"));
       setRejectedOutgoing(rejectedList);
-      setAwaitingApproval(awaitingList);
       setPendingNetwork(pendingList);
       setAllOutgoing(networkOutgoing);
     } catch (e) {
@@ -446,7 +442,6 @@ export default function IncomingNetworkTransfersScreen() {
       : transfer.id.replace(/[^0-9]/g, "");
     const otpText = transfer.otp ? transfer.otp : "—";
     const statusLabel: Record<string, string> = {
-      awaiting_approval: "بانتظار الموافقة",
       pending: "بانتظار التسليم",
       otp_generated: "بانتظار التسليم",
       delivered: "مُسلَّمة",
@@ -623,20 +618,6 @@ export default function IncomingNetworkTransfersScreen() {
     } finally { setDelivering(false); }
   };
 
-  // ─── موافقة/رفض حوالة واردة بانتظار الموافقة ────────────────────────────────
-  const handleApproveTransfer = useCallback(async (transfer: PeerTransfer) => {
-    setApproving(transfer.id);
-    try {
-      await approveNetworkTransfer(transfer.id);
-      // الحوالة الآن في pending — سيتم تسجيلها في load() القادم
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await load();
-      Alert.alert("تمت الموافقة", `تم قبول حوالة ${formatCurrency(transfer.amount, transfer.currency)} من ${transfer.fromOfficeName}\nستُسجَّل في سجل الحوالات الواردة تلقائياً.`);
-    } catch (e: any) {
-      Alert.alert("خطأ", e.message || "فشل الموافقة");
-    } finally { setApproving(null); }
-  }, [load]);
-
   const handleRejectTransfer = useCallback((transfer: PeerTransfer) => {
     setRejectTarget(transfer);
   }, []);
@@ -761,7 +742,7 @@ export default function IncomingNetworkTransfersScreen() {
     );
   }
 
-  const isEmpty = awaitingApproval.length === 0 && pendingNetwork.length === 0 && deliveredTxns.length === 0 && rejectedOutgoing.length === 0 && allOutgoing.length === 0;
+  const isEmpty = pendingNetwork.length === 0 && deliveredTxns.length === 0 && rejectedOutgoing.length === 0 && allOutgoing.length === 0;
 
   return (
     <GradientBackground>
@@ -804,87 +785,6 @@ export default function IncomingNetworkTransfersScreen() {
                 {/* بحث بالرقم / QR — مكوّن منفصل */}
                 <LookupBar onSearch={findAndOpenTransfer} onScanQr={openQrScanner} />
 
-                {/* ── حوالات بانتظار موافقتي (الطرف الثاني) ── */}
-                {awaitingApproval.length > 0 ? (
-                  <View style={{ marginBottom: Spacing.md }}>
-                    <View style={[styles.sectionLabel, { backgroundColor: "#F59E0B20", marginBottom: Spacing.sm }]}>
-                      <Feather name="clock" size={13} color="#F59E0B" />
-                      <ThemedText type="small" style={{ color: "#F59E0B", fontWeight: "700", flex: 1 }}>
-                        تحتاج موافقتي ({awaitingApproval.length})
-                      </ThemedText>
-                    </View>
-                    {awaitingApproval.map((item) => (
-                      <View key={item.id} style={[styles.pendingCard, { backgroundColor: "#FEF3C7", borderColor: "#F59E0B50" }]}>
-                        <View style={styles.pendingHeader}>
-                          <View style={[styles.pendingBadge, { backgroundColor: "#F59E0B20" }]}>
-                            <Feather name="alert-circle" size={12} color="#F59E0B" />
-                            <ThemedText type="small" style={{ color: "#F59E0B", fontWeight: "700" }}>طلب حوالة وارد</ThemedText>
-                          </View>
-                          <ThemedText type="small" style={{ color: "#92400E" }}>
-                            {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
-                          </ThemedText>
-                        </View>
-                        <View style={styles.pendingBody}>
-                          <ThemedText type="small" style={{ color: "#92400E" }}>
-                            من: {item.fromOfficeName}
-                          </ThemedText>
-                          <View style={styles.nameRow}>
-                            <View style={styles.nameBlock}>
-                              <ThemedText type="small" style={{ color: "#92400E" }}>المرسل</ThemedText>
-                              <ThemedText type="h4" numberOfLines={1} style={{ color: "#78350F" }}>{item.senderName}</ThemedText>
-                            </View>
-                            <Feather name="arrow-left" size={16} color="#F59E0B" />
-                            <View style={[styles.nameBlock, { alignItems: "flex-end" }]}>
-                              <ThemedText type="small" style={{ color: "#92400E" }}>المستفيد</ThemedText>
-                              <ThemedText type="h4" numberOfLines={1} style={{ color: "#78350F" }}>{item.beneficiaryName}</ThemedText>
-                            </View>
-                          </View>
-                          <View style={[styles.amountRow, { backgroundColor: "#F59E0B20" }]}>
-                            <ThemedText type="h3" style={{ color: "#92400E" }}>
-                              {formatCurrency(item.amount, item.currency)}
-                            </ThemedText>
-                          </View>
-                          {item.receivingCity ? (
-                            <ThemedText type="small" style={{ color: "#92400E" }}>المدينة: {item.receivingCity}</ThemedText>
-                          ) : null}
-                          {/* OTP للحوالة الواردة — يظهر للوكيل حتى يرسله */}
-                          {item.otp ? (
-                            <View style={[styles.otpDisplayRow, { backgroundColor: "#FEF3C710", borderColor: "#F59E0B40", marginTop: Spacing.xs }]}>
-                              <Feather name="key" size={12} color="#B45309" />
-                              <ThemedText type="small" style={{ color: "#92400E", flex: 1 }}>رمز التسليم:</ThemedText>
-                              <ThemedText style={{ color: "#B45309", fontWeight: "700", letterSpacing: 4, fontSize: 15 }}>{item.otp}</ThemedText>
-                            </View>
-                          ) : null}
-                        </View>
-                        <View style={styles.pendingActions}>
-                          <Pressable
-                            onPress={() => handleApproveTransfer(item)}
-                            disabled={approving === item.id}
-                            style={[styles.actionBtn, { backgroundColor: "#10B981", flex: 2 }]}
-                          >
-                            {approving === item.id ? (
-                              <ActivityIndicator size="small" color="#fff" />
-                            ) : (
-                              <Feather name="check" size={15} color="#fff" />
-                            )}
-                            <ThemedText type="small" style={{ color: "#fff", fontWeight: "700" }}>
-                              {approving === item.id ? "جاري القبول..." : "قبول الحوالة"}
-                            </ThemedText>
-                          </Pressable>
-                          <Pressable
-                            onPress={() => handleRejectTransfer(item)}
-                            disabled={!!approving}
-                            style={[styles.actionBtn, { backgroundColor: "#EF444415", flex: 1 }]}
-                          >
-                            <Feather name="x" size={15} color="#EF4444" />
-                            <ThemedText type="small" style={{ color: "#EF4444" }}>رفض</ThemedText>
-                          </Pressable>
-                        </View>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-
                 {/* حوالات منتظرة التسليم */}
                 <View style={{ marginBottom: Spacing.sm }}>
                   <View style={[styles.sectionLabel, { backgroundColor: theme.primary + "15", marginBottom: Spacing.sm }]}>
@@ -908,7 +808,6 @@ export default function IncomingNetworkTransfersScreen() {
                     {allOutgoing.map((item) => {
                       const displayNum = item.transferNumber ? item.transferNumber : item.id.replace(/[^0-9]/g, "");
                       const statusColors: Record<string, string> = {
-                        awaiting_approval: "#F59E0B",
                         pending: "#6366F1",
                         otp_generated: "#6366F1",
                         delivered: "#10B981",
@@ -916,7 +815,6 @@ export default function IncomingNetworkTransfersScreen() {
                         rejected: "#EF4444",
                       };
                       const statusLabels: Record<string, string> = {
-                        awaiting_approval: "بانتظار الموافقة",
                         pending: "بانتظار التسليم",
                         otp_generated: "بانتظار التسليم",
                         delivered: "مُسلَّمة",

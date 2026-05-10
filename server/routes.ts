@@ -795,7 +795,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         `INSERT INTO peer_transfers
           (id, from_peer_id, to_peer_id, from_office_name, sender_name, beneficiary_name, beneficiary_phone,
            amount, currency, receiving_city, notes, commission, commission_currency, transfer_number, otp, otp_expiry, status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NULL,'awaiting_approval') RETURNING *`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NULL,'pending') RETURNING *`,
         [id, fromPeerId, toPeerId, fromOfficeName, senderName, beneficiaryName, beneficiaryPhone || null,
          amount, currency, receivingCity || null, notes || null, commission || 0, commissionCurrency || currency,
          transferNumber, otp]
