@@ -467,10 +467,9 @@ export default function NewTransferScreen() {
 
       await recalculateAllBalances();
 
-      // رقم الحوالة: أول 8 أحرف من معرف الشبكة
-      const transferNum = networkTransfer.id
-        ? networkTransfer.id.replace(/-/g, "").substring(0, 8).toUpperCase()
-        : txId.replace(/-/g, "").substring(0, 8).toUpperCase();
+      // رقم الحوالة: القيمة الصحيحة من السيرفر (8 أرقام)
+      const transferNum = networkTransfer.transferNumber
+        || networkTransfer.id.replace(/[^0-9]/g, "");
 
       setNetworkReceiptData({
         transferId: networkTransfer.id || txId,
