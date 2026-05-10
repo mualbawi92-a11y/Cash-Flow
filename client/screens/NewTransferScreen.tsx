@@ -107,7 +107,6 @@ export default function NewTransferScreen() {
     : null;
 
   const netFilteredAccounts = accounts.filter((a) => {
-    if (a.systemType === "pending_incoming") return false;
     const q = netAccountSearch.toLowerCase();
     return !q || a.name.toLowerCase().includes(q);
   });

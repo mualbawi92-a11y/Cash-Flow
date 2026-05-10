@@ -25,7 +25,7 @@ Smart Ledger هو تطبيق محاسبي شامل للموبايل يهدف إ�
 - **Transaction Types**: دعم شامل لأنواع المعاملات: حوالات (واردة وصادرة)، إيداعات بنكية، قيود مزدوجة، قيود محاسبية متعددة الأطراف، قبض وصرف، وصرف عملات، وحوالات شبكة (network_outgoing/network_incoming).
 - **P2P Agent Network**: شبكة حوالات بين المكاتب عبر Peer ID فريد لكل مكتب. يُخزَّن الـ Peer ID في AsyncStorage. بيانات الحوالات في جدول `peer_transfers` بـ PostgreSQL. جدول عمولات متدرج لكل وكيل. تسليم الحوالات عبر رمز OTP صالح 30 دقيقة. الوكلاء يُخزَّنون محلياً في AsyncStorage (`@mohaseb_agents`). الوصول من الإعدادات أو الشاشة الرئيسية (ضمن التبويب المخفي `NetworkTab`).
 - **Network Screens**: `AgentsScreen.tsx` (إدارة الوكلاء + شرائح العمولة)، `IncomingNetworkTransfersScreen.tsx` (استلام + تسليم OTP)، `NewNetworkTransferScreen.tsx` (إرسال حوالة لوكيل).
-- **System Accounts**: حساب نظام `sys_pending_incoming` ("حوالات واردة لم تُسلَّم") يتتبع الحوالات المعلقة.
+- **System Accounts**: حساب نظام `sys_pending_outgoing` ("حوالات صادرة لم تُسلَّم") يتتبع الحوالات الصادرة المعلقة حتى يؤكد الوكيل التسليم.
 - **Multi-Currency**: دعم أرصدة متعددة العملات لكل حساب ومنطق صرف عملات معقد يتضمن قيوداً متعددة العملات (أجنبية ودينار عراقي).
 - **Commission System**: نظام آلي لاحتساب العمولات (محصلة، علينا، بدون) عند تسجيل الحوالات والإيداعات.
 - **Notifications**: نظام إشعارات لتنبيهات الاستحقاق وإعلانات النظام مع حالات لونية (متأخر/قريب/بعيد). شاشة `NotificationsScreen.tsx` تعرض تنبيهات الاستحقاق من AsyncStorage والإعلانات من `/api/announcements`. أيقونة الجرس في Dashboard تفتح الشاشة.

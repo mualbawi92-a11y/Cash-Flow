@@ -52,7 +52,7 @@ export interface Account {
   id: string;
   name: string;
   type: "client" | "supplier" | "bank" | "cash" | "expense" | "revenue" | "system";
-  systemType?: "commission_earned" | "commission_paid" | "exchange_diff" | "cash_box" | "currency_trading" | "pending_incoming" | "pending_outgoing";
+  systemType?: "commission_earned" | "commission_paid" | "exchange_diff" | "cash_box" | "currency_trading" | "pending_outgoing";
   currency: string;
   currencies?: string[];
   balance: number;
@@ -207,7 +207,6 @@ export const SYSTEM_ACCOUNTS = [
   { id: "sys_exchange_diff", name: "فروقات صرف العملات", type: "system", systemType: "exchange_diff" },
   { id: "sys_currency_trading", name: "بيع و شراء العملات", type: "system", systemType: "currency_trading" },
   { id: "sys_cash_box", name: "الصندوق الرئيسي", type: "system", systemType: "cash_box" },
-  { id: "sys_pending_incoming", name: "حوالات واردة لم تُسلَّم", type: "system", systemType: "pending_incoming" },
   { id: "sys_pending_outgoing", name: "حوالات صادرة لم تُسلَّم", type: "system", systemType: "pending_outgoing" },
 ];
 
@@ -273,7 +272,6 @@ export function getAccountTypeName(type: string, systemType?: string): string {
       case "exchange_diff": return "فروقات صرف";
       case "cash_box": return "الصندوق الرئيسي";
       case "currency_trading": return "بيع وشراء العملات";
-      case "pending_incoming": return "حوالات واردة لم تُسلّم";
       default: return "حساب نظام";
     }
   }

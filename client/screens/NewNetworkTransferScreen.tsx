@@ -109,7 +109,6 @@ export default function NewNetworkTransferScreen() {
   }, [selectedAgent, allAccounts]);
 
   const filteredAccounts = allAccounts.filter((a) => {
-    if (a.systemType === "pending_incoming") return false;
     const q = accountSearch.toLowerCase();
     return (
       !q ||
