@@ -22,7 +22,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import {
   PeerTransfer, PendingOutgoingRecord, PENDING_OUTGOING_KEY,
   getIncomingTransfers, getOutgoingTransfers, sendNetworkTransfer,
-  confirmDelivery, cancelNetworkTransfer,
+  confirmDelivery, cancelNetworkTransfer, generateOTP,
   rejectNetworkTransfer,
   getOrCreatePeerId, getAgents, saveAgent,
 } from "@/lib/network";
@@ -490,9 +490,19 @@ export default function IncomingNetworkTransfersScreen() {
   }, [cameraPermission, requestCameraPermission]);
 
   // ─── OTP / تسليم ────────────────────────────────────────────────────────────
-  const openDelivery = (transfer: PeerTransfer) => {
-    setSelectedTransfer(transfer); setOtp(""); setShowDeliveryModal(true);
-  };
+  const openDelivery = useCallback(async (transfer: PeerTransfer) => {
+    let fullTransfer = transfer;
+    // إذا لم يكن الـ OTP موجوداً في البيانات، اجلبه من السيرفر
+    if (!fullTransfer.otp) {
+      try {
+        const { otp: fetchedOtp } = await generateOTP(transfer.id);
+        fullTransfer = { ...transfer, otp: fetchedOtp };
+      } catch {}
+    }
+    setSelectedTransfer(fullTransfer);
+    setOtp("");
+    setShowDeliveryModal(true);
+  }, []);
 
   const handleConfirmDelivery = async () => {
     if (!selectedTransfer || !otp.trim()) { Alert.alert("خطأ", "أدخل رمز التسليم"); return; }
@@ -689,7 +699,7 @@ export default function IncomingNetworkTransfersScreen() {
         <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "right" }}>
           من: {item.fromOfficeName}{item.receivingCity ? ` · ${item.receivingCity}` : ""}
         </ThemedText>
-        {/* رمز OTP — يظهر للوكيل ليرسله للمكتب المرسِل */}
+        {/* رمز التسليم — يظهر للوكيل المُسلِّم للتحقق مع المستفيد */}
         {item.otp ? (
           <View style={[styles.otpDisplayRow, { backgroundColor: theme.warning + "18", borderColor: theme.warning + "40" }]}>
             <Feather name="key" size={13} color={theme.warning} />
@@ -1129,31 +1139,24 @@ export default function IncomingNetworkTransfersScreen() {
                 ) : null}
               </View>
 
-              {/* عرض OTP للوكيل */}
-              {selectedTransfer.otp ? (
-                <View style={[styles.otpBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning + "50" }]}>
-                  <Feather name="key" size={20} color={theme.warning} style={{ marginBottom: 6 }} />
-                  <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700", textAlign: "center", marginBottom: 6 }}>
-                    رمز التسليم (OTP)
-                  </ThemedText>
-                  <ThemedText style={{ color: theme.warning, fontWeight: "700", fontSize: 28, letterSpacing: 8, textAlign: "center", marginBottom: 6 }}>
+              {/* رمز التسليم — يظهر للوكيل المُسلِّم ليتحقق مع المستفيد */}
+              <View style={[styles.otpBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning + "50" }]}>
+                <Feather name="key" size={20} color={theme.warning} style={{ marginBottom: 6 }} />
+                <ThemedText type="small" style={{ color: theme.warning, fontWeight: "700", textAlign: "center", marginBottom: 6 }}>
+                  رمز التسليم (OTP)
+                </ThemedText>
+                {selectedTransfer.otp ? (
+                  <ThemedText style={{ color: theme.warning, fontWeight: "700", fontSize: 32, letterSpacing: 10, textAlign: "center", marginBottom: 6 }}>
                     {selectedTransfer.otp}
                   </ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-                    أرسل هذا الرمز للمكتب المرسِل ليوصله للمستفيد — المستفيد يعطيك إياه عند الاستلام
-                  </ThemedText>
-                </View>
-              ) : (
-                <View style={[styles.otpBox, { backgroundColor: theme.warning + "15", borderColor: theme.warning + "50" }]}>
-                  <Feather name="shield" size={22} color={theme.warning} style={{ marginBottom: 6 }} />
-                  <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-                    اطلب من المستفيد رمز التسليم الذي تلقّاه من المرسل
-                  </ThemedText>
-                </View>
-              )}
+                ) : null}
+                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
+                  تحقق من هذا الرمز مع المستفيد قبل تسليم الحوالة
+                </ThemedText>
+              </View>
 
               <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 6, textAlign: "right" }}>
-                أدخل الرمز الذي أحضره المستفيد (6 أرقام)
+                أدخل رمز التسليم للتأكيد
               </ThemedText>
               <TextInput
                 style={[styles.otpInput, { color: theme.text, backgroundColor: theme.backgroundSecondary, borderColor: theme.primary }]}
