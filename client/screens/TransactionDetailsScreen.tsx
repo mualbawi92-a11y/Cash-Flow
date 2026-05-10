@@ -139,23 +139,22 @@ export default function TransactionDetailsScreen() {
   const [otpCopied, setOtpCopied] = useState(false);
 
   useEffect(() => {
-    if (!isNetworkTransfer) return;
-    // إذا كان كلاهما موجودَين محلياً نكتفي
-    if (transaction.transferOtp && transaction.transferNumber) {
-      setLiveOtp(transaction.transferOtp);
-      setLiveTransferNumber(transaction.transferNumber);
-      return;
-    }
-    if (!transaction.transferId) return;
-    setOtpLoading(true);
+    if (!isNetworkTransfer || !transaction.transferId) return;
+    // دائماً اجلب من السيرفر — أدق وأضمن من القيم المحفوظة محلياً
     const url = new URL(`/api/network/transfers/${transaction.transferId}`, getApiUrl());
+    setOtpLoading(true);
     fetch(url.toString())
       .then(r => r.ok ? r.json() : null)
       .then(data => {
         if (data?.otp) setLiveOtp(data.otp);
+        else if (transaction.transferOtp) setLiveOtp(transaction.transferOtp);
         if (data?.transferNumber) setLiveTransferNumber(data.transferNumber);
+        else if (transaction.transferNumber) setLiveTransferNumber(transaction.transferNumber);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (transaction.transferOtp) setLiveOtp(transaction.transferOtp);
+        if (transaction.transferNumber) setLiveTransferNumber(transaction.transferNumber);
+      })
       .finally(() => setOtpLoading(false));
   }, []);
 

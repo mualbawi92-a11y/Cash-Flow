@@ -449,6 +449,9 @@ export default function NewTransferScreen() {
         toAccountName: creditAccountName,
         receivingCity: netReceivingCity.trim() || undefined,
         notes: txNotes,
+        transferId: networkTransfer.id || undefined,
+        transferNumber: networkTransfer.transferNumber || undefined,
+        transferOtp: networkTransfer.otp || undefined,
         status: "completed",
         createdAt,
       });
