@@ -670,7 +670,7 @@ export default function IncomingNetworkTransfersScreen() {
       <View style={styles.pendingHeader}>
         <View style={[styles.pendingBadge, { backgroundColor: theme.primary + "20" }]}>
           <Feather name="wifi" size={12} color={theme.primary} />
-          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>بانتظار التسليم</ThemedText>
+          <ThemedText type="small" style={{ color: theme.primary, fontWeight: "700" }}>جاهزة للتسليم</ThemedText>
         </View>
         <View style={{ alignItems: "flex-end", gap: 2 }}>
           {item.transferNumber ? (
@@ -1045,12 +1045,63 @@ export default function IncomingNetworkTransfersScreen() {
             </View>
           );
         }}
-        renderItem={({ item }) => (
-          <TransactionCard
-            transaction={item as Transaction}
-            onPress={() => navigation.navigate("TransactionDetails", { transaction: item })}
-          />
-        )}
+        renderItem={({ item }) => {
+          const tx = item as Transaction;
+          const isDelivered = tx.status === "completed";
+          const cardColor = isDelivered ? "#00A877" : theme.primary;
+          return (
+            <Pressable
+              onPress={() => navigation.navigate("TransactionDetails", { transaction: tx })}
+              style={[styles.pendingCard, { backgroundColor: theme.backgroundDefault, borderColor: cardColor + "40" }]}
+            >
+              {/* رأس الكارد */}
+              <View style={styles.pendingHeader}>
+                <View style={[styles.pendingBadge, { backgroundColor: cardColor + "20" }]}>
+                  <Feather name={isDelivered ? "check-circle" : "wifi"} size={12} color={cardColor} />
+                  <ThemedText type="small" style={{ color: cardColor, fontWeight: "700" }}>
+                    {isDelivered ? "مسلمة" : "جاهزة للتسليم"}
+                  </ThemedText>
+                </View>
+                <View style={{ alignItems: "flex-end", gap: 2 }}>
+                  {tx.transferNumber ? (
+                    <ThemedText type="small" style={{ color: cardColor, fontWeight: "700", letterSpacing: 1 }}>
+                      #{tx.transferNumber}
+                    </ThemedText>
+                  ) : null}
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                    {new Date(tx.createdAt).toLocaleDateString("ar-IQ")}
+                  </ThemedText>
+                </View>
+              </View>
+
+              {/* جسم الكارد */}
+              <View style={styles.pendingBody}>
+                <View style={styles.nameRow}>
+                  <View style={styles.nameBlock}>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>المرسل</ThemedText>
+                    <ThemedText type="h4" numberOfLines={1}>{tx.senderName || "—"}</ThemedText>
+                  </View>
+                  <Feather name="arrow-left" size={16} color={cardColor} />
+                  <View style={[styles.nameBlock, { alignItems: "flex-end" }]}>
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>المستفيد</ThemedText>
+                    <ThemedText type="h4" numberOfLines={1}>{tx.beneficiaryName || "—"}</ThemedText>
+                  </View>
+                </View>
+                <View style={[styles.amountRow, { backgroundColor: cardColor + "12" }]}>
+                  <ThemedText type="h3" style={{ color: cardColor }}>
+                    {formatCurrency(tx.amount, tx.currency)}
+                  </ThemedText>
+                </View>
+                {tx.receivingCity ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <Feather name="map-pin" size={12} color={theme.textSecondary} />
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{tx.receivingCity}</ThemedText>
+                  </View>
+                ) : null}
+              </View>
+            </Pressable>
+          );
+        }}
       />
 
       {/* مودال ماسح QR */}
