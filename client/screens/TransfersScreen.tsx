@@ -266,28 +266,28 @@ export default function TransfersScreen() {
                 </View>
                 {/* تفاصيل */}
                 <View style={{ flex: 1, gap: 3 }}>
-                  {/* السطر الأول: الحالة يسار / المدينة + التاريخ يمين */}
+                  {/* السطر الأول: الحالة يسار / التاريخ يمين */}
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: sc + "18", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
                       <Feather name="send" size={10} color={sc} />
                       <ThemedText type="small" style={{ color: sc, fontWeight: "700", fontSize: 11 }}>{statusLabels[item.status] || item.status}</ThemedText>
                     </View>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                      {item.receivingCity ? (
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-                          <Feather name="map-pin" size={10} color={theme.textSecondary} />
-                          <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>{item.receivingCity}</ThemedText>
-                        </View>
-                      ) : null}
-                      <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>
-                        {item.transferNumber ? `#${item.transferNumber} · ` : ""}{new Date(item.createdAt).toLocaleDateString("ar-IQ")}
-                      </ThemedText>
-                    </View>
+                    <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>
+                      {item.transferNumber ? `#${item.transferNumber} · ` : ""}{new Date(item.createdAt).toLocaleDateString("ar-IQ")}
+                    </ThemedText>
                   </View>
-                  {/* السطر الثاني: المبلغ */}
-                  <ThemedText type="h4" style={{ color: sc, fontWeight: "700" }}>
-                    {formatCurrency(item.amount, item.currency)}
-                  </ThemedText>
+                  {/* السطر الثاني: المبلغ يسار / المدينة يمين */}
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                    <ThemedText type="h4" style={{ color: sc, fontWeight: "700" }}>
+                      {formatCurrency(item.amount, item.currency)}
+                    </ThemedText>
+                    {item.receivingCity ? (
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+                        <Feather name="map-pin" size={10} color={theme.textSecondary} />
+                        <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>{item.receivingCity}</ThemedText>
+                      </View>
+                    ) : null}
+                  </View>
                   {/* السطر الثالث: المرسل */}
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                     <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>المرسل:</ThemedText>
