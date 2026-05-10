@@ -265,28 +265,38 @@ export default function TransfersScreen() {
                   <Feather name="send" size={15} color={sc} />
                 </View>
                 {/* تفاصيل */}
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 2 }}>
-                    <ThemedText type="small" style={{ color: sc, fontWeight: "700" }}>{statusLabels[item.status] || item.status}</ThemedText>
+                <View style={{ flex: 1, gap: 3 }}>
+                  {/* السطر الأول: الحالة + التاريخ + رقم الحوالة */}
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: sc + "18", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                      <Feather name="send" size={10} color={sc} />
+                      <ThemedText type="small" style={{ color: sc, fontWeight: "700", fontSize: 11 }}>{statusLabels[item.status] || item.status}</ThemedText>
+                    </View>
+                    <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>
+                      {item.transferNumber ? `#${item.transferNumber} · ` : ""}{new Date(item.createdAt).toLocaleDateString("ar-IQ")}
+                    </ThemedText>
+                  </View>
+                  {/* السطر الثاني: المبلغ */}
+                  <ThemedText type="h4" style={{ color: sc, fontWeight: "700" }}>
+                    {formatCurrency(item.amount, item.currency)}
+                  </ThemedText>
+                  {/* السطر الثالث: المرسل */}
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>المرسل:</ThemedText>
+                    <ThemedText type="small" numberOfLines={1} style={{ fontWeight: "600", flex: 1, fontSize: 12 }}>{item.senderName || "—"}</ThemedText>
+                  </View>
+                  {/* السطر الرابع: المستفيد + المدينة */}
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>المستفيد:</ThemedText>
+                    <ThemedText type="small" numberOfLines={1} style={{ fontWeight: "600", flex: 1, fontSize: 12 }}>{item.beneficiaryName || "—"}</ThemedText>
                     {item.receivingCity ? (
-                      <>
-                        <ThemedText type="small" style={{ color: theme.textSecondary }}>·</ThemedText>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
                         <Feather name="map-pin" size={10} color={theme.textSecondary} />
-                        <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.receivingCity}</ThemedText>
-                      </>
+                        <ThemedText type="small" style={{ color: theme.textSecondary, fontSize: 11 }}>{item.receivingCity}</ThemedText>
+                      </View>
                     ) : null}
                   </View>
-                  <ThemedText type="body" numberOfLines={1} style={{ fontWeight: "600" }}>
-                    {item.senderName || "—"} ← {item.beneficiaryName || "—"}
-                  </ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                    {item.transferNumber ? `#${item.transferNumber} · ` : ""}{new Date(item.createdAt).toLocaleDateString("ar-IQ")}
-                  </ThemedText>
                 </View>
-                {/* المبلغ */}
-                <ThemedText type="h4" style={{ color: sc, fontWeight: "700" }}>
-                  {formatCurrency(item.amount, item.currency)}
-                </ThemedText>
               </Pressable>
             );
           }
