@@ -474,6 +474,7 @@ export default function NewTransferScreen() {
       setNetworkReceiptData({
         transferId: networkTransfer.id || txId,
         transferNumber: transferNum,
+        otp: networkTransfer.otp || undefined,
         senderName: netSenderName.trim(),
         beneficiaryName: netBeneficiaryName.trim(),
         beneficiaryPhone: netBeneficiaryPhone.trim() || undefined,

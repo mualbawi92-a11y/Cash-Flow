@@ -175,6 +175,7 @@ export default function TransactionDetailsScreen() {
       setNetworkReceiptData({
         transferId: transaction.transferId || transaction.id,
         transferNumber: liveTransferNumber || transaction.id,
+        otp: liveOtp || undefined,
         senderName: transaction.senderName || "—",
         beneficiaryName: transaction.beneficiaryName || "—",
         beneficiaryPhone: (transaction as any).beneficiaryPhone || undefined,
@@ -188,7 +189,7 @@ export default function TransactionDetailsScreen() {
       });
     } catch {}
     setPrintLoading(false);
-  }, [liveTransferNumber, transaction]);
+  }, [liveOtp, liveTransferNumber, transaction]);
 
   const handleEdit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

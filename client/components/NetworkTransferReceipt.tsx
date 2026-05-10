@@ -28,6 +28,7 @@ import { formatCurrency, CURRENCIES } from "@/types/transaction";
 export interface NetworkReceiptData {
   transferId: string;
   transferNumber: string;
+  otp?: string;
   senderName: string;
   beneficiaryName: string;
   beneficiaryPhone?: string;
@@ -128,6 +129,7 @@ export default function NetworkTransferReceipt({ visible, data, onClose }: Props
 
   const rows = [
     { label: "رقم الحوالة", value: data.transferNumber, highlight: true },
+    ...(data.otp ? [{ label: "رمز التسليم (OTP)", value: data.otp, otp: true }] : []),
     { label: "المرسل", value: data.senderName },
     { label: "المستفيد", value: data.beneficiaryName },
     ...(data.beneficiaryPhone ? [{ label: "هاتف المستفيد", value: data.beneficiaryPhone }] : []),
@@ -210,17 +212,23 @@ export default function NetworkTransferReceipt({ visible, data, onClose }: Props
                   {/* التفاصيل */}
                   <View style={styles.details}>
                     {rows.map((row, i) => (
-                      <View key={i} style={styles.detailRow}>
-                        <ThemedText
-                          style={[
-                            styles.detailValue,
-                            row.highlight && styles.detailValueHighlight,
-                          ]}
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                        >
-                          {row.value}
-                        </ThemedText>
+                      <View key={i} style={[(row as any).otp ? styles.otpDetailRow : styles.detailRow]}>
+                        {(row as any).otp ? (
+                          <View style={styles.otpValueBox}>
+                            <Text style={styles.otpValueText}>{row.value}</Text>
+                          </View>
+                        ) : (
+                          <ThemedText
+                            style={[
+                              styles.detailValue,
+                              row.highlight && styles.detailValueHighlight,
+                            ]}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                          >
+                            {row.value}
+                          </ThemedText>
+                        )}
                         <ThemedText style={styles.detailLabel}>{row.label}</ThemedText>
                       </View>
                     ))}
@@ -398,6 +406,28 @@ const styles = StyleSheet.create({
     fontFamily: "Tajawal_700Bold",
     fontSize: 13,
     color: ACCENT,
+  },
+  otpDetailRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FFF8E1",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: "#F59E0B40",
+  },
+  otpValueBox: {
+    flex: 1,
+    alignItems: "flex-start",
+  },
+  otpValueText: {
+    fontFamily: "Tajawal_700Bold",
+    fontSize: 20,
+    color: "#B45309",
+    letterSpacing: 6,
   },
   cardBottom: {
     backgroundColor: "#fff",
