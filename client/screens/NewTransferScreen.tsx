@@ -12,8 +12,8 @@ import { DatePickerField } from "@/components/DatePickerField";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
-import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput } from "@/types/transaction";
-import { saveTransaction, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, getSettings, updateAccountCurrencyBalance, getSystemAccount, recalculateAllBalances } from "@/lib/storage";
+import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput, SYSTEM_ACCOUNTS } from "@/types/transaction";
+import { saveTransaction, saveAccount, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, getSettings, updateAccountCurrencyBalance, getSystemAccount, recalculateAllBalances } from "@/lib/storage";
 import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer } from "@/lib/network";
 import NetworkTransferReceipt, { NetworkReceiptData } from "@/components/NetworkTransferReceipt";
 import { GradientBackground } from "@/components/GradientBackground";
@@ -432,9 +432,28 @@ export default function NewTransferScreen() {
       });
 
       const txNotes = `حوالة شبكة إلى ${selectedAgent.name} (${selectedAgent.peerId})${netNotes.trim() ? " - " + netNotes.trim() : ""}`;
-      const creditAccountId = agentAccount?.id || selectedAgent.accountId;
-      const creditAccountName = agentAccount?.name || selectedAgent.name;
 
+      // ── حساب "صادرة لم تُسلَّم" ── جلب أو إنشاء
+      let pendingOutAccount = await getSystemAccount("pending_outgoing");
+      if (!pendingOutAccount) {
+        const sysTemplate = SYSTEM_ACCOUNTS.find((s) => s.systemType === "pending_outgoing");
+        if (sysTemplate) {
+          const newAcc: Account = {
+            id: sysTemplate.id,
+            name: sysTemplate.name,
+            type: "system",
+            systemType: "pending_outgoing",
+            currency: "IQD",
+            balance: 0,
+            balances: {},
+            createdAt: new Date().toISOString(),
+          };
+          await saveAccount(newAcc);
+          pendingOutAccount = newAcc;
+        }
+      }
+
+      // القيد الأول: مدين ← المصدر (صندوق/زبون) | دائن ← صادرة لم تُسلَّم
       const txId = generateId();
       await saveTransaction({
         id: txId,
@@ -445,8 +464,8 @@ export default function NewTransferScreen() {
         beneficiaryName: netBeneficiaryName.trim(),
         accountId: netDebitAccount.id,
         accountName: netDebitAccount.name,
-        toAccountId: creditAccountId,
-        toAccountName: creditAccountName,
+        toAccountId: pendingOutAccount?.id ?? "sys_pending_outgoing",
+        toAccountName: pendingOutAccount?.name ?? "حوالات صادرة لم تُسلَّم",
         receivingCity: netReceivingCity.trim() || undefined,
         notes: txNotes,
         transferId: networkTransfer.id || undefined,
@@ -456,9 +475,10 @@ export default function NewTransferScreen() {
         createdAt,
       });
 
+      // تحديث الأرصدة: المصدر ينخفض، صادرة لم تُسلَّم ترتفع
       await updateAccountCurrencyBalance(netDebitAccount.id, currency, netAmountNum);
-      if (creditAccountId) {
-        await updateAccountCurrencyBalance(creditAccountId, currency, netAmountNum);
+      if (pendingOutAccount) {
+        await updateAccountCurrencyBalance(pendingOutAccount.id, currency, netAmountNum);
       }
 
       const commAmountNum = parseFloat(parseAmountInput(netCommissionAmount)) || 0;
