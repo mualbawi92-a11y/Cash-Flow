@@ -405,27 +405,27 @@ export default function IncomingNetworkTransfersScreen() {
       setDelivering(true);
       const updated = await confirmDelivery(selectedTransfer.id, otp.trim());
 
-      // ─── إيجاد/إنشاء حساب المعلّق (نفس منطق recordArrival) ───────────────
-      let pendingAccount = await getSystemAccount("pending_incoming");
-      if (!pendingAccount) {
-        const sysTemplate = SYSTEM_ACCOUNTS.find((s) => s.systemType === "pending_incoming");
+      // ─── جلب حساب الصندوق (الطرف الدائن عند التسليم) ───────────────────────
+      let cashBoxAccount = await getSystemAccount("cash_box");
+      if (!cashBoxAccount) {
+        const sysTemplate = SYSTEM_ACCOUNTS.find((s) => s.systemType === "cash_box");
         if (sysTemplate) {
           const newAcc: Account = {
             id: sysTemplate.id,
             name: sysTemplate.name,
             type: "system",
-            systemType: "pending_incoming",
-            currency: "USD",
+            systemType: "cash_box",
+            currency: "IQD",
             balance: 0,
             balances: {},
             createdAt: new Date().toISOString(),
           };
           await saveAccount(newAcc);
-          pendingAccount = newAcc;
+          cashBoxAccount = newAcc;
         }
       }
 
-      // ─── إيجاد/إنشاء حساب الوكيل المرسِل (نفس منطق recordArrival) ────────
+      // ─── إيجاد/إنشاء حساب الوكيل المرسِل ────────────────────────────────
       const normFromPeerId = updated.fromPeerId.trim().toUpperCase();
       const [agents, allAccounts] = await Promise.all([getAgents(), getAccounts()]);
       const agent = agents.find((a) => a.peerId.trim().toUpperCase() === normFromPeerId);
@@ -473,10 +473,10 @@ export default function IncomingNetworkTransfersScreen() {
         agentAccount = newAcc;
       }
 
-      // ─── قيد التسليم الفعلي: حساب الوكيل (مدين) ← واردة لم تُسلَّم (دائن) ──
-      // حساب الوكيل يرتفع = الطرف الأول مدين لنا، واردة لم تُسلَّم تنخفض = تمت التسوية
-      if (pendingAccount && agentAccount) {
-        const closingJournalLines: JournalLine[] = [
+      // ─── قيد التسليم: حساب الوكيل (مدين) ← الصندوق (دائن) ──────────────────
+      // الوكيل/الطرف الأول مدين لنا لأننا دفعنا للمستفيد من صندوقنا
+      if (agentAccount) {
+        const deliveryJournalLines: JournalLine[] = [
           {
             accountId: agentAccount.id,
             accountName: agentAccount.name,
@@ -484,8 +484,8 @@ export default function IncomingNetworkTransfersScreen() {
             credit: 0,
           },
           {
-            accountId: pendingAccount.id,
-            accountName: pendingAccount.name,
+            accountId: cashBoxAccount?.id ?? "sys_cash_box",
+            accountName: cashBoxAccount?.name ?? "الصندوق",
             debit: 0,
             credit: updated.amount,
           },
@@ -497,7 +497,7 @@ export default function IncomingNetworkTransfersScreen() {
           currency: updated.currency,
           notes: `تسليم حوالة شبكة - ${updated.beneficiaryName} من ${updated.fromOfficeName}`,
           status: "completed",
-          journalLines: closingJournalLines,
+          journalLines: deliveryJournalLines,
           createdAt: new Date().toISOString(),
         });
       }
