@@ -252,77 +252,41 @@ export default function TransfersScreen() {
         ListEmptyComponent={renderEmpty}
         renderItem={({ item }) => {
           if (item.type === "network_outgoing") {
-            const cardColor = "#6366F1";
-            const statusColors: Record<string, string> = {
-              completed: "#10B981",
-              pending: cardColor,
-              cancelled: "#6B7280",
-            };
-            const statusLabels: Record<string, string> = {
-              completed: "مسلمة",
-              pending: "بانتظار التسليم",
-              cancelled: "ملغاة",
-            };
-            const sc = statusColors[item.status] || cardColor;
+            const statusColors: Record<string, string> = { completed: "#10B981", pending: "#6366F1", cancelled: "#6B7280" };
+            const statusLabels: Record<string, string> = { completed: "مسلمة", pending: "بانتظار التسليم", cancelled: "ملغاة" };
+            const sc = statusColors[item.status] || "#6366F1";
             return (
               <Pressable
                 onPress={() => handleTransactionPress(item)}
-                style={{
-                  backgroundColor: theme.backgroundDefault,
-                  borderRadius: BorderRadius.lg,
-                  borderWidth: 1.5,
-                  borderColor: sc + "40",
-                  padding: Spacing.md,
-                  marginBottom: Spacing.md,
-                }}
+                style={{ backgroundColor: theme.backgroundDefault, borderRadius: BorderRadius.lg, borderWidth: 1, borderColor: sc + "30", paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, marginBottom: Spacing.sm, flexDirection: "row", alignItems: "center", gap: Spacing.sm }}
               >
-                {/* رأس الكارد */}
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: Spacing.sm }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: sc + "20", paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: BorderRadius.sm }}>
-                    <Feather name="send" size={12} color={sc} />
-                    <ThemedText type="small" style={{ color: sc, fontWeight: "700" }}>
-                      {statusLabels[item.status] || item.status}
-                    </ThemedText>
-                  </View>
-                  <View style={{ alignItems: "flex-end", gap: 2 }}>
-                    {item.transferNumber ? (
-                      <ThemedText type="small" style={{ color: sc, fontWeight: "700", letterSpacing: 1 }}>
-                        #{item.transferNumber}
-                      </ThemedText>
+                {/* أيقونة */}
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: sc + "18", alignItems: "center", justifyContent: "center" }}>
+                  <Feather name="send" size={15} color={sc} />
+                </View>
+                {/* تفاصيل */}
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 2 }}>
+                    <ThemedText type="small" style={{ color: sc, fontWeight: "700" }}>{statusLabels[item.status] || item.status}</ThemedText>
+                    {item.receivingCity ? (
+                      <>
+                        <ThemedText type="small" style={{ color: theme.textSecondary }}>·</ThemedText>
+                        <Feather name="map-pin" size={10} color={theme.textSecondary} />
+                        <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.receivingCity}</ThemedText>
+                      </>
                     ) : null}
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      {new Date(item.createdAt).toLocaleDateString("ar-IQ")}
-                    </ThemedText>
                   </View>
-                </View>
-
-                {/* المرسل ← المستفيد */}
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: Spacing.sm }}>
-                  <View style={{ flex: 1 }}>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>المرسل</ThemedText>
-                    <ThemedText type="h4" numberOfLines={1}>{item.senderName || "—"}</ThemedText>
-                  </View>
-                  <Feather name="arrow-left" size={16} color={sc} style={{ marginHorizontal: Spacing.xs }} />
-                  <View style={{ flex: 1, alignItems: "flex-end" }}>
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>المستفيد</ThemedText>
-                    <ThemedText type="h4" numberOfLines={1}>{item.beneficiaryName || "—"}</ThemedText>
-                  </View>
-                </View>
-
-                {/* المبلغ */}
-                <View style={{ backgroundColor: sc + "12", borderRadius: BorderRadius.md, padding: Spacing.sm, alignItems: "center", marginBottom: Spacing.xs }}>
-                  <ThemedText type="h3" style={{ color: sc }}>
-                    {formatCurrency(item.amount, item.currency)}
+                  <ThemedText type="body" numberOfLines={1} style={{ fontWeight: "600" }}>
+                    {item.senderName || "—"} ← {item.beneficiaryName || "—"}
+                  </ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                    {item.transferNumber ? `#${item.transferNumber} · ` : ""}{new Date(item.createdAt).toLocaleDateString("ar-IQ")}
                   </ThemedText>
                 </View>
-
-                {/* المدينة */}
-                {item.receivingCity ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: Spacing.xs }}>
-                    <Feather name="map-pin" size={12} color={theme.textSecondary} />
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>{item.receivingCity}</ThemedText>
-                  </View>
-                ) : null}
+                {/* المبلغ */}
+                <ThemedText type="h4" style={{ color: sc, fontWeight: "700" }}>
+                  {formatCurrency(item.amount, item.currency)}
+                </ThemedText>
               </Pressable>
             );
           }
