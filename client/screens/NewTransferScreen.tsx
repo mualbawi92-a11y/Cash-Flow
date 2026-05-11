@@ -14,7 +14,8 @@ import { Button } from "@/components/Button";
 import { CurrencyPicker } from "@/components/CurrencyPicker";
 import { Transaction, Account, CommissionType, COMMISSION_TYPES, getAccountTypeName, formatCurrency, formatAmountInput, parseAmountInput, SYSTEM_ACCOUNTS } from "@/types/transaction";
 import { saveTransaction, saveAccount, getAccounts, generateId, createCommissionFromTransaction, updateTransaction, reverseCommission, getSettings, updateAccountCurrencyBalance, getSystemAccount, recalculateAllBalances } from "@/lib/storage";
-import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer } from "@/lib/network";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Agent, getAgents, getOrCreatePeerId, calculateAgentCommission, sendNetworkTransfer, saveAgent, PENDING_OUTGOING_KEY, PendingOutgoingRecord } from "@/lib/network";
 import NetworkTransferReceipt, { NetworkReceiptData } from "@/components/NetworkTransferReceipt";
 import { GradientBackground } from "@/components/GradientBackground";
 import { SubscriptionModal } from "@/components/SubscriptionModal";
@@ -432,6 +433,52 @@ export default function NewTransferScreen() {
 
       const txNotes = `حوالة شبكة إلى ${selectedAgent.name} (${selectedAgent.peerId})${netNotes.trim() ? " - " + netNotes.trim() : ""}`;
 
+      // ── حل/إنشاء حساب الوكيل ── مطلوب لـ PendingOutgoingRecord
+      let resolvedAgentAccount = agentAccount;
+      if (!resolvedAgentAccount) {
+        const newAcc: Account = {
+          id: generateId(),
+          name: selectedAgent.name,
+          type: "supplier",
+          currency,
+          currencies: [currency],
+          balance: 0,
+          balances: {},
+          phone: selectedAgent.phone || "",
+          createdAt: new Date().toISOString(),
+        };
+        await saveAccount(newAcc);
+        resolvedAgentAccount = newAcc;
+        await saveAgent({ ...selectedAgent, accountId: newAcc.id });
+      }
+
+      // ── حفظ سجل الانتظار (يُستخدم لاحقاً لتسجيل القيد عند التسليم الفعلي) ──
+      const commAmountNum = parseFloat(parseAmountInput(netCommissionAmount)) || 0;
+      const pendingRecord: PendingOutgoingRecord = {
+        transferId: networkTransfer.id,
+        transferNumber: networkTransfer.transferNumber,
+        otp: networkTransfer.otp,
+        amount: netAmountNum,
+        currency,
+        senderName: netSenderName.trim(),
+        beneficiaryName: netBeneficiaryName.trim(),
+        receivingCity: netReceivingCity.trim() || undefined,
+        notes: netNotes.trim() || undefined,
+        debitAccountId: netDebitAccount.id,
+        debitAccountName: netDebitAccount.name,
+        agentAccountId: resolvedAgentAccount.id,
+        agentAccountName: resolvedAgentAccount.name,
+        commissionType: netCommissionType,
+        commissionAmount: commAmountNum,
+        commissionCurrency: currency,
+        agentName: selectedAgent.name,
+        agentPeerId: selectedAgent.peerId,
+      };
+      const existingRaw = await AsyncStorage.getItem(PENDING_OUTGOING_KEY);
+      const existingPending: PendingOutgoingRecord[] = existingRaw ? JSON.parse(existingRaw) : [];
+      existingPending.push(pendingRecord);
+      await AsyncStorage.setItem(PENDING_OUTGOING_KEY, JSON.stringify(existingPending));
+
       // ── حساب "صادرة لم تُسلَّم" ── جلب أو إنشاء
       let pendingOutAccount = await getSystemAccount("pending_outgoing");
       if (!pendingOutAccount) {
@@ -480,7 +527,6 @@ export default function NewTransferScreen() {
         await updateAccountCurrencyBalance(pendingOutAccount.id, currency, netAmountNum);
       }
 
-      const commAmountNum = parseFloat(parseAmountInput(netCommissionAmount)) || 0;
       if (netCommissionType !== "none" && commAmountNum > 0) {
         const commTypeVal = netCommissionType === "earned" ? "earned" : "paid";
         const commDesc = `عمولة حوالة شبكة (${netCommissionType === "earned" ? "محصلة" : "علينا"}) - ${netSenderName.trim()} → ${selectedAgent.name}`;
