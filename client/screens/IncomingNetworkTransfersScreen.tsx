@@ -34,6 +34,7 @@ import {
 } from "@/lib/storage";
 
 const RECORDED_ARRIVALS_KEY = "@recorded_incoming_arrivals";
+const PROCESSED_OUTGOING_KEY = "@processed_outgoing_deliveries";
 
 // ─── LookupBar كمكوّن منفصل لتجنّب إغلاق الكيبورد عند كل حرف ───────────────
 interface LookupBarProps {
@@ -246,30 +247,101 @@ export default function IncomingNetworkTransfersScreen() {
       }
 
       // ── صادرة: سجّل القيود عند التسليم الفعلي (delivered) فقط ──────────────
-      const pendingOutRaw = await AsyncStorage.getItem(PENDING_OUTGOING_KEY);
+      const [pendingOutRaw, processedRaw] = await Promise.all([
+        AsyncStorage.getItem(PENDING_OUTGOING_KEY),
+        AsyncStorage.getItem(PROCESSED_OUTGOING_KEY),
+      ]);
       const pendingOutList: PendingOutgoingRecord[] = pendingOutRaw ? JSON.parse(pendingOutRaw) : [];
+      const processedSet: Set<string> = new Set(processedRaw ? JSON.parse(processedRaw) : []);
       const remainingPending: PendingOutgoingRecord[] = [];
       let outgoingChanged = false;
 
+      // أولاً: معالجة السجلات الموجودة في PENDING_OUTGOING_KEY
       for (const rec of pendingOutList) {
         const serverTransfer = networkOutgoing.find((t) => t.id === rec.transferId);
         if (!serverTransfer || serverTransfer.status === "pending" || serverTransfer.status === "otp_generated") {
-          // لا تزال بانتظار التسليم — احتفظ بها
           remainingPending.push(rec);
         } else if (serverTransfer.status === "delivered") {
-          // تم التسليم الفعلي — سجّل القيد: صادرة لم تسلم → حساب الوكيل
-          await recordOutgoingApproval(rec);
+          if (!processedSet.has(rec.transferId)) {
+            await recordOutgoingApproval(rec);
+            processedSet.add(rec.transferId);
+            outgoingChanged = true;
+          }
+        }
+      }
+
+      // ثانياً: الاحتياط — معالجة الحوالات المُسلَّمة التي ليس لها سجل (قبل الإصلاح)
+      const knownIds = new Set(pendingOutList.map((r) => r.transferId));
+      const deliveredWithoutRecord = networkOutgoing.filter(
+        (t) => t.status === "delivered" && !knownIds.has(t.id) && !processedSet.has(t.id)
+      );
+      if (deliveredWithoutRecord.length > 0) {
+        const [agents, allLocalAccounts] = await Promise.all([getAgents(), getAccounts()]);
+        let pendingOutAccount = await getSystemAccount("pending_outgoing");
+        if (!pendingOutAccount) {
+          const sysTemplate = SYSTEM_ACCOUNTS.find((s) => s.systemType === "pending_outgoing");
+          if (sysTemplate) {
+            const newAcc: Account = {
+              id: sysTemplate.id, name: sysTemplate.name, type: "system",
+              systemType: "pending_outgoing", currency: "IQD", balance: 0, balances: {},
+              createdAt: new Date().toISOString(),
+            };
+            await saveAccount(newAcc);
+            pendingOutAccount = newAcc;
+          }
+        }
+        for (const st of deliveredWithoutRecord) {
+          // إيجاد أو إنشاء حساب الوكيل
+          const agent = agents.find((a) => a.peerId === st.toPeerId);
+          let agentAcc = agent?.accountId
+            ? allLocalAccounts.find((a) => a.id === agent.accountId) || null
+            : null;
+          if (!agentAcc) {
+            const agentName = st.toOfficeName || `وكيل - ${st.toPeerId}`;
+            agentAcc = allLocalAccounts.find(
+              (a) => a.name === agentName && (a.type === "supplier" || a.type === "client")
+            ) || null;
+          }
+          if (!agentAcc) {
+            const agentName = st.toOfficeName || `وكيل - ${st.toPeerId}`;
+            agentAcc = { id: generateId(), name: agentName, type: "supplier", currency: st.currency, currencies: [st.currency], balance: 0, balances: {}, createdAt: new Date().toISOString() };
+            await saveAccount(agentAcc);
+            if (agent) await saveAgent({ ...agent, accountId: agentAcc.id });
+          }
+          const fallbackRec: PendingOutgoingRecord = {
+            transferId: st.id,
+            transferNumber: st.transferNumber,
+            otp: st.otp,
+            amount: st.amount,
+            currency: st.currency,
+            senderName: st.senderName || "",
+            beneficiaryName: st.beneficiaryName || "",
+            debitAccountId: pendingOutAccount?.id ?? "sys_pending_outgoing",
+            debitAccountName: pendingOutAccount?.name ?? "حوالات صادرة لم تُسلَّم",
+            agentAccountId: agentAcc.id,
+            agentAccountName: agentAcc.name,
+            commissionType: "none",
+            commissionAmount: 0,
+            commissionCurrency: st.currency,
+            agentName: st.toOfficeName || `وكيل - ${st.toPeerId}`,
+            agentPeerId: st.toPeerId,
+          };
+          await recordOutgoingApproval(fallbackRec);
+          processedSet.add(st.id);
           outgoingChanged = true;
         }
-        // إذا كانت مرفوضة أو ملغاة — لا تُحتفظ بها
+      }
+
+      // تحديث مفاتيح AsyncStorage
+      if (pendingOutList.length !== remainingPending.length) {
+        await AsyncStorage.setItem(PENDING_OUTGOING_KEY, JSON.stringify(remainingPending));
+      }
+      if (outgoingChanged) {
+        await AsyncStorage.setItem(PROCESSED_OUTGOING_KEY, JSON.stringify([...processedSet]));
       }
 
       // الحوالات الصادرة المرفوضة — لإشعار المرسِل
       const rejectedList = networkOutgoing.filter((t) => t.status === "rejected" || t.status === "cancelled");
-
-      if (pendingOutList.length !== remainingPending.length) {
-        await AsyncStorage.setItem(PENDING_OUTGOING_KEY, JSON.stringify(remainingPending));
-      }
 
       const finalTxns = (outgoingChanged || newArrivals.length > 0) ? await getTransactions() : allTxns;
       setDeliveredTxns(finalTxns.filter((t) => t.type === "network_incoming" && t.status === "completed"));
