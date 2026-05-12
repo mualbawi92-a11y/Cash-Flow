@@ -130,24 +130,8 @@ export default function IncomingNetworkTransfersScreen() {
   // ─── تسجيل وصول الحوالة (للعرض فقط — بدون أي تأثير محاسبي على الأرصدة) ───
   // القيد المحاسبي يُسجَّل فقط عند التسليم الفعلي في handleConfirmDelivery
   const recordArrival = useCallback(async (transfer: PeerTransfer) => {
-    try {
-      console.log("[NETWORK] recordArrival:", transfer.id, transfer.amount, transfer.currency);
-      // سجل فقط للعرض في قائمة الانتظار — بدون journalLines ولا accountId
-      await saveTransaction({
-        id: generateId(),
-        type: "network_incoming",
-        amount: transfer.amount,
-        currency: transfer.currency,
-        senderName: transfer.senderName,
-        beneficiaryName: transfer.beneficiaryName,
-        notes: `حوالة شبكة واردة (بانتظار التسليم) من ${transfer.fromOfficeName} - المستفيد: ${transfer.beneficiaryName}`,
-        status: "pending",
-        createdAt: new Date().toISOString(),
-      });
-      console.log("[NETWORK] recordArrival done:", transfer.id);
-    } catch (e) {
-      console.error("[NETWORK] recordArrival error:", e);
-    }
+    // تسجيل الوصول فقط لتتبع الحوالات الجديدة — بدون حفظ معاملة (تُحفظ عند التسليم الفعلي)
+    console.log("[NETWORK] recordArrival:", transfer.id, transfer.amount, transfer.currency);
   }, []);
 
   // تسجيل حوالة صادرة (عند موافقة الطرف الآخر)
@@ -288,7 +272,7 @@ export default function IncomingNetworkTransfersScreen() {
       }
 
       const finalTxns = (outgoingChanged || newArrivals.length > 0) ? await getTransactions() : allTxns;
-      setDeliveredTxns(finalTxns.filter((t) => t.type === "network_incoming"));
+      setDeliveredTxns(finalTxns.filter((t) => t.type === "network_incoming" && t.status === "completed"));
       setOutgoingTxns(finalTxns.filter((t) => t.type === "network_outgoing"));
       setRejectedOutgoing(rejectedList);
       setPendingNetwork(pendingList);
