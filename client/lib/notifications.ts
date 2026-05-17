@@ -1,4 +1,5 @@
 import { Platform } from "react-native";
+import type { NotificationResponse, Notification, Subscription } from "expo-notifications";
 
 let Notifications: typeof import("expo-notifications") | null = null;
 if (Platform.OS !== "web") {
@@ -86,15 +87,54 @@ export async function showImmediateNotification(
   } catch {}
 }
 
+// إشعار فوري عند وصول طلب ربط جديد
+export async function showPairRequestNotification(
+  officeName: string,
+  requestId: string
+): Promise<void> {
+  if (!Notifications) return;
+  try {
+    await Notifications.scheduleNotificationAsync({
+      identifier: `pair_request_${requestId}`,
+      content: {
+        title: "طلب ربط جديد",
+        body: `مكتب "${officeName}" يطلب الانضمام إلى شبكتك`,
+        sound: true,
+        priority: (Notifications as any).AndroidNotificationPriority?.HIGH,
+        data: { navigateTo: "AgentsList" },
+      },
+      trigger: null,
+    });
+  } catch {}
+}
+
+// استرجاع آخر استجابة للإشعار (للتعامل مع التشغيل من حالة مغلقة)
+export async function getLastNotificationResponse(): Promise<NotificationResponse | null> {
+  if (!Notifications) return null;
+  try {
+    return await Notifications.getLastNotificationResponseAsync();
+  } catch {
+    return null;
+  }
+}
+
 // إضافة مستمع للإشعارات المستقبَلة أثناء فتح التطبيق
 export function addNotificationReceivedListener(
-  callback: (notification: any) => void
-): any {
+  callback: (notification: Notification) => void
+): Subscription | null {
   if (!Notifications) return null;
   return Notifications.addNotificationReceivedListener(callback);
 }
 
-export function removeNotificationSubscription(sub: any) {
+// إضافة مستمع لاستجابة المستخدم على الإشعار (النقر عليه)
+export function addNotificationResponseReceivedListener(
+  callback: (response: NotificationResponse) => void
+): Subscription | null {
+  if (!Notifications) return null;
+  return Notifications.addNotificationResponseReceivedListener(callback);
+}
+
+export function removeNotificationSubscription(sub: Subscription | null) {
   if (!Notifications || !sub) return;
   try {
     Notifications.removeNotificationSubscription(sub);
